@@ -522,6 +522,84 @@ function tokenLabel(value: unknown): string {
     )[face] ?? words(face)
   );
 }
+const vaultCostTags = new Set([
+  "CalculatedDiscardAssetCombinedCost",
+  "DiscardAssetCombinedCost",
+  "CalculatedDamageAndHorrorCost",
+  "DamageAndHorrorCost",
+]);
+const costAmount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/** Display the engine's calculation without recomputing a rules value in the UI. */
+function vaultCostCalculation(value: unknown): string | undefined {
+  const calculation = object(value),
+    parts = array(calculation.contents);
+  if (calculation.tag === "Fixed" && costAmount(calculation.contents))
+    return String(calculation.contents);
+  if (
+    calculation.tag === "LocationMaybeFieldCalculation" &&
+    parts.length === 2 &&
+    typeof parts[0] === "string" &&
+    parts[0].length > 0 &&
+    parts[1] === "LocationShroud"
+  )
+    return "the attached location's shroud";
+  return undefined;
+}
+
+function describeVaultCost(value: unknown): string | undefined {
+  const cost = object(value),
+    parts = array(cost.contents);
+  if (cost.tag === "DiscardAssetCombinedCost" && costAmount(cost.contents))
+    return `Discard assets from your play area with a total printed resource cost of at least ${cost.contents}`;
+  if (cost.tag === "CalculatedDiscardAssetCombinedCost") {
+    const amount = vaultCostCalculation(cost.contents);
+    if (amount !== undefined)
+      return `Discard assets from your play area with a total printed resource cost of at least ${amount}`;
+  }
+  if (
+    cost.tag === "CalculatedDamageAndHorrorCost" &&
+    parts.length === 2 &&
+    tag(parts[0])
+  ) {
+    const amount = vaultCostCalculation(parts[1]);
+    if (amount !== undefined)
+      return `Take damage and/or horror totaling ${amount}`;
+  }
+  if (
+    cost.tag === "DamageAndHorrorCost" &&
+    parts.length === 4 &&
+    tag(parts[0]) &&
+    tag(parts[1]) &&
+    costAmount(parts[2]) &&
+    costAmount(parts[3])
+  )
+    return `Take ${parts[2]} damage and ${parts[3]} horror`;
+  return undefined;
+}
+
+function hasInvalidVaultCost(value: unknown, depth = 0): boolean {
+  if (depth > 12) return true;
+  const cost = object(value),
+    type = tag(value);
+  if (vaultCostTags.has(type)) return describeVaultCost(value) === undefined;
+  if (type === "Costs" || type === "OrCost")
+    return array(cost.contents).some((entry) =>
+      hasInvalidVaultCost(entry, depth + 1),
+    );
+  if (
+    [
+      "OptionalCost",
+      "XCost",
+      "CostToEnterUnrevealed",
+      "NonBlankedCost",
+    ].includes(type)
+  )
+    return hasInvalidVaultCost(cost.contents, depth + 1);
+  return false;
+}
+
 export function describeCompanionCost(
   value: unknown,
   game: NativeGame = {},
@@ -534,6 +612,10 @@ export function describeCompanionCost(
     parts = array(cost.contents),
     inner = (v: unknown) => describeCompanionCost(v, game, context, depth + 1);
   if (type === "Free") return "Free";
+  if (vaultCostTags.has(type)) {
+    const description = describeVaultCost(value);
+    if (description !== undefined) return description;
+  }
   if (type === "Costs" || type === "OrCost")
     return parts
       .map(inner)
@@ -848,6 +930,7 @@ export function describeCompanionChoice(
       return {
         ...base,
         label: describeCompanionCost(choice.cost, game, context),
+        disabled: hasInvalidVaultCost(choice.cost),
         cost: choice.cost,
       };
     case "CardLabel":

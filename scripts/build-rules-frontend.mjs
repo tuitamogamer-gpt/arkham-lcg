@@ -13,7 +13,16 @@ const source = resolve(
 const frontend = resolve(source, "frontend");
 const extension = resolve(project, "rules/extensions/barkham/frontend");
 const upstreamRevision = "03a7f1e74925744f021f6e8fe0e39945d2c3a833";
+// These display-only cost labels tolerate both legacy and corrected native
+// profiles. Their exact patches are included in the frontend source hash.
+const scenarioCostLabels = JSON.parse(
+  await readFile(
+    resolve(project, "rules/extensions/scenario-fixes/frontend-seams.json"),
+    "utf8",
+  ),
+);
 const patches = [
+  ...scenarioCostLabels,
   [
     "src/arkham/components/Location.vue",
     "import { Game } from '@/arkham/types/Game'",

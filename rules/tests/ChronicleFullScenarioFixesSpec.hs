@@ -33,6 +33,9 @@ import Arkham.Homebrew.ScenarioFixes.CalcificationSpec qualified as Calcificatio
 import Arkham.Homebrew.ScenarioFixes.WrithingAppendageSpec qualified as WrithingAppendage
 import Arkham.Homebrew.ScenarioFixes.FortuneOrFateSpec qualified as FortuneOrFate
 import Arkham.Homebrew.ScenarioFixes.ActDoomReceiptSpec qualified as ActDoomReceipt
+import Arkham.Homebrew.ScenarioFixes.AncientVaultCostsSpec qualified as AncientVaultCosts
+import Arkham.Homebrew.ScenarioFixes.ErodedFriezeSpec qualified as ErodedFrieze
+import Arkham.Homebrew.ScenarioFixes.AncientVaultLegacySpec qualified as AncientVaultLegacy
 import Prelude (IO)
 import Test.Hspec (hspec)
 
@@ -71,3 +74,6 @@ main = hspec do
   WrithingAppendage.spec
   FortuneOrFate.spec
   ActDoomReceipt.spec
+  AncientVaultCosts.spec
+  ErodedFrieze.spec
+  AncientVaultLegacy.spec

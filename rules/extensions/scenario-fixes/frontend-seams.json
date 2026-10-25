@@ -1,0 +1,32 @@
+[
+  [
+    "src/arkham/cost.ts",
+    "const withMultipliedCount = (cost: Cost, multiplier: number): Cost | undefined => {",
+    "const isVaultShroudCalculation = (calculation: unknown): boolean => {\n  if (!calculation || typeof calculation !== 'object') return false\n  const value = calculation as { tag?: string; contents?: unknown }\n  return value.tag === 'LocationMaybeFieldCalculation' && Array.isArray(value.contents)\n    && value.contents.length === 2 && typeof value.contents[0] === 'string'\n    && value.contents[0].length > 0 && value.contents[1] === 'LocationShroud'\n}\n\nconst withMultipliedCount = (cost: Cost, multiplier: number): Cost | undefined => {"
+  ],
+  [
+    "src/arkham/cost.ts",
+    "    case 'DiscardCombinedCost':\n    case 'SameSkillIconCost':",
+    "    case 'DiscardCombinedCost':\n    case 'DiscardAssetCombinedCost':\n    case 'SameSkillIconCost':"
+  ],
+  [
+    "src/arkham/cost.ts",
+    "    case 'DirectDamageAndHorrorCost': {",
+    "    case 'DamageAndHorrorCost':\n    case 'DirectDamageAndHorrorCost': {"
+  ],
+  [
+    "src/arkham/cost.ts",
+    "    case 'DirectDamageAndHorrorCost':\n      return t('label.cost.directDamageAndHorror', {",
+    "    case 'DamageAndHorrorCost':\n      return t('label.cost.damageAndHorror', {\n        damage: intAt(cost, 2),\n        horror: intAt(cost, 3),\n      })\n    case 'CalculatedDamageAndHorrorCost': {\n      const parts = get<unknown[]>(cost, 'contents') ?? []\n      const count = staticCalculationCount(parts[1])\n      if (count !== undefined) return t('label.cost.damageAndHorrorTotal', { count })\n      return t(isVaultShroudCalculation(parts[1])\n        ? 'label.cost.calculatedDamageAndHorror' : 'label.cost.calculated')\n    }\n    case 'DirectDamageAndHorrorCost':\n      return t('label.cost.directDamageAndHorror', {"
+  ],
+  [
+    "src/arkham/cost.ts",
+    "    case 'DiscardCombinedCost':\n      return t('label.cost.discardCombined', { count: num(cost, 'contents') })",
+    "    case 'DiscardCombinedCost':\n      return t('label.cost.discardCombined', { count: num(cost, 'contents') })\n    case 'DiscardAssetCombinedCost':\n      return t('label.cost.discardAssetCombined', { count: num(cost, 'contents') })\n    case 'CalculatedDiscardAssetCombinedCost': {\n      const calculation = get<unknown>(cost, 'contents')\n      const count = staticCalculationCount(calculation)\n      if (count !== undefined) return t('label.cost.discardAssetCombined', { count })\n      return t(isVaultShroudCalculation(calculation)\n        ? 'label.cost.calculatedDiscardAssetCombined' : 'label.cost.calculated')\n    }"
+  ],
+  [
+    "src/locales/en/label.json",
+    "    \"discardCombined\": \"Discard cards with combined cost {count}\",",
+    "    \"discardCombined\": \"Discard cards with combined cost {count}\",\n    \"discardAssetCombined\": \"Discard assets from your play area with a total printed resource cost of at least {count}\",\n    \"calculatedDiscardAssetCombined\": \"Discard assets from your play area with a total printed resource cost of at least the attached location's shroud\",\n    \"calculatedDamageAndHorror\": \"Take damage and/or horror totaling the attached location's shroud\",\n    \"damageAndHorror\": \"Take {damage} damage and {horror} horror\",\n    \"damageAndHorrorTotal\": \"Take damage and/or horror totaling {count}\","
+  ]
+]

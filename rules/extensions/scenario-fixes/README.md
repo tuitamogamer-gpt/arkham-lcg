@@ -59,6 +59,15 @@ with `--with-epic-machinations --with-scenario-fixes`.
   movement and movement before the treachery entered play.
 - **Writhing Appendage:** damage to Cnidathqua retains the enemy ability as its
   source, without incorrectly crediting an investigator.
+- **Ancient Vault O and N:** the printed asset discard and damage/horror are
+  action costs, paid before the vault flips. The attached location's shroud
+  determines the required amount.
+- **Eroded Frieze:** leaving play sets the physical card aside, out of play,
+  instead of keeping it in play with `CannotLeavePlay`.
+
+The [25 October continuation](../../../docs/import-vault-frieze-2026-10-25.md)
+records these three cards and their verification separately from the earlier
+476-example aggregate.
 
 `native-seams.json` contains bounded patches against upstream revision
 `03a7f1e74925744f021f6e8fe0e39945d2c3a833`; it is not a vendored upstream engine.

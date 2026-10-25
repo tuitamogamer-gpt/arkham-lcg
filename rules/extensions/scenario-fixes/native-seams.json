@@ -268,5 +268,225 @@
     "arkham-api/library/Arkham/Act/Runner.hs",
     "    PlaceDoom source (isTarget a -> True) n -> do\n      pushM $ checkAfter $ Window.PlacedDoomCounterOnTargetWithNoDoom source (toTarget a) n\n      wouldDo msg (Window.WouldPlaceDoom source (toTarget a) n) (Window.PlacedDoom source (toTarget a) n)\n      pure a\n    DoBatch _ (PlaceDoom _ (isTarget a -> True) n) -> do\n      pure $ a & tokensL %~ addTokens Doom n\n",
     "    PlaceDoom source (isTarget a -> True) n -> do\n      wouldDo msg (Window.WouldPlaceDoom source (toTarget a) n) (Window.PlacedDoom source (toTarget a) n)\n      pure a\n    DoBatch _ (PlaceDoom source (isTarget a -> True) n) -> do\n      -- Chronicle scenario-fixes: emit a first-doom receipt only for a real\n      -- zero-to-positive transition, after cancellation/replacement windows.\n      when (n > 0 && a.token Doom == 0) do\n        pushM $ checkAfter $ Window.PlacedDoomCounterOnTargetWithNoDoom source (toTarget a) n\n      pure $ a & tokensL %~ addTokens Doom n\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Cost.hs",
+    "    CalculatedDiscardCombinedCost GameCalculation\n",
+    "  -- Chronicle scenario-fixes: printed Vault costs use native payment.\n    CalculatedDiscardCombinedCost GameCalculation\n  -- Printed asset costs use only controlled assets in the payer's play area.\n  | CalculatedDiscardAssetCombinedCost GameCalculation\n  | DiscardAssetCombinedCost Int\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Cost.hs",
+    "  | DirectDamageAndHorrorCost Source InvestigatorMatcher Int Int\n",
+    "  -- Chronicle scenario-fixes: printed Vault costs use native payment.\n  | DirectDamageAndHorrorCost Source InvestigatorMatcher Int Int\n  -- A combined injury cost is assigned simultaneously and may be soaked.\n  | CalculatedDamageAndHorrorCost Source GameCalculation\n  | DamageAndHorrorCost Source Target Int Int\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Helpers/Cost.hs",
+    "      CalculatedDiscardCombinedCost calc -> do\n",
+    "      -- Chronicle scenario-fixes: printed Vault costs use native payment.\n      CalculatedDiscardAssetCombinedCost calc -> do\n        n <- calculate (Matcher.replaceYouMatcher iid calc)\n        getCanAffordCost_ iid source actions windows' canModify (DiscardAssetCombinedCost n)\n      DiscardAssetCombinedCost n -> do\n        assets <- selectWithField AssetCard\n          (Matcher.assetControlledBy iid <> Matcher.assetInPlayAreaOf iid <> Matcher.DiscardableAsset)\n        pure $ sum (map (printedCardCost . snd) assets) >= n\n      CalculatedDiscardCombinedCost calc -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Helpers/Cost.hs",
+    "      DirectDamageAndHorrorCost _ inner _ _ -> selectAny (inner <> Matcher.InvestigatorCanBeDamaged) -- TODO: Make better\n",
+    "      -- Chronicle scenario-fixes: printed Vault costs use native payment.\n      DirectDamageAndHorrorCost _ inner _ _ -> selectAny (inner <> Matcher.InvestigatorCanBeDamaged) -- TODO: Make better\n      CalculatedDamageAndHorrorCost s calc -> do\n        n <- max 0 <$> calculate (Matcher.replaceYouMatcher iid calc)\n        getCanAffordCost_ iid source actions windows' canModify\n          $ OrCost [DamageAndHorrorCost s (InvestigatorTarget iid) d (n - d) | d <- [0 .. n]]\n      DamageAndHorrorCost s target damage horror -> case target of\n        YouTarget -> getCanAffordCost_ iid source actions windows' canModify\n          (DamageAndHorrorCost s (InvestigatorTarget iid) damage horror)\n        InvestigatorTarget iid' | iid' == iid -> do\n          mods <- getModifiers iid\n          let cancelsHorror = not (any (`elem` mods) [CannotCancelHorror, CannotCancelHorrorFrom (PaymentSource s)])\n                && any (\\case WillCancelHorror n -> n > 0; _ -> False) mods\n          pure $ damage >= 0 && horror >= 0\n            && (damage == 0 || CannotBeDamaged `notElem` mods)\n            && (horror == 0 || not cancelsHorror)\n        _ -> pure False\n"
+  ],
+  [
+    "arkham-api/library/Arkham/ActiveCost.hs",
+    "    CalculatedDiscardCombinedCost calc -> do\n",
+    "    -- Chronicle scenario-fixes: printed Vault costs use native payment.\n    CalculatedDiscardAssetCombinedCost calc -> do\n      n <- calculate calc\n      push $ pay (DiscardAssetCombinedCost n)\n      -- An explicit zero-size receipt distinguishes this path from legacy saves.\n      withPayment $ DiscardPayment []\n    DiscardAssetCombinedCost n -> do\n      assets <- selectWithField AssetCard\n        (assetControlledBy iid <> assetInPlayAreaOf iid <> DiscardableAsset)\n      let choices =\n            [ targetLabel aid\n                [ pay (DiscardCost FromPlay $ AssetTarget aid)\n                , pay (DiscardAssetCombinedCost (n - printedCardCost card))\n                ]\n            | (aid, card) <- assets\n            ]\n          finished = [Label \"$done\" [] | n <= 0]\n      unless (null choices && n <= 0) $ push $ chooseOneSourced (finished <> choices)\n      pure c\n    CalculatedDiscardCombinedCost calc -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/ActiveCost.hs",
+    "    DirectDamageAndHorrorCost _ investigatorMatcher x y -> do\n",
+    "    -- Chronicle scenario-fixes: printed Vault costs use native payment.\n    CalculatedDamageAndHorrorCost s calc -> do\n      n <- max 0 <$> calculate calc\n      when (n > 0) $ push $ pay\n        (OrCost [DamageAndHorrorCost s (InvestigatorTarget iid) d (n - d) | d <- [0 .. n]])\n      -- Preserve a paid marker even when the snapshotted shroud is zero.\n      withPayment $ DamagePayment 0 <> HorrorPayment 0\n    DamageAndHorrorCost _ target damage horror -> case target of\n      InvestigatorTarget iid' | iid' == iid -> do\n        push $ assignDamageAndHorror iid source damage horror\n        withPayment $ DamagePayment damage <> HorrorPayment horror\n      YouTarget -> do\n        push $ assignDamageAndHorror iid source damage horror\n        withPayment $ DamagePayment damage <> HorrorPayment horror\n      _ -> error \"combined injury costs must be paid by the acting investigator\"\n    DirectDamageAndHorrorCost _ investigatorMatcher x y -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "import Arkham.Ability\nimport Arkham.Asset.Types (Field (AssetCard))\nimport Arkham.Card\nimport Arkham.Helpers.Location (withLocationOf)\nimport Arkham.Helpers.Story (readStory)\nimport Arkham.Location.Types (Field (LocationShroud))\nimport Arkham.Matcher hiding (AssetCard)\nimport Arkham.Message.Lifted.Choose\nimport Arkham.Projection\nimport Arkham.Story.CardDefs.TheDrownedCity.TheGrandVault qualified as Stories\nimport Arkham.Treachery.CardDefs.TheDrownedCity.TheGrandVault qualified as Cards\nimport Arkham.Treachery.Import.Lifted\n\n",
+    "import Arkham.Ability\nimport Arkham.Helpers.Location (withLocationOf)\nimport Arkham.Helpers.Story (readStory)\nimport Arkham.Location.Types (Field (LocationShroud))\nimport Arkham.Story.CardDefs.TheDrownedCity.TheGrandVault qualified as Stories\nimport Arkham.Treachery.CardDefs.TheDrownedCity.TheGrandVault qualified as Cards\nimport Arkham.Treachery.Import.Lifted\n\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "instance HasAbilities AncientVaultO where\n  getAbilities (AncientVaultO a) = case a.attached.location of\n    Just lid\n      | not (flipped a) ->\n          [ restricted\n              a\n              1\n              ( OnLocation (LocationWithId lid)\n                  <> youExist (ControlsAsset DiscardableAsset)\n              )\n              actionAbility\n          ]\n    _ -> []\n\n",
+    "-- Chronicle scenario-fixes: the printed discard total is a real ability cost.\ninstance HasAbilities AncientVaultO where\n  getAbilities (AncientVaultO a) = case a.attached.location of\n    Just lid | not (flipped a) ->\n      [ restricted a 1 OnSameLocation $ actionAbilityWithCost\n          $ CalculatedDiscardAssetCombinedCost (LocationMaybeFieldCalculation lid LocationShroud)\n      ]\n    _ -> []\n\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "    UseThisAbility iid (isSource attrs -> True) 1 -> do\n      -- X = the attached location's shroud. Choose and discard assets you\n      -- control with total printed resource cost >= X, then flip this card.\n      x <- case attrs.attached.location of\n        Just lid -> fieldWithDefault 0 LocationShroud lid\n        Nothing -> pure 0\n      total <-\n        sum\n          . map (printedCardCost . snd)\n          <$> selectWithField AssetCard (assetControlledBy iid <> DiscardableAsset)\n      when (total >= x) $ doStep x msg\n      pure t\n    DoStep x inner@(UseThisAbility iid (isSource attrs -> True) 1) -> do\n      if x <= 0\n        then flipOver iid attrs\n        else do\n          assets <- selectWithField AssetCard (assetControlledBy iid <> DiscardableAsset)\n          unless (null assets) do\n            chooseOneM iid $ for_ assets \\(aid, card) ->\n              targeting aid do\n                toDiscard (attrs.ability 1) aid\n                doStep (x - printedCardCost card) inner\n      pure t\n",
+    "    UseThisAbility iid (isSource attrs -> True) 1 -> do\n      -- The printed cost has completed before the effect may flip this card.\n      flipOver iid attrs\n      pure t\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "import Arkham.Ability\nimport Arkham.Helpers.Location (withLocationOf)\nimport Arkham.Helpers.Story (readStory)\nimport Arkham.I18n\nimport Arkham.Location.Types (Field (..))\nimport Arkham.Placement\nimport Arkham.Projection\nimport Arkham.Scenarios.TheDrownedCity.TheGrandVault.Helpers (scenarioI18n)\nimport Arkham.Story.CardDefs.TheDrownedCity.TheGrandVault qualified as Stories\nimport Arkham.Treachery.CardDefs.TheDrownedCity.TheGrandVault qualified as Cards\nimport Arkham.Treachery.Import.Lifted\n\n",
+    "import Arkham.Ability\nimport Arkham.Helpers.Location (withLocationOf)\nimport Arkham.Helpers.Story (readStory)\nimport Arkham.Location.Types (Field (LocationShroud))\nimport Arkham.Story.CardDefs.TheDrownedCity.TheGrandVault qualified as Stories\nimport Arkham.Treachery.CardDefs.TheDrownedCity.TheGrandVault qualified as Cards\nimport Arkham.Treachery.Import.Lifted\n\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "instance HasAbilities AncientVaultN where\n  getAbilities (AncientVaultN a) = [restricted a 1 OnSameLocation actionAbility]\n\n",
+    "-- Chronicle scenario-fixes: the front remains inactive after translation.\nflipped :: TreacheryAttrs -> Bool\nflipped a = toResultDefault False a.meta\n\ninstance HasAbilities AncientVaultN where\n  getAbilities (AncientVaultN a) = case a.attached.location of\n    Just lid | not (flipped a) ->\n      [ restricted a 1 OnSameLocation $ actionAbilityWithCost\n          $ CalculatedDamageAndHorrorCost (a.ability 1) (LocationMaybeFieldCalculation lid LocationShroud)\n      ]\n    _ -> []\n\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "    UseThisAbility iid (isSource attrs -> True) 1 -> do\n      -- Cost: take a combined total of X damage and/or horror, where X is the\n      -- attached location's shroud. The player chooses how to split the total.\n      x <- case attrs.placement of\n        AttachedToLocation lid -> fieldWithDefault 0 LocationShroud lid\n        _ -> pure 0\n      scenarioI18n\n        $ chooseAmounts\n          iid\n          (ikey' \"label.ancientVault.takeDamageAndHorror\")\n          (TotalAmountTarget x)\n          [(\"$damage\", (0, x)), (\"$horror\", (0, x))]\n          (toTarget attrs)\n      pure t\n    ResolveAmounts iid choices (isTarget attrs -> True) -> do\n      let damage = getChoiceAmount \"$damage\" choices\n      let horror = getChoiceAmount \"$horror\" choices\n      assignDamageAndHorror iid (attrs.ability 1) damage horror\n      flipOver iid attrs\n      pure t\n",
+    "    UseThisAbility iid (isSource attrs -> True) 1 -> do\n      -- The printed cost has completed before the effect may flip this card.\n      flipOver iid attrs\n      pure t\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "      readStory iid attrs Stories.ancientVaultN\n      pure t\n",
+    "      readStory iid attrs Stories.ancientVaultN\n      pure $ AncientVaultN $ attrs & setMeta True\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "import Arkham.Helpers.Story (readStory)\n",
+    "import Arkham.Card (lookupCard, toCardCode, toCardId)\nimport Arkham.Message.Story (StoryMessage (ReadStory), StoryMode (ResolveIt))\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "      readStory iid attrs Stories.ancientVaultO\n",
+    "      -- Chronicle scenario-fixes: retain this physical card on its story face.\n      let storyCard = lookupCard (toCardCode Stories.ancientVaultO) (toCardId attrs)\n      push $ ReplaceCard (toCardId attrs) storyCard\n      push $ ReadStory iid storyCard ResolveIt (Just $ toTarget attrs)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "import Arkham.Helpers.Story (readStory)\n",
+    "import Arkham.Card (lookupCard, toCardCode, toCardId)\nimport Arkham.Message.Story (StoryMessage (ReadStory), StoryMode (ResolveIt))\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "      readStory iid attrs Stories.ancientVaultN\n",
+    "      -- Chronicle scenario-fixes: retain this physical card on its story face.\n      let storyCard = lookupCard (toCardCode Stories.ancientVaultN) (toCardId attrs)\n      push $ ReplaceCard (toCardId attrs) storyCard\n      push $ ReadStory iid storyCard ResolveIt (Just $ toTarget attrs)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/ObsidianCanyons/ErodedFrieze.hs",
+    "import Arkham.Helpers.Modifiers (ModifierType (..), modifySelf)\nimport Arkham.Helpers.Story (readStory)\n",
+    "import Arkham.Card (lookupCard, toCardCode, toCardId)\nimport Arkham.Message.Story (StoryMessage (ReadStory), StoryMode (ResolveIt))\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/ObsidianCanyons/ErodedFrieze.hs",
+    "  deriving anyclass IsTreachery\n",
+    "  deriving anyclass (IsTreachery, HasModifiersFor)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/ObsidianCanyons/ErodedFrieze.hs",
+    "instance HasModifiersFor ErodedFrieze where\n  -- \"If Eroded Frieze would leave play, set it aside, out of play.\" We keep the\n  -- card in play (CannotLeavePlay); this also covers the un-cancelable attach.\n  getModifiersFor (ErodedFrieze attrs) = modifySelf attrs [CannotLeavePlay]\n\n",
+    "-- Chronicle scenario-fixes: replace leaving play before destination routing\n-- in Game.Runner; it does not prohibit removing this treachery.\n\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/ObsidianCanyons/ErodedFrieze.hs",
+    "      -- \"Attach Eroded Frieze to your location. Cannot be canceled\" — the\n      -- un-cancelable part is declared on the card def; CannotLeavePlay above\n      -- handles the \"set it aside out of play\" clause.\n",
+    "      -- Cancellation is prohibited by the printed card definition.\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/ObsidianCanyons/ErodedFrieze.hs",
+    "      readStory iid attrs Stories.erodedFriezeStory\n",
+    "      -- Both faces belong to this physical card. A fresh story-card id would\n      -- lose that identity when the reverse enters the victory display.\n      let storyCard = lookupCard (toCardCode Stories.erodedFriezeStory) (toCardId attrs)\n      push $ ReplaceCard (toCardId attrs) storyCard\n      push $ ReadStory iid storyCard ResolveIt (Just $ toTarget attrs)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Game/Runner.hs",
+    "instance RunMessage Game where\n  runMessage msg g =\n",
+    "-- Chronicle scenario-fixes: Eroded Frieze replaces leaving play with being set aside. Route\n-- before Scenario/Entities consume a destination message, so no discard,\n-- deck, hand or victory receipt is produced for the replaced movement.\n-- A flipped front is only the reverse story's temporary representation;\n-- removing it must not create a second, drawable copy of the glyph.\nerodedFriezeDeparture :: Message -> Game -> Maybe Treachery\nerodedFriezeDeparture msg g = do\n  target <- case msg of\n    RemoveTreachery tid -> Just (TreacheryTarget tid)\n    Discard _ _ target -> Just target\n    Discarded target _ _ -> Just target\n    RemoveFromGame target -> Just target\n    QuietlyRemoveFromGame target -> Just target\n    ReturnToHand _ target -> Just target\n    ShuffleIntoDeck _ target -> Just target\n    PutOnBottomOfDeck _ _ target -> Just target\n    PutCardOnBottomOfDeck _ _ card -> Just (CardIdTarget $ toCardId card)\n    AddToVictory _ target -> Just target\n    RemoveCard cid -> Just (CardIdTarget cid)\n    RemovedFromGame card -> Just (CardIdTarget $ toCardId card)\n    _ -> Nothing\n  find\n    (\\t ->\n      toCardCode t == \"11664\"\n        && (toTarget t == target || CardIdTarget (toCardId t) == target)\n        && isInPlayPlacement (toAttrs t).placement\n        && not (toResultDefault False (toAttrs t).meta))\n    (toList $ g ^. entitiesL . treacheriesL)\n\ninstance RunMessage Game where\n  runMessage msg g = case erodedFriezeDeparture msg g of\n    Nothing -> runUnreplacedGameMessage msg g\n    Just treachery -> do\n      -- This constant replacement disappears while its printed text is blank.\n      -- Use the normal modifier query, including player-source restrictions.\n      active <- withoutModifiers treachery [Blank, BlankExceptForcedAbilities]\n      if not active\n        then runUnreplacedGameMessage msg g\n        else case msg of\n          RemoveTreachery _ -> do\n            -- This is the final removal after normal leave-play windows, or a\n            -- direct quiet removal. Reuse the native entity cleanup once.\n            next <- runGameMessage msg g\n            push $ SetAsideCards [toCard treachery]\n            pure $ handleActionDiff g next\n          _ -> runMessage (RemoveFromPlay $ toSource treachery) g\n\nrunUnreplacedGameMessage :: Runner Game\nrunUnreplacedGameMessage msg g =\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Helpers/Cost.hs",
+    "import Control.Lens (non)\n",
+    "import Control.Lens (non, universe)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Helpers/Cost.hs",
+    "cancelCostPaymentFrom :: (HasGame m, HasQueue Msg.Message m) => Source -> m ()\n",
+    "-- Chronicle scenario-fixes: only the new combined injury cost is extended\n-- here. Ordinary damage and other cost constructors retain their existing rules.\ncancelCombinedInjuryCostPaymentFrom :: (HasGame m, HasQueue Msg.Message m) => InvestigatorId -> Source -> m ()\ncancelCombinedInjuryCostPaymentFrom iid = \\case\n  PaymentSource s -> do\n    costs <- getActiveCosts\n    for_ costs $ \\cost -> when (activeCostSource cost == s && activeCostInvestigator cost == iid && any combined (universe $ activeCostCosts cost))\n      $ push $ Msg.CancelCostPayment $ activeCostId cost\n  _ -> pure ()\n where\n  combined = \\case\n    CalculatedDamageAndHorrorCost {} -> True\n    DamageAndHorrorCost {} -> True\n    _ -> False\n\ncancelCostPaymentFrom :: (HasGame m, HasQueue Msg.Message m) => Source -> m ()\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "import Arkham.Helpers\n",
+    "import Arkham.Helpers\nimport Arkham.Helpers.Cost (cancelCombinedInjuryCostPaymentFrom)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "handleCancelDamage a@InvestigatorAttrs {..} iid n = lift do\n",
+    "handleCancelDamage a@InvestigatorAttrs {..} iid n = lift do\n  -- Chronicle scenario-fixes: inspect the actual positive component before\n  -- the native queue rewrite reduces it, so zero/unrelated cancellation is inert.\n  pending <- peekQueue\n  when (n > 0) $ for_ (nub $ mapMaybe (\\case\n    Msg.InvestigatorDamage iid' source damage horror\n      | iid' == iid, damage > 0 -> Just source\n    InvestigatorDoAssignDamage iid' source _ _ damage horror _ _\n      | iid' == iid, damage > 0 -> Just source\n    _ -> Nothing) pending) (cancelCombinedInjuryCostPaymentFrom iid)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "handleCancelHorror a@InvestigatorAttrs {..} iid n = lift do\n",
+    "handleCancelHorror a@InvestigatorAttrs {..} iid n = lift do\n  -- Chronicle scenario-fixes: inspect the actual positive component before\n  -- the native queue rewrite reduces it, so zero/unrelated cancellation is inert.\n  pending <- peekQueue\n  when (n > 0) $ for_ (nub $ mapMaybe (\\case\n    Msg.InvestigatorDamage iid' source damage horror\n      | iid' == iid, horror > 0 -> Just source\n    InvestigatorDoAssignDamage iid' source _ _ damage horror _ _\n      | iid' == iid, horror > 0 -> Just source\n    _ -> Nothing) pending) (cancelCombinedInjuryCostPaymentFrom iid)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "handleCancelAssignedDamage a@InvestigatorAttrs {..} target damageReduction horrorReduction = do\n",
+    "handleCancelAssignedDamage a@InvestigatorAttrs {..} target damageReduction horrorReduction = do\n  -- Chronicle scenario-fixes: prevention after assignment also leaves the\n  -- printed cost unpaid. Only cancel a matching, in-flight combined payment.\n  when ((damageReduction > 0 && investigatorAssignedHealthDamage > 0)\n    || (horrorReduction > 0 && investigatorAssignedSanityDamage > 0)) do\n    pending <- lift peekQueue\n    let sources = nub $ mapMaybe (\\case\n          CheckDefeated source target' | target' == target -> Just source\n          InvestigatorWhenDefeated source iid | InvestigatorTarget iid == target -> Just source\n          _ -> Nothing) (map stripQueueWrappers pending)\n    lift $ for_ sources (cancelCombinedInjuryCostPaymentFrom investigatorId)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "    Msg.InvestigatorDamage iid' s damage' horror' ->\n      Msg.InvestigatorDamage iid' s (max 0 (damage' - n)) horror'\n    InvestigatorDoAssignDamage iid' s t matcher' damage' horror' aa b ->\n      InvestigatorDoAssignDamage iid' s t matcher' (max 0 (damage' - n)) horror' aa b\n",
+    "    Msg.InvestigatorDamage iid' s damage' horror' | iid' == iid ->\n      Msg.InvestigatorDamage iid' s (max 0 (damage' - n)) horror'\n    InvestigatorDoAssignDamage iid' s t matcher' damage' horror' aa b | iid' == iid ->\n      InvestigatorDoAssignDamage iid' s t matcher' (max 0 (damage' - n)) horror' aa b\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "    Msg.InvestigatorDamage iid' s damage' horror' ->\n      Msg.InvestigatorDamage iid' s damage' (max 0 (horror' - n))\n    InvestigatorDoAssignDamage iid' s t matcher' damage' horror' aa b ->\n      InvestigatorDoAssignDamage iid' s t matcher' damage' (max 0 (horror' - n)) aa b\n",
+    "    Msg.InvestigatorDamage iid' s damage' horror' | iid' == iid ->\n      Msg.InvestigatorDamage iid' s damage' (max 0 (horror' - n))\n    InvestigatorDoAssignDamage iid' s t matcher' damage' horror' aa b | iid' == iid ->\n      InvestigatorDoAssignDamage iid' s t matcher' damage' (max 0 (horror' - n)) aa b\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "    let horror' = max 0 (horror - horrorToCancel)\n    pushAll\n",
+    "    let horror' = max 0 (horror - horrorToCancel)\n    when (damage' < damage || horror' < horror) $\n      cancelCombinedInjuryCostPaymentFrom iid source\n    pushAll\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "    let damage' = if CannotBeDamaged `elem` mods then 0 else damage\n    if TreatAllDamageAsDirect `elem` mods\n",
+    "    let damage' = if CannotBeDamaged `elem` mods then 0 else damage\n    when (damage' < damage) $ cancelCombinedInjuryCostPaymentFrom iid source\n    if TreatAllDamageAsDirect `elem` mods\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner/Damage.hs",
+    "        let horror' = max 0 (horror - horrorToCancel)\n        pushAll\n",
+    "        let horror' = max 0 (horror - horrorToCancel)\n        when (horror' < horror) $ cancelCombinedInjuryCostPaymentFrom iid source\n        pushAll\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner.hs",
+    "import Arkham.Helpers.Cost (getAdditionalActionCosts, getCanAffordCost)\n",
+    "import Arkham.Helpers.Cost (cancelCombinedInjuryCostPaymentFrom, getAdditionalActionCosts, getCanAffordCost)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Investigator/Runner.hs",
+    "    let horror' = horror + sum [x | HorrorTaken x <- mods]\n    if CancelOneDamageOrHorror `elem` mods\n",
+    "    let horror' = horror + sum [x | HorrorTaken x <- mods]\n    -- Chronicle scenario-fixes: a reduced assigned cost cannot grant its effect.\n    when (max 0 damage' < damage || max 0 horror' < horror\n      || (CancelOneDamageOrHorror `elem` mods && (damage' > 0 || horror' > 0))) $\n      cancelCombinedInjuryCostPaymentFrom iid source\n    if CancelOneDamageOrHorror `elem` mods\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "    Flip iid _ (isTarget attrs -> True) -> do\n",
+    "    -- Chronicle scenario-fixes: resume prior-version pending choices without\n    -- charging their action/cost again. New activations never emit this path.\n    DoStep x inner@(UseThisAbility iid (isSource attrs -> True) 1) -> do\n      if x <= 0\n        then flipOver iid attrs\n        else do\n          assets <- selectWithField AssetCard (assetControlledBy iid <> DiscardableAsset)\n          unless (null assets) do\n            chooseOneM iid $ for_ assets \\(aid, card) ->\n              targeting aid do\n                toDiscard (attrs.ability 1) aid\n                doStep (x - printedCardCost card) inner\n      pure t\n    Flip iid _ (isTarget attrs -> True) -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "import Arkham.Card (lookupCard, toCardCode, toCardId)\n",
+    "import Arkham.Card (lookupCard, printedCardCost, toCardCode, toCardId)\nimport Arkham.Asset.Types (Field (AssetCard))\nimport Arkham.Matcher hiding (AssetCard)\nimport Arkham.Message.Lifted.Choose\nimport Arkham.Projection\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "    Flip iid _ (isTarget attrs -> True) -> do\n",
+    "    -- Chronicle scenario-fixes: resume prior-version pending choices without\n    -- charging their action/cost again. New activations never emit this path.\n    ResolveAmounts iid choices (isTarget attrs -> True) -> do\n      let damage = getChoiceAmount \"$damage\" choices\n      let horror = getChoiceAmount \"$horror\" choices\n      assignDamageAndHorror iid (attrs.ability 1) damage horror\n      flipOver iid attrs\n      pure t\n    Flip iid _ (isTarget attrs -> True) -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "    UseThisAbility iid (isSource attrs -> True) 1 -> do\n",
+    "    -- Chronicle scenario-fixes: an older checkpoint may have paid only the\n    -- action before reaching its first printed-cost choice. Resume that path.\n    UseCardAbility iid (isSource attrs -> True) 1 _ payment\n      | not (DiscardPayment [] `elem` universe payment) -> do\n        -- X = the attached location's shroud. Choose and discard assets you\n        -- control with total printed resource cost >= X, then flip this card.\n        x <- case attrs.attached.location of\n          Just lid -> fieldWithDefault 0 LocationShroud lid\n          Nothing -> pure 0\n        total <-\n          sum\n            . map (printedCardCost . snd)\n            <$> selectWithField AssetCard (assetControlledBy iid <> DiscardableAsset)\n        when (total >= x) $ doStep x msg\n        pure t\n    UseThisAbility iid (isSource attrs -> True) 1 -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultO.hs",
+    "import Arkham.Ability\n",
+    "import Arkham.Ability\nimport Control.Lens (universe)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "    UseThisAbility iid (isSource attrs -> True) 1 -> do\n",
+    "    -- Chronicle scenario-fixes: an older checkpoint may have paid only the\n    -- action before reaching its first printed-cost choice. Resume that path.\n    UseCardAbility iid (isSource attrs -> True) 1 _ payment\n      | not ((DamagePayment 0 `elem` universe payment && HorrorPayment 0 `elem` universe payment)) -> do\n        -- Cost: take a combined total of X damage and/or horror, where X is the\n        -- attached location's shroud. The player chooses how to split the total.\n        x <- case attrs.placement of\n          AttachedToLocation lid -> fieldWithDefault 0 LocationShroud lid\n          _ -> pure 0\n        scenarioI18n\n          $ chooseAmounts\n            iid\n            (ikey' \"label.ancientVault.takeDamageAndHorror\")\n            (TotalAmountTarget x)\n            [(\"$damage\", (0, x)), (\"$horror\", (0, x))]\n            (toTarget attrs)\n        pure t\n    UseThisAbility iid (isSource attrs -> True) 1 -> do\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "import Arkham.Ability\n",
+    "import Arkham.Ability\nimport Control.Lens (universe)\n"
+  ],
+  [
+    "arkham-api/library/Arkham/Treachery/Cards/TheDrownedCity/TheGrandVault/AncientVaultN.hs",
+    "import Arkham.Helpers.Location (withLocationOf)\n",
+    "import Arkham.Helpers.Location (withLocationOf)\nimport Arkham.I18n\nimport Arkham.Placement\nimport Arkham.Projection\nimport Arkham.Scenarios.TheDrownedCity.TheGrandVault.Helpers (scenarioI18n)\n"
   ]
 ]
