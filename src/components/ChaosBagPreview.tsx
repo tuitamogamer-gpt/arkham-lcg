@@ -1,4 +1,4 @@
-import { BAGS, card, plain } from "../game/data";
+import { BAGS, card, chaosSymbolRule, plain } from "../game/data";
 import type { Difficulty } from "../game/types";
 import { Token } from "./Common";
 
@@ -23,13 +23,7 @@ export function ChaosBagPreview({
   const numbers = bag.filter((token) => /^[+-]?\d+$/.test(token));
   const count = (token: string) =>
     bag.filter((value) => value === token).length;
-  const symbolRule = (token: string) =>
-    plain(
-      rules
-        .split("\n")
-        .find((line) => line.startsWith(`[${token}]`))
-        ?.replace(`[${token}] `, ""),
-    );
+  const symbolRule = (token: string) => chaosSymbolRule(rules, token);
 
   return (
     <section className="chaos-bag-preview" aria-labelledby="chaos-bag-title">

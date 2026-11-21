@@ -1,57 +1,39 @@
 {
   "source": "https://github.com/zzorba/arkhamdb-json-data",
-  "revision": "5f633d3afaaa924d7ff4672ed0af43d50794420f",
-  "asOf": "2026-10-22",
-  "retrievedAt": "2026-10-22T17:26:43.497Z",
+  "revision": "6ffcc6fe9ed6ed322efacbd0f0372b82e45415a1",
+  "asOf": "2026-11-21",
+  "retrievedAt": "2026-11-21T20:37:24.401Z",
   "counts": {
-    "packCount": 103,
-    "productCount": 116,
-    "cardCount": 6109,
+    "packCount": 104,
+    "productCount": 117,
+    "cardCount": 6178,
     "investigatorCount": 121,
-    "encounterSetCount": 388,
+    "encounterSetCount": 390,
     "starterDeckCount": 15,
-    "hiddenFaceCount": 341
+    "hiddenFaceCount": 351
   },
-  "api": "https://arkhamdb.com/api/public/cards?encounter=1",
-  "apiCount": 0,
+  "api": "https://arkhamdb.com/api/public/cards/?encounter=1",
+  "apiCount": 6048,
   "coreSnapshot": {
     "policy": "preserved-runtime",
     "path": "core-2026.json",
-    "sha256": "e0f985b5375ff5515eaa1ce6a683bb57fc47d4e8daad4eec687d85c03da049f7",
+    "sha256": "819202a025f98bea94d9f3804d6aa78a16a72e0e0cee40afea61eeb0232d98fb",
     "sourcePath": "source.json",
-    "sourceSha256": "2b7d9c88b154ff03ce2b308ffce587cda3404489c8328b71356b2ce2ed5fd82e",
-    "revision": "7ae21d7563ce9f68396c0d5e3a36f40f90fe1156",
+    "sourceSha256": "6be4f0f1cbeffdf9f637c77ec5238bdb3df78dd60b4e4de716ca70257d9879d3",
+    "revision": "6ffcc6fe9ed6ed322efacbd0f0372b82e45415a1",
     "count": 196,
-    "catalogDifferenceCodes": [
-      "12138",
-      "12180"
-    ]
+    "catalogDifferenceCodes": []
   },
   "sourceFiles": [
     {
-      "path": "pack/cob/cob.json",
-      "count": 119,
-      "sha256": "3426901acf9a1757fbbae91d0fbc3b657f65d3df6775007db2a10921e070d7fb"
-    },
-    {
-      "path": "pack/core/core_2026_encounter.json",
-      "count": 92,
-      "sha256": "2d73c0f741713143d140f77b98f580d719fd236b6753ba9cd07d17ea0529c19b"
-    },
-    {
-      "path": "pack/core/core_2026.json",
-      "count": 104,
-      "sha256": "9fea63553cfa7d39d0063ea0e2c5cfeac70037b2c0958e412350af9b417bf299"
-    },
-    {
       "path": "pack/core/core_encounter.json",
       "count": 80,
-      "sha256": "9f73fc2dc9d2be604c07d139e3f78f57a663231e9fad3ba0d0b79d5664d1da31"
+      "sha256": "333b136dcf72ec7d20eb5e437f6fe66f64ddb9c9a808ec0e6c21e94fcd8a4bd7"
     },
     {
       "path": "pack/core/core.json",
       "count": 104,
-      "sha256": "b681200bfad7bdd6532c4b2903630c1c277252ac6e64658e4844dce0e26dbacc"
+      "sha256": "53fb7a2cdb8cd0e5357bb3687ce06d4cc73d30c3ae8c68835fc795d4c63f749e"
     },
     {
       "path": "pack/core/rcore.json",
@@ -59,49 +41,59 @@
       "sha256": "ea47f7ac27f901ad0df3c86e95cf39595bca84f08717f85305af16335f91ef4e"
     },
     {
+      "path": "pack/core_ch2/core_2026_encounter.json",
+      "count": 92,
+      "sha256": "981b8a7eaefaf6b8c2c9a8ce2427841ab56034a3b30b1b6eebb91df43b89e13e"
+    },
+    {
+      "path": "pack/core_ch2/core_2026.json",
+      "count": 104,
+      "sha256": "0970366e81b56eaebe84a7c5dd53183a806205ce9951538d6695cb892763fd39"
+    },
+    {
       "path": "pack/dwl/bota_encounter.json",
       "count": 30,
-      "sha256": "58e63d9279b6da906d058aac8c2c64f3f328e62fe9b7778d292c29e6c641ae0c"
+      "sha256": "10dd40c70dcf9b728d59ec02ebb0a8f6e5f3864c00ed32bbca8c54349525ac70"
     },
     {
       "path": "pack/dwl/bota.json",
       "count": 11,
-      "sha256": "f29a5e8b6dc95a6d87e5bd96af3c9bcecaa76dd5bb739adb2abad9915f1d1502"
+      "sha256": "0cc613b0c51d518f15c12b53b1b824c5126f89b07295dd4a0228d2b6c06b583c"
     },
     {
       "path": "pack/dwl/dwl_encounter.json",
       "count": 65,
-      "sha256": "cb2538d528384e43d8434d991bf1a1b0ca613e2f90ef32b766577443b203d3c7"
+      "sha256": "97fe859b5919848afb1afb0ed83b418b82df253655dc745e6e52d2c42a5fd5cd"
     },
     {
       "path": "pack/dwl/dwl.json",
       "count": 39,
-      "sha256": "3c23975295f0512fcded5cf2257d54b9865735cfb3d7f3b3130dc6fa6d18f923"
+      "sha256": "0cbd86e846627c1eb17ec8a8703d9765a1754fabee97216d894226187ad63c9c"
     },
     {
       "path": "pack/dwl/litas_encounter.json",
       "count": 23,
-      "sha256": "2211f2f89dbb537f26e53c75137164ff3af2f3af4b22491223ddbaf96ddd4cf2"
+      "sha256": "ce00fce1e9ac4daf7fae23f4e917c393db35a93f0bbe17415ad36af7a0afcc9e"
     },
     {
       "path": "pack/dwl/litas.json",
       "count": 12,
-      "sha256": "090e7a14b38a77fb9159ee68910755dcd719644e1e99c893b2362f9b50892f44"
+      "sha256": "434fc687f8b1f2fc86432a4a1672dac0a7938b559a317ae20279dcccc677582f"
     },
     {
       "path": "pack/dwl/tece_encounter.json",
       "count": 25,
-      "sha256": "3065387dec6d1965735c33509f87c455f994f319a36bcf21994e74a3a28e5186"
+      "sha256": "83f338d688594a02681c01cdb926fbb80b329c49115ece8fe0bc6879dddf3cd7"
     },
     {
       "path": "pack/dwl/tece.json",
       "count": 12,
-      "sha256": "685a91b1d90be7dc31a977a55b1a7c297e256147cfa843bb42ad8623370facba"
+      "sha256": "566638503600c5af0f0258548cabe2d952133dd30f3f21134e152e1d1d9dadb6"
     },
     {
       "path": "pack/dwl/tmm_encounter.json",
       "count": 29,
-      "sha256": "feae6e3e84924d27d87e9d7811906de840b02f491eb3e6840f0d4d18bb9552c4"
+      "sha256": "656b45b39ac888c0eac82c4b3217f3eac378446d7d5053f6e1e4a3608a9cce5e"
     },
     {
       "path": "pack/dwl/tmm.json",
@@ -111,17 +103,17 @@
     {
       "path": "pack/dwl/uau_encounter.json",
       "count": 24,
-      "sha256": "da298317b6b7f2a5707384b372815f16805f0bb1a8f36b4691e8caaddcefaa9a"
+      "sha256": "a89d9c2156bd01dff0280b9d8a6e10623af74020a7e9277e263edd04d0c0ba72"
     },
     {
       "path": "pack/dwl/uau.json",
       "count": 11,
-      "sha256": "d6467f7f99dcba9e41ffad29634434d6c1ad5be2df860a2fab7fa127e4480c9c"
+      "sha256": "4fc1f402d808a57f8b5b9a02b7030e34831c341107abb3e9b01e99968eb71fa8"
     },
     {
       "path": "pack/dwl/wda_encounter.json",
       "count": 25,
-      "sha256": "84d0d2e5ff30dbfca60ca8702f302231a9fbe305fc23d6da83c77e146bf14ced"
+      "sha256": "86993f16df63be1bb4117a56d5db6b65950a32f10e8b0ab54f38ca51d0a18b6f"
     },
     {
       "path": "pack/dwl/wda.json",
@@ -131,32 +123,22 @@
     {
       "path": "pack/eoe/eoec.json",
       "count": 266,
-      "sha256": "392748744bc1273a4b2b7d2782ae60a64069b3ed6b0185db6d0bb677ed671d33"
+      "sha256": "32378abca69142b0802d84a989e7e398a2f77bc9d9463ea38addd1cf3e2b33bc"
     },
     {
       "path": "pack/eoe/eoep.json",
       "count": 137,
-      "sha256": "34a986799e274d2662f47e9f827336b80f6690c0f65d9103245bab87d70d5acf"
+      "sha256": "f7050a1832e3a79bd19bc713f0e8ca88dd987310286b38da0cf3973408322fcd"
     },
     {
       "path": "pack/fhv/fhvc.json",
       "count": 301,
-      "sha256": "44c52ae91360a40aa62d345aaed2bd80337229a7a494420c9db2bbc4514e6b3b"
+      "sha256": "3d3567f5405ca4a2523d41d1909b2acbc8f17381bba9285c3cc7b03ee64f9426"
     },
     {
       "path": "pack/fhv/fhvp.json",
       "count": 140,
-      "sha256": "a065bfb0cc7b206922a57475f80d5439436fd06c36301ce8eaf1fe6ac424ca2c"
-    },
-    {
-      "path": "pack/investigator/and.json",
-      "count": 34,
-      "sha256": "4d7c13630a3336f87431ec67d5e78c390e33719e48e745199ceccc7e018d59e0"
-    },
-    {
-      "path": "pack/investigator/car.json",
-      "count": 32,
-      "sha256": "fec75fd030dd1f7fc4fa44a002399402ae96811bf9b5076bad454810ab48168d"
+      "sha256": "f86105b9d536bd9f502023a8cd49d86ed6f6e37e7cd233c1c1c42be351fe7ef4"
     },
     {
       "path": "pack/investigator/har.json",
@@ -169,16 +151,6 @@
       "sha256": "fd39e9e12762c8ab35e2d1c8aeb601134919479c536da09adbb31ec1dd777016"
     },
     {
-      "path": "pack/investigator/mar.json",
-      "count": 33,
-      "sha256": "0c6feeb03f1f65904852a6661ab557a35b31c5985bec22c4f53b13625ee3046a"
-    },
-    {
-      "path": "pack/investigator/mig.json",
-      "count": 32,
-      "sha256": "3a305c3ff0e756683349a75b570aafb1b0c254a8083fd13d6728d42437c32b88"
-    },
-    {
       "path": "pack/investigator/nat.json",
       "count": 32,
       "sha256": "a717ec3a7ba9aa8de3334039fa43dfa33f6a3df5f7b135ac408f137700278827"
@@ -189,19 +161,39 @@
       "sha256": "3907204d4d434f7ddda441c5d443ca04fd4d9d244965141fb736dad6b85ecac1"
     },
     {
-      "path": "pack/investigator/tom.json",
+      "path": "pack/investigator/win.json",
+      "count": 32,
+      "sha256": "6fa77c8d304de60ae3b4c37928ca18b62cfcb8f678898a8d54e2f23bca6b54d0"
+    },
+    {
+      "path": "pack/investigator_decks_ch2/and.json",
+      "count": 34,
+      "sha256": "4d7c13630a3336f87431ec67d5e78c390e33719e48e745199ceccc7e018d59e0"
+    },
+    {
+      "path": "pack/investigator_decks_ch2/car.json",
+      "count": 32,
+      "sha256": "fec75fd030dd1f7fc4fa44a002399402ae96811bf9b5076bad454810ab48168d"
+    },
+    {
+      "path": "pack/investigator_decks_ch2/mar.json",
+      "count": 33,
+      "sha256": "118c2f45b6a7c82bc98126e20610017718319de9fdeae39c41b0833fbd9583bf"
+    },
+    {
+      "path": "pack/investigator_decks_ch2/mig.json",
+      "count": 32,
+      "sha256": "3a305c3ff0e756683349a75b570aafb1b0c254a8083fd13d6728d42437c32b88"
+    },
+    {
+      "path": "pack/investigator_decks_ch2/tom.json",
       "count": 32,
       "sha256": "de78184fb753f7242842a79ced010ac74628a3b9b19f99a8ca4e1fe1955dce2a"
     },
     {
-      "path": "pack/investigator/win.json",
-      "count": 32,
-      "sha256": "ef139f258ea40194e57ffff296621f84468edf5b7dabeec23a21c71acca341f5"
-    },
-    {
       "path": "pack/parallel/aof.json",
       "count": 3,
-      "sha256": "08f2ee443ee879dd403a6c06be3e04f66b41e2a6be7da3704c85418dcbf87d98"
+      "sha256": "c724e86c1cf193fadc6d6874c600dbac941b927f4dbffddfce4453b768227518"
     },
     {
       "path": "pack/parallel/aon_encounter.json",
@@ -226,12 +218,12 @@
     {
       "path": "pack/parallel/btb_encounter.json",
       "count": 6,
-      "sha256": "ef7be61055e65a88c2a47d71aaaccae04ee40d41d0802d20b516de2e5b579d27"
+      "sha256": "d990484a651195ea48dc8484822d014285e34b404641059bc1a700224b38af34"
     },
     {
       "path": "pack/parallel/btb.json",
       "count": 8,
-      "sha256": "2e6fbfd64a071ac6b1e3d58c338475570cf76cd1ac8b5d3b474fb5373283e54f"
+      "sha256": "f1338a5eeec0520b78689e69197b8119155cd0e155473bcfef62a4897346efc7"
     },
     {
       "path": "pack/parallel/enc_encounter.json",
@@ -246,17 +238,17 @@
     {
       "path": "pack/parallel/hfa.json",
       "count": 3,
-      "sha256": "603ef518aafd01cb45d06c260c61c3b08a789ba16e3d71e76d09bea18c928976"
+      "sha256": "7cf40f2dd4ea6f6f3770037532d6f930793f956554254fc804e464980ea5fee5"
     },
     {
       "path": "pack/parallel/ltr_encounter.json",
       "count": 6,
-      "sha256": "1f4e4fa03118dfa073063b1613342679c077531429fdd3dbeb82ec170e855bcb"
+      "sha256": "70957b80c9ea5a18e8c6859a8f5b8624378543fb3efb764d3025f70b56a25a75"
     },
     {
       "path": "pack/parallel/ltr.json",
       "count": 6,
-      "sha256": "e6901759e4417bdd5724c38e97f71da57a865021e251f831a750840749ab03b4"
+      "sha256": "8250e9a659d9f3c6d8c5e9f8a04619f70ae2ef2b197219a5282a2ed7207c9756"
     },
     {
       "path": "pack/parallel/otr.json",
@@ -286,17 +278,17 @@
     {
       "path": "pack/parallel/rop_encounter.json",
       "count": 14,
-      "sha256": "919b1653d683ff7196b6ddfcb98001b3f111e3b34a6525e438bd363f10e57c9e"
+      "sha256": "c14bfac2d6cc626581a0b99f62823ce254bab10a64c8af46cbc23c0f18014f59"
     },
     {
       "path": "pack/parallel/rop.json",
       "count": 3,
-      "sha256": "6b09f9c4b456e65e569bb57c1d1801af6eb38ea8a6b8444c920859b1a586509c"
+      "sha256": "8efaccc05357abad401e40d8e8ad61253f67c8e3125a8336a1a640041a534389"
     },
     {
       "path": "pack/parallel/rtr_encounter.json",
       "count": 6,
-      "sha256": "7dd610c99a3d71b441a3e3b5ea5bb44adbfbe1abc080f84580ed6dc8522fb06e"
+      "sha256": "ee8b879533d24ae2d5847f31d2571a7ee69ad4b76acb6d2fad8df92851e57493"
     },
     {
       "path": "pack/parallel/rtr.json",
@@ -304,54 +296,54 @@
       "sha256": "41a599accd70c51eb362701ca58f97a32681a026ccefff9013b2b4a186d8e145"
     },
     {
-      "path": "pack/promo/bob.json",
+      "path": "pack/promotional/bob.json",
       "count": 3,
       "sha256": "10dda58a7cbded5db85544a7cd89ec302cd72a9004c1c7be4a7614f59422e730"
     },
     {
-      "path": "pack/promo/dre.json",
+      "path": "pack/promotional/dre.json",
       "count": 3,
       "sha256": "385e23f82c0c789e115fea5df0c8b6bba707921300530071ef982d19cffff1a7"
     },
     {
-      "path": "pack/promo/hoth.json",
+      "path": "pack/promotional/hoth.json",
       "count": 3,
       "sha256": "7ab68bdb4af205d63f42a29ad36fcdcf8eaec2f4f6e5168def97977e1befe5d7"
     },
     {
-      "path": "pack/promo/iotv.json",
+      "path": "pack/promotional/iotv.json",
       "count": 3,
       "sha256": "7f856b3796057e2cc765b20911bfa7e8f2d6cde53d88faf100b17ee75bd90b3c"
     },
     {
-      "path": "pack/promo/promo.json",
+      "path": "pack/promotional/promo.json",
       "count": 3,
       "sha256": "28f64a3140d1a75f0351d352ab3ce05908f8be961fe3a587e022e5ff78440fe8"
     },
     {
-      "path": "pack/promo/tdg.json",
+      "path": "pack/promotional/tdg.json",
       "count": 3,
-      "sha256": "867501f2ae45a9f0403ccc5a3cc57054de5e273ecdf675ff42de3f33875dbe5d"
+      "sha256": "45685216bb27af0681be031921332c1d5ce23efdcac65d3906b3407bc8240472"
     },
     {
-      "path": "pack/promo/tdor.json",
+      "path": "pack/promotional/tdor.json",
       "count": 3,
       "sha256": "bc41e77f1907c8efeb9da0e638755fe6a9b6225827cc9ec50f1f32b3e4ab7a7e"
     },
     {
-      "path": "pack/promo/tftbw.json",
+      "path": "pack/promotional/tftbw.json",
       "count": 3,
       "sha256": "26a7f77a9520ae1406c89f9d0b767e5464e8ea9ed7375a4f86bd927fdec359fe"
     },
     {
       "path": "pack/ptc/apot_encounter.json",
       "count": 29,
-      "sha256": "ee446b2f72ba23a924da266df6ee930b779163f2dde42ff7ae9e11cfeb74bda4"
+      "sha256": "37fb0a54d90362359f4c86bf17a87e3f2d0260a56d68ecec1b3410836c84cc6e"
     },
     {
       "path": "pack/ptc/apot.json",
       "count": 11,
-      "sha256": "a48f1c44ec3cc8e5c5cb3c85cdab8c277f68b6539a9697ffd8bd36887f71aeb3"
+      "sha256": "8136c1cfc7daf68d47c9552a404385dc75d02c9b5cc4694548d619d21a804294"
     },
     {
       "path": "pack/ptc/bsr_encounter.json",
@@ -366,7 +358,7 @@
     {
       "path": "pack/ptc/dca_encounter.json",
       "count": 47,
-      "sha256": "cc08f0aae0fec34022cf48607b9adbbb327ca93171db4179724a57eb40c9e06c"
+      "sha256": "922495c2179fa58eedefdc8a9607058a82a168beebfcf2cbc96eb403f2683d1b"
     },
     {
       "path": "pack/ptc/dca.json",
@@ -376,7 +368,7 @@
     {
       "path": "pack/ptc/eotp_encounter.json",
       "count": 27,
-      "sha256": "1ee4d17f05846dfce65dbdb4a99ef23f719145c4d8008c1230de35c44da96c30"
+      "sha256": "78694ac58d2f580a45f00f183fa433b200b361d2d38d74e19b8e40184c0279c0"
     },
     {
       "path": "pack/ptc/eotp.json",
@@ -386,17 +378,17 @@
     {
       "path": "pack/ptc/ptc_encounter.json",
       "count": 78,
-      "sha256": "3b28cc342137251872ad812567e1e10b507761e6a7435e255753530eebf1c247"
+      "sha256": "69f75c891a6b80429f51060c1ba888b41e75fc8997f208fc1c7f7ae72d958b16"
     },
     {
       "path": "pack/ptc/ptc.json",
       "count": 43,
-      "sha256": "0dea6401ddeb7732a8b78f6d905b01a9df314660e431872a25b429221ae8e220"
+      "sha256": "2c36a4d8d0b78b207a399ddb701d97b6876aa44c01dc277766177ee9f4c14376"
     },
     {
       "path": "pack/ptc/tpm_encounter.json",
       "count": 24,
-      "sha256": "d515eca7de4ef460daecfc11e413d074a0e42556be45df02953b8adef8ca46ff"
+      "sha256": "ca2f99c61fea64bdc25f7a77288c1b0244d8279c15675aa58c8585bdb0c5f0f1"
     },
     {
       "path": "pack/ptc/tpm.json",
@@ -406,7 +398,7 @@
     {
       "path": "pack/ptc/tuo_encounter.json",
       "count": 31,
-      "sha256": "24a989828ec1e9be7421b9ba8aa9347c6dfdeba5e14cb6e74771d561a0e2c448"
+      "sha256": "2e94b05364b2cb7551ef6e9cd83dcb468ac2e15905297a55787e47030789e051"
     },
     {
       "path": "pack/ptc/tuo.json",
@@ -416,7 +408,7 @@
     {
       "path": "pack/return/rtdwl_encounter.json",
       "count": 62,
-      "sha256": "2cedd39fca4d6307d0141fafa26946e046205ba6e2b48eec5c6890a96fdf7de2"
+      "sha256": "2724964ed9395f0134a05669861e750ed5c54808db187e9fe5f0e71cb92a319e"
     },
     {
       "path": "pack/return/rtdwl.json",
@@ -426,7 +418,7 @@
     {
       "path": "pack/return/rtnotz_encounter.json",
       "count": 38,
-      "sha256": "61ebb5b960a6681c4cb2b31b8b1922a07704dee4977c4d4e8748ce9d7266e0b1"
+      "sha256": "92eaad1116099d171fbaf3b308110492f4ce46b48665b0f65e7cbefbff41ced4"
     },
     {
       "path": "pack/return/rtnotz.json",
@@ -436,17 +428,17 @@
     {
       "path": "pack/return/rtptc_encounter.json",
       "count": 71,
-      "sha256": "c2d3fa24faa7cca6089a2c3afb5944a642367c3014eaef8faa490af0c66a1fc1"
+      "sha256": "51c57538fa969fda9c894a16f0a98d5601c3a158c097db11446edc66b21b1435"
     },
     {
       "path": "pack/return/rtptc.json",
       "count": 13,
-      "sha256": "2a34ee9d07489de04aa1bd7bffd459fad60b9e5bac30337a8d5437d49569cbfb"
+      "sha256": "8b6c866f86e6639f2147ee0f1458539fb921cb657374fc081c37883c296e3b36"
     },
     {
       "path": "pack/return/rttcu_encounter.json",
       "count": 63,
-      "sha256": "63a3f5837a6d37746e70a7b3ae4ef0eb720c68459764aae499181c8d26353dbf"
+      "sha256": "f55a5e9124bd7caf7ea691cae0d81d0988bda83f5b4d5bd192c9bd03353d5e20"
     },
     {
       "path": "pack/return/rttcu.json",
@@ -456,92 +448,102 @@
     {
       "path": "pack/return/rttfa_encounter.json",
       "count": 70,
-      "sha256": "2b2976006c6e2d2322eaf72de8e39168f5fdce3d56d132dc3000cfa47b3aee2e"
+      "sha256": "36f71e52620db7190389b9b6918e6e3d0f5e33d533e70784c3bad5ba50955ccb"
     },
     {
       "path": "pack/return/rttfa.json",
       "count": 15,
-      "sha256": "f078a7aa871964debf419afa2e4105daa80363afbf84691ee5450631148563f7"
+      "sha256": "4492e80c5b7dfcc17571256ff80dd0212a2a31b8a2d296ebf4583bbda251454c"
     },
     {
-      "path": "pack/side/blbe_encounter.json",
+      "path": "pack/scenario_packs_ch2/traces_to_nowhere_pack.json",
+      "count": 69,
+      "sha256": "c3d4c6eee218398a03cbafdb28509a497f553fcde7db566bddfa0c38cb0b2b5e"
+    },
+    {
+      "path": "pack/side_stories/blbe_encounter.json",
       "count": 24,
       "sha256": "fd18ff13a87441ed21a807ab7e7e2f414a494acf5073ab70e3d2a9c96c5eb038"
     },
     {
-      "path": "pack/side/blbe.json",
+      "path": "pack/side_stories/blbe.json",
       "count": 7,
-      "sha256": "d9eb6604c7acf663f4c38d826fbc2f9c447347b943c2d9b1beb9d9a374fb711c"
+      "sha256": "19e93647801af950c4ec3432dc4bfda9fbf30286173f6f8a798bcf0511d8868c"
     },
     {
-      "path": "pack/side/blob_encounter.json",
+      "path": "pack/side_stories/blob_encounter.json",
       "count": 53,
-      "sha256": "67d95d35944a2174fd08c12106524336e31a7af02ca56993ae708adce51c1888"
+      "sha256": "4fc39f5acce96b4c4d4594911a4b7b7abf5d220899792a57ab1eb872de104632"
     },
     {
-      "path": "pack/side/coh_encounter.json",
+      "path": "pack/side_stories/coh_encounter.json",
       "count": 40,
-      "sha256": "b97aad0e15f85907eb587083d80f1dd3b84e25d09c39effbbf6dcf59ccb0ffc1"
+      "sha256": "004b0981d89c674af65440236462f02ceb089d13ccffa8484cf91aee29a6b0e3"
     },
     {
-      "path": "pack/side/cotr_encounter.json",
+      "path": "pack/side_stories/cotr_encounter.json",
       "count": 36,
-      "sha256": "bb1d280397848f3e0a27f53c4cd6cf53c1efebc8fe149e5723a21232cd5ebe95"
+      "sha256": "7aca2b2b5517e80b80d3cf31430f95d1c6662973d97a5be4f396cf742c8670a0"
     },
     {
-      "path": "pack/side/film_fatale_encounter.json",
+      "path": "pack/side_stories/film_fatale_encounter.json",
       "count": 64,
-      "sha256": "217019656aa97d0a98192654563c4912bfecd5e805d1cc4c48583cfe59114fd5"
+      "sha256": "63aa39447959c5f7bff323c2dad14be4fdd9f63900b76ef648a7904da27a63e1"
     },
     {
-      "path": "pack/side/fof_encounter.json",
+      "path": "pack/side_stories/fof_encounter.json",
       "count": 89,
-      "sha256": "42ee04d7e4887ac852223f94d4bba5781ead806553a29fba8b8c5194715b7066"
+      "sha256": "397f87ca755c917447fe73c89ad19addfa8ab032d7bf02466202c1b08acf828f"
     },
     {
-      "path": "pack/side/guardians_encounter.json",
+      "path": "pack/side_stories/guardians_encounter.json",
       "count": 70,
-      "sha256": "04c13200882c6c1623387fe3287cff7368dfc430690dc82fbefb1149b07406d9"
+      "sha256": "b345fd5416e3f2e339671b9a1887710dac3bb63c3562072a81436be5209727ad"
     },
     {
-      "path": "pack/side/hotel_encounter.json",
+      "path": "pack/side_stories/hotel_encounter.json",
       "count": 52,
-      "sha256": "fac55bfab33bbdcfbb54c5801b58078e9dfe5bb3d2c8b814021eb75096b363c5"
+      "sha256": "1d43d8f3963532b80d9f3e81555bcd4582095a6cfdb78686ffc5cdc26bf28f03"
     },
     {
-      "path": "pack/side/lol_encounter.json",
+      "path": "pack/side_stories/lol_encounter.json",
       "count": 67,
-      "sha256": "9fe5cdcd7a7cec7ffd67782158b36ab150a3fb5cd7c8fe8b11d2de038b135d09"
+      "sha256": "ab706bfcac4d90cd298fee9b46c46fe556fe9c46f5440d93e56280c460e3766b"
     },
     {
-      "path": "pack/side/mtt_encounter.json",
+      "path": "pack/side_stories/mtt_encounter.json",
       "count": 69,
-      "sha256": "0a902cb9f189ed12a7334937046c6c4a5b5e659435dd4b706fcb3f31deb49eec"
+      "sha256": "ae2c2ec36e5d6db792d43296ff3f05dad27028964888148dfd435e7c47f6fdad"
     },
     {
-      "path": "pack/side/tmg_encounter.json",
+      "path": "pack/side_stories/tmg_encounter.json",
       "count": 74,
-      "sha256": "3c50fb18eb6c70439becd7325d9ebdbb45d15ac8fc2b0e437b6d704429a25839"
+      "sha256": "865575a8103291986b6c867ff20ac13e7021a1f6a11d9242f774f4c2544852a8"
     },
     {
-      "path": "pack/side/wog_encounter.json",
+      "path": "pack/side_stories/wog_encounter.json",
       "count": 58,
-      "sha256": "a6f3504603c4caed9458da7dcce29a59aea445454aab7c2b438da485482767e6"
+      "sha256": "775fc5a11436f24279930d94530523cf6a7867e451a83a4c775488ef45ade369"
+    },
+    {
+      "path": "pack/small_campaign_expansions/cob.json",
+      "count": 119,
+      "sha256": "16205738604a1862dce74e28824dcbb9e24a83e2f41d78697b438d952cbd7e69"
     },
     {
       "path": "pack/tcu/bbt_encounter.json",
       "count": 22,
-      "sha256": "ec2f98ec6924ae61719b807e06f909a36204c03b1588be477d52baff211dea67"
+      "sha256": "f895db2766e4b1be2cc88717905e3471354ca2e63c46425a9b8a80978c7124a3"
     },
     {
       "path": "pack/tcu/bbt.json",
       "count": 12,
-      "sha256": "c60067b2272ba5b13869af46461da451a6d236c05247c4b69f8d317b1ef2aaf7"
+      "sha256": "fa60feaf782c850b1331ff14e73f9a5ef35f895abd3644c1aa10bf7886354a39"
     },
     {
       "path": "pack/tcu/fgg_encounter.json",
       "count": 33,
-      "sha256": "885405607b309b4305dbc75a3e3221d2b22fb0d59cd64cccb1e1f985e0a51339"
+      "sha256": "a66f961130818823d495d0b10b39f2442c8bea3dd46002892e48ceb3c21bf1e8"
     },
     {
       "path": "pack/tcu/fgg.json",
@@ -551,37 +553,37 @@
     {
       "path": "pack/tcu/icc_encounter.json",
       "count": 31,
-      "sha256": "22a9452efc8be7a545b7062de897004ff7f9e5692d07efc69d13d70deab66083"
+      "sha256": "86dc6b66b43e48d1539eee76564700a6b376357606c58dc37ffd5ca25a5799b8"
     },
     {
       "path": "pack/tcu/icc.json",
       "count": 11,
-      "sha256": "caa6a4f4f20f58cf87dcef0c5c5316d6de47c5e5076ac008939fee22c5e95042"
+      "sha256": "fcb19e61d5b4bcc17b34e34deb5349328f322a3e8d3bf716a088e62eebea022b"
     },
     {
       "path": "pack/tcu/tcu_encounter.json",
       "count": 68,
-      "sha256": "d71a942f5535475c2cac27552bd676525c783680df09e4b46aa8671ebd2fd02e"
+      "sha256": "1ab2285fc4568bbc147c16cec506a60d1c3006c6ca22b61d5421d7ee99ec7d4e"
     },
     {
       "path": "pack/tcu/tcu.json",
       "count": 42,
-      "sha256": "516ce03aee9d1fe18552981ccb211b3dded1b61664814df2628f59541e22c413"
+      "sha256": "87e0a72557832a263988d0ece94be58a51b61d30733601ff4137451a7ad58d63"
     },
     {
       "path": "pack/tcu/tsn_encounter.json",
       "count": 31,
-      "sha256": "632647681d6cc59e42811e3503f53d358009ad5c87f628954da63b4545242ce5"
+      "sha256": "0dd3d6ef13f9530a56106d18cadc4e0e997b2b47f5d3205ccc0278d4e102f678"
     },
     {
       "path": "pack/tcu/tsn.json",
       "count": 11,
-      "sha256": "ad8b174a21283ede0024ea6584418c3f732b52dd7a51c4f7d5a3cb47e37d30ea"
+      "sha256": "590c0341dda4a4340c7b8c125696be48817f96c2381280f42f7f88705cee6a3c"
     },
     {
       "path": "pack/tcu/uad_encounter.json",
       "count": 39,
-      "sha256": "273c24a458ca703d00ddd1513114d62154fcebec356631e92916dcbbd844d274"
+      "sha256": "99fd401492f216d27b5cb5b6eb1839ef96507558f157d6ddc089afec2bb57bb6"
     },
     {
       "path": "pack/tcu/uad.json",
@@ -591,7 +593,7 @@
     {
       "path": "pack/tcu/wos_encounter.json",
       "count": 47,
-      "sha256": "a0eb4d0dd0cf2c675929295930841c5bc71afbff1fd1d65759ef6ebf5b2052a8"
+      "sha256": "0668831934892ac49a47f67640071a34e560b9e9fdae578ee9c783a62a1c3a69"
     },
     {
       "path": "pack/tcu/wos.json",
@@ -601,7 +603,7 @@
     {
       "path": "pack/tdc/tdcc.json",
       "count": 295,
-      "sha256": "99838a52d3d9f66bc65786b1a6bc031086804b434cc8027a8f8fe5d2fbc6f555"
+      "sha256": "c8f5da1a6bf2f65a3261f25aed019ab29d9111a310928c85aedf39a9e7f632b1"
     },
     {
       "path": "pack/tdc/tdcp.json",
@@ -611,7 +613,7 @@
     {
       "path": "pack/tde/dsm_encounter.json",
       "count": 29,
-      "sha256": "fb2929f237d5d51204d090bbc520bfaf79cdd51fdbc725055d42445a30dbd514"
+      "sha256": "93c8aa0a112987974db2fe5724cd3af072a821ebdaf3e9ea40a129da14283f14"
     },
     {
       "path": "pack/tde/dsm.json",
@@ -621,7 +623,7 @@
     {
       "path": "pack/tde/pnr_encounter.json",
       "count": 41,
-      "sha256": "e81cd058a2eb9fbc27c75c2f0732e5a3a5c59b8302e9cec6419890506240d8b5"
+      "sha256": "d7a2558cdeabce7a7e5c857ca575c0432120d9b7812163482978c39554df47d0"
     },
     {
       "path": "pack/tde/pnr.json",
@@ -631,7 +633,7 @@
     {
       "path": "pack/tde/sfk_encounter.json",
       "count": 53,
-      "sha256": "20e8ac864f432416194f4fea745fb7d4203462e35861f4fc950a37bfe07c2afa"
+      "sha256": "92b7b2c63860f04fc335484882a71c8c7f7cffe1d46224bcb335dc8c1e3ba489"
     },
     {
       "path": "pack/tde/sfk.json",
@@ -641,7 +643,7 @@
     {
       "path": "pack/tde/tde_encounter.json",
       "count": 73,
-      "sha256": "96531d835766e75550b6f4c5387b1f78b6c43658640ee8a8e4ded59c547ccf61"
+      "sha256": "48b38938fc95dd6a79590e51752d590fae4939b4227f733810e4c90d5e017f64"
     },
     {
       "path": "pack/tde/tde.json",
@@ -651,7 +653,7 @@
     {
       "path": "pack/tde/tsh_encounter.json",
       "count": 28,
-      "sha256": "5992ff03e7496264defb47b8a41d0ddd365bb384eb7bebac9167013bc9e5d175"
+      "sha256": "a9e5c491cd39f8f2d2d60953cc1cab582582e9ab583cf40435d6b322c7f224a5"
     },
     {
       "path": "pack/tde/tsh.json",
@@ -661,7 +663,7 @@
     {
       "path": "pack/tde/wgd_encounter.json",
       "count": 37,
-      "sha256": "76bbb8c00aad06756f88e40f9fa0dedaa3856af08e38497f29c88f696e5111ed"
+      "sha256": "9fc4fdc726299ee36688fb94dc4bb248982738d720b04121a82c242efaa21fe2"
     },
     {
       "path": "pack/tde/wgd.json",
@@ -681,17 +683,17 @@
     {
       "path": "pack/tfa/hote_encounter.json",
       "count": 26,
-      "sha256": "fbc64d6d63bac17634c013f9ba14172406aeccfcd9c0d3185a756d6a91859888"
+      "sha256": "acf91e88aa3da696bf640497c251ff7fbb2579c8d521ad98cbb287ceec112894"
     },
     {
       "path": "pack/tfa/hote.json",
       "count": 13,
-      "sha256": "d9b7bb427cfd41a9aec416806fe1d6c83fa2fcf2859d408bb4fc67e413ee5f8c"
+      "sha256": "930c351b2d7c10f6dbcd2a822f960cd66625f648453114b353f549233705de2c"
     },
     {
       "path": "pack/tfa/sha_encounter.json",
       "count": 36,
-      "sha256": "61bbb8e38ce73069ab3d8b787a50a876427a8915b4127e21f19bc7c7fa94dff6"
+      "sha256": "f3c49376de55d60cc1174279e786b000e797d79aadbf9e72f252890513c846dc"
     },
     {
       "path": "pack/tfa/sha.json",
@@ -701,17 +703,17 @@
     {
       "path": "pack/tfa/tbb_encounter.json",
       "count": 31,
-      "sha256": "c43a020ac2b8d50c8a1c85876c1b9295f06a71aa5a457734163a1cb418931142"
+      "sha256": "20807e752c2859207f214cf9762fc44d39b4fc24185adc7e1b38b099fed5c359"
     },
     {
       "path": "pack/tfa/tbb.json",
       "count": 12,
-      "sha256": "919ff082fbecaf22ae5fcea619c748bc7ba9fd5d3713d54ac30ea7a06f02724d"
+      "sha256": "3a31054a15debb36cba98dc01bde03d0118e8216a4fce2fbbd06fb3339484154"
     },
     {
       "path": "pack/tfa/tcoa_encounter.json",
       "count": 28,
-      "sha256": "394df521c95a69798b0282651cb499faf9f02cf204c66a5d3c2e945085c47c79"
+      "sha256": "462abf5205664e6fd11c26339ce62e8037c6f1a861fc3a4f78ee20f37561457c"
     },
     {
       "path": "pack/tfa/tcoa.json",
@@ -721,7 +723,7 @@
     {
       "path": "pack/tfa/tdoy_encounter.json",
       "count": 27,
-      "sha256": "f3d6ec302b5a07b46f7b4b609c9087b539157ca2e0e6f744f9aa06b9796cf059"
+      "sha256": "327acac4c9ed69bacc3b2cb98648ed1f8c5c58a6f802905db85355f638a31003"
     },
     {
       "path": "pack/tfa/tdoy.json",
@@ -731,17 +733,17 @@
     {
       "path": "pack/tfa/tfa_encounter.json",
       "count": 60,
-      "sha256": "da88bd0dc2f5224d1a6f3ea8dbfc3b59c964b165a723668bfe89a5d003c91e34"
+      "sha256": "27a44a4af62126095314d11e48c13a2363b5971f84e0e751a57fcf6e03137b66"
     },
     {
       "path": "pack/tfa/tfa.json",
       "count": 42,
-      "sha256": "6c88caef45d573d00150f07de0209bf26e0c43d0149754f7516ffd816e2a054d"
+      "sha256": "c8cebf7287d8b223fa8d7dab886872cdee64350508855a84c667d53014c2c319"
     },
     {
       "path": "pack/tfa/tof_encounter.json",
       "count": 46,
-      "sha256": "42b1b9eadc47dbdbcc1fcc9b3a54b4a5ea9804867b93423813e47e321501cf22"
+      "sha256": "728404c91d5eb4176c8930b225bd8bf59923632b973b069972b6d4b6f47f56e2"
     },
     {
       "path": "pack/tfa/tof.json",
@@ -751,7 +753,7 @@
     {
       "path": "pack/tic/def_encounter.json",
       "count": 32,
-      "sha256": "9b35fea03bf69359f667ab845eb7d10fd7a9cbec966efd2e49e2430d2957ab93"
+      "sha256": "3203e6064d3c567b35bcd8028d943d27eb9132137e942f056827e3c5d150c6cf"
     },
     {
       "path": "pack/tic/def.json",
@@ -761,7 +763,7 @@
     {
       "path": "pack/tic/hhg_encounter.json",
       "count": 33,
-      "sha256": "1cfacb6897f7fb958ea22e67533f46dea6cfe1c88115e7d9712edb03e680ac35"
+      "sha256": "aad4a6b7bd5e3288c700596b02e83813e77a89109b8e7a4a20dde849c1d1af2b"
     },
     {
       "path": "pack/tic/hhg.json",
@@ -771,7 +773,7 @@
     {
       "path": "pack/tic/itd_encounter.json",
       "count": 29,
-      "sha256": "62a48bd3e5a717e3e583a10ec250d40717ad56bf3b3d9435a9f2d0218a0d0e03"
+      "sha256": "f358c346bb2564ca9baa4f24a87a34479bd8f19f54e2a231fa6bf24933574aa5"
     },
     {
       "path": "pack/tic/itd.json",
@@ -791,7 +793,7 @@
     {
       "path": "pack/tic/lif_encounter.json",
       "count": 31,
-      "sha256": "e2b698894281de7ee8de178b35486d78f92a5093ce2cbaa49c4329ca1d1afeaa"
+      "sha256": "7cb014e0235c0548f250f1aa85dea5fc813b67aab71930cae23923fd9fdf1edb"
     },
     {
       "path": "pack/tic/lif.json",
@@ -801,32 +803,32 @@
     {
       "path": "pack/tic/lod_encounter.json",
       "count": 29,
-      "sha256": "1210aca17388ae92e1977524fe0fb941a0136e3d0223ebf2e3c277175948a93c"
+      "sha256": "fa756a034db2034bc8481819e1a28d949029ceb46392022ca4b4dd54e06fa7eb"
     },
     {
       "path": "pack/tic/lod.json",
       "count": 13,
-      "sha256": "3cfde75fbe3c1637188ee52819fa796bcbf1c1dc378298db4c3b685f259e1ab9"
+      "sha256": "9e6008cba4fba528beebc62f8cf6d3ab8dfbfe2b7cdfc7ae79cd6cc287e40ffb"
     },
     {
       "path": "pack/tic/tic_encounter.json",
       "count": 68,
-      "sha256": "a51abb883c7b775cdb621410623add0d996096a5350c1e55885af401d6586539"
+      "sha256": "4c1ae30ebf2b28f4b314fbc4a73baa876a12a9ef882bd7600fd18a6b201f672e"
     },
     {
       "path": "pack/tic/tic.json",
       "count": 40,
-      "sha256": "3b71e2fdfb306bf83ed2f525136ac4271cb99fe3c830fb3e539bbd113c93e02b"
+      "sha256": "912411057ba01a0f3a811f4c93ab9f4f1919c4d4a93fe1534c5877b2b2318e40"
     },
     {
       "path": "pack/tsk/tskc.json",
       "count": 311,
-      "sha256": "428982661a85c39558dd131ca228ba019131a0775bd09180fbf351acd419fc06"
+      "sha256": "43d0d40b23ffc0a97b27966279e9d4e20061163f3f01f33aa962392da6239185"
     },
     {
       "path": "pack/tsk/tskp.json",
       "count": 128,
-      "sha256": "04a160f166e369ea1ca762f2a3eb07f0b87c3bef280b8a859fc51cda12741eba"
+      "sha256": "a0f1fd124445430926c19b8f19dae1cfeccb5b2ebb3ffbdffcbc03369368d4a1"
     },
     {
       "path": "scripts/data/barkham.json",
@@ -965,7 +967,7 @@
       ]
     }
   ],
-  "sourceDefinitionCount": 6109,
+  "sourceDefinitionCount": 6178,
   "collapsedDuplicateCodes": [],
   "additionalProducts": [
     {
@@ -990,20 +992,20 @@
     {
       "name": "cards-001.json",
       "count": 2240,
-      "bytes": 1799439,
-      "sha256": "d9fcc44cf6d9026b773eed14aeed6ec0d4dfe1e054932f8eab8d6463f26150da"
+      "bytes": 1799489,
+      "sha256": "4e21d3bf2d4582c7fad742532019880aa7aa5e3f0e5ee1b8f2a52203bfbd4a0b"
     },
     {
       "name": "cards-002.json",
-      "count": 2121,
-      "bytes": 1799948,
-      "sha256": "2a7f67ba4e41687748cc9a99acc329b95f86c95bbec9b0cd64e67567d7a994e5"
+      "count": 2122,
+      "bytes": 1799844,
+      "sha256": "35b9b9f4af2f9d2c4e6140de087b7caceaa67115a53a011ab4ea18e2e4fc57ec"
     },
     {
       "name": "cards-003.json",
-      "count": 1748,
-      "bytes": 1517229,
-      "sha256": "dfb1949c8269ca7b382fbd39e1f514b972b75c4490625e082df158f15a387465"
+      "count": 1816,
+      "bytes": 1574249,
+      "sha256": "725447f2db2ace182e3d885d08fabe22630d7f85cd2674268059f9a23b199de3"
     }
   ],
   "excludedPacks": [],

@@ -1,0 +1,208 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { card, cards, chaosSymbolRule } from "../src/game/data";
+import { printedUses, usesKind } from "../src/game/cards";
+
+// The browser engine reads a few printed keywords and traits to decide what a
+// card does. A runtime Core refresh may correct wording, but it must never
+// change one of these lists without a deliberate rules change and its tests.
+const codes = (matches: (text: string, traits: string) => boolean) =>
+  cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
+
+test("a Core data refresh cannot silently change the printed keywords and traits the engine reads", () => {
+  assert.equal(cards.length, 196);
+  assert.deepEqual(
+    codes((text) => text.includes("Hunter")),
+    [
+      "12009",
+      "12074",
+      "12114",
+      "12122",
+      "12138",
+      "12162",
+      "12164",
+      "12166",
+      "12177",
+      "12178",
+      "12179b",
+      "12180",
+      "12189",
+    ],
+  );
+  assert.deepEqual(
+    codes((text) => text.includes("Retaliate")),
+    [
+      "12114",
+      "12121",
+      "12138",
+      "12141",
+      "12164",
+      "12179",
+      "12179b",
+      "12180",
+      "12189",
+    ],
+  );
+  assert.deepEqual(
+    codes((text) => text.includes("Peril")),
+    ["12124", "12195"],
+  );
+  assert.deepEqual(
+    codes((text) => text.startsWith("Fast.")),
+    [
+      "12022",
+      "12026",
+      "12034",
+      "12036",
+      "12038",
+      "12052",
+      "12054",
+      "12064",
+      "12065",
+      "12078",
+      "12082",
+    ],
+  );
+  assert.deepEqual(
+    codes((text) => text.includes("Max 1 committed")),
+    [
+      "12053",
+      "12057",
+      "12081",
+      "12084",
+      "12090",
+      "12091",
+      "12092",
+      "12093",
+      "12094",
+    ],
+  );
+  assert.deepEqual(
+    codes((text) => text.includes("Limit 1 per investigator")),
+    ["12048", "12054", "12074", "12125", "12193"],
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      cards
+        .filter((c) => printedUses(c.code))
+        .map((c) => [c.code, printedUses(c.code)]),
+    ),
+    {
+      "12014": 6,
+      "12019": 4,
+      "12029": 3,
+      "12031": 3,
+      "12033": 4,
+      "12040": 4,
+      "12045": 4,
+      "12049": 6,
+      "12059": 3,
+      "12061": 4,
+      "12062": 3,
+      "12068": 3,
+      "12071": 4,
+      "12073": 3,
+      "12074": 3,
+    },
+  );
+  for (const c of cards.filter((c) => printedUses(c.code)))
+    assert.match(usesKind(c.code) || "", /^(ammo|charges|supplies|secrets)$/);
+  assert.deepEqual(
+    codes((_, traits) => traits.includes("Elite")),
+    [
+      "12114",
+      "12138",
+      "12139",
+      "12140",
+      "12141",
+      "12142",
+      "12143",
+      "12144",
+      "12179",
+      "12179b",
+      "12180",
+    ],
+  );
+  assert.deepEqual(
+    codes((_, traits) => traits.includes("Ally")),
+    [
+      "12016",
+      "12018",
+      "12027",
+      "12030",
+      "12032",
+      "12046",
+      "12060",
+      "12072",
+      "12115",
+    ],
+  );
+  assert.deepEqual(
+    codes((_, traits) => /Spell/.test(traits)),
+    ["12011", "12059", "12062", "12065", "12067", "12070", "12071"],
+  );
+  assert.deepEqual(
+    codes((_, traits) => /Tool/.test(traits)),
+    ["12002", "12028", "12031", "12034", "12049", "12083", "12088"],
+  );
+  assert.deepEqual(
+    codes((_, traits) => /Weapon/.test(traits)),
+    [
+      "12002",
+      "12014",
+      "12019",
+      "12020",
+      "12028",
+      "12029",
+      "12045",
+      "12077",
+      "12085",
+      "12086",
+    ],
+  );
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 26);
+});
+
+test("the table shows the corrected printed wording from the refreshed Core data", () => {
+  assert.match(card("12110").text || "", /Hint: Sometimes it's better to run/);
+  assert.equal(card("12193").name, "Languor");
+  // Every playable investigator still exposes an elder sign effect to the guide.
+  for (const code of ["12001", "12004", "12007", "12010", "12013"])
+    assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
+});
+
+test("chaos symbol rules read both source notations without leaving a stray symbol name", () => {
+  assert.equal(
+    chaosSymbolRule("Easy / Standard\n[skull] -X. X is the act.", "skull"),
+    "-X. X is the act.",
+  );
+  assert.equal(
+    chaosSymbolRule("Easy / Standard\n[skull]: -X. X is the act.", "skull"),
+    "-X. X is the act.",
+  );
+  // "elder_thing" must not be confused with a shorter symbol name or leak out.
+  assert.equal(
+    chaosSymbolRule(
+      "[elder_sign]: +1.\n[elder_thing]: -3. Fail.",
+      "elder_thing",
+    ),
+    "-3. Fail.",
+  );
+  assert.equal(chaosSymbolRule("[skull]: -1.", "tablet"), "");
+  assert.equal(chaosSymbolRule(undefined, "skull"), "");
+  const reference = card("12105");
+  for (const face of [reference.text, reference.back_text])
+    for (const token of ["skull", "tablet", "elder_thing"]) {
+      const rule = chaosSymbolRule(face, token);
+      assert.match(rule, /^-\S/, `${token}: ${rule}`);
+      assert.doesNotMatch(rule, /skull|tablet|elder_thing|[[\]:]/);
+    }
+  assert.equal(
+    chaosSymbolRule(reference.text, "skull"),
+    "-X. X is the current act number.",
+  );
+  assert.equal(
+    chaosSymbolRule(reference.back_text, "elder_thing"),
+    "-4. If you fail, draw the topmost copy of Fire! in the encounter discard pile, if able.",
+  );
+});

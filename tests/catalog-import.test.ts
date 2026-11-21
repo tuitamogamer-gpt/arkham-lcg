@@ -2,8 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-// @ts-expect-error The import boundary is the plain-JavaScript CLI tested below.
-import { expandDefinitions, buildCatalog } from "../scripts/sync-cards.mjs";
+import {
+  expandDefinitions,
+  buildCatalog,
+  productKind,
+  // @ts-expect-error The import boundary is the plain-JavaScript CLI tested below.
+} from "../scripts/sync-cards.mjs";
+import { kindLabel } from "../src/game/catalog";
 
 const read = (name: string) =>
   JSON.parse(
@@ -156,14 +161,76 @@ test("every released definition and product reference is valid, with distinct pr
       assert.ok(byCode.has(code), `${product.code}: ${code}`);
   }
   assert.ok(catalog.products.some((product: any) => product.code === "cob"));
-  assert.ok(
-    !catalog.products.some((product: any) =>
-      /Traces to Nowhere/.test(product.name),
-    ),
-  );
   assert.equal(byCode.get("60251").faction_code, "seeker");
   assert.equal(byCode.get("05001").faction_code, "guardian");
   assert.ok(byCode.has("01001") && byCode.has("01501") && byCode.has("12001"));
+});
+
+test("Traces to Nowhere is a complete Chapter Two scenario pack whose story cards stay sealed", () => {
+  const product = catalog.products.find(
+    (product: any) => product.code === "traces_to_nowhere_pack",
+  );
+  assert.equal(product.name, "Traces to Nowhere");
+  assert.equal(product.kind, "standalone");
+  assert.equal(product.cycleName, "Scenario Packs");
+  assert.equal(product.chapter, 2);
+  assert.equal(product.releaseDate, "2026-10-16");
+  // The publisher gave an October window; the day comes from the source.
+  assert.equal(product.releaseDateBasis, "repository");
+  assert.deepEqual(product.investigatorCodes, []);
+  const pack = product.cardCodes.map((code: string) => byCode.get(code));
+  const faces = pack.filter((card: any) => !card.hidden);
+  assert.equal(pack.length, 69);
+  assert.equal(pack.length - faces.length, 10);
+  // Printed numbers 1–59, with no gap and no repeated position.
+  assert.deepEqual(
+    faces
+      .map((card: any) => card.position)
+      .sort((a: number, b: number) => a - b),
+    Array.from({ length: 59 }, (_, index) => index + 1),
+  );
+  assert.equal(
+    faces.reduce((sum: number, card: any) => sum + card.quantity, 0),
+    79,
+  );
+  assert.deepEqual(
+    [...new Set(pack.map((card: any) => card.encounter_code))].sort(),
+    ["dimensional_madness", "traces_to_nowhere"],
+  );
+  for (const code of ["dimensional_madness", "traces_to_nowhere"])
+    assert.ok(catalog.encounterSets.some((set: any) => set.code === code));
+  // Publisher-announced card numbers.
+  assert.equal(byCode.get("73008").name, "Steer's Office");
+  assert.equal(byCode.get("73034").name, "Josephine Husserl");
+  assert.equal(byCode.get("73053a").name, "Abductor");
+  assert.equal(byCode.get("73059").name, "Aziza Steer");
+  // Every card, including the reward, belongs to an encounter set, so the
+  // archive keeps the whole scenario sealed until spoilers are requested.
+  assert.ok(pack.every((card: any) => card.encounter_code));
+});
+
+test("new product lines are classified deliberately instead of defaulting to a deluxe expansion", () => {
+  const pack = { code: "new", name: "New product", position: 1 };
+  assert.equal(
+    productKind({ ...pack, cycle_code: "scenario_packs_ch2" }),
+    "standalone",
+  );
+  assert.equal(
+    productKind({ ...pack, cycle_code: "side_stories" }),
+    "standalone",
+  );
+  assert.equal(productKind({ ...pack, cycle_code: "dwl" }), "deluxe");
+  assert.equal(
+    productKind({ ...pack, cycle_code: "dwl", position: 2 }),
+    "mythos",
+  );
+  assert.throws(
+    () => productKind({ ...pack, cycle_code: "unknown_product_line" }),
+    /Unclassified product line "unknown_product_line" for new/,
+  );
+  // Every product in the snapshot has a category the collection can label.
+  for (const product of catalog.products)
+    assert.notEqual(kindLabel(product.kind), product.kind, product.code);
 });
 
 test("split campaign and investigator boxes partition legacy content, retaining scenario rewards", () => {
@@ -265,10 +332,13 @@ test("lazy shards stay below cache limits and match recorded integrity hashes; t
   }
   assert.equal(provenance.coreSnapshot.count, 196);
   assert.equal(provenance.coreSnapshot.revision, read("source.json").revision);
-  assert.deepEqual(provenance.coreSnapshot.catalogDifferenceCodes, [
-    "12138",
-    "12180",
-  ]);
+  // The 21 November import deliberately refreshed the runtime Core, so the
+  // game pool and the reference catalog carry the same printed text again.
+  assert.equal(provenance.coreSnapshot.revision, provenance.revision);
+  assert.deepEqual(provenance.coreSnapshot.catalogDifferenceCodes, []);
+  const core = read("core-2026.json");
+  for (const definition of core)
+    assert.deepEqual(byCode.get(definition.code), definition, definition.code);
   for (const file of provenance.cardFiles) {
     const body = readFileSync(
       new URL(`../public/data/${file.name}`, import.meta.url),

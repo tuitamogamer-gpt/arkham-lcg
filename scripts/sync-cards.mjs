@@ -14,7 +14,8 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const repository = "https://github.com/zzorba/arkhamdb-json-data";
-const api = "https://arkhamdb.com/api/public/cards?encounter=1";
+// The canonical endpoint has a trailing slash; the slashless form redirects.
+const api = "https://arkhamdb.com/api/public/cards/?encounter=1";
 const rulebook =
   "https://images-cdn.fantasyflightgames.com/filer_public/0e/d0/0ed09507-1705-47ed-a630-cd15885cabb0/ahc100_rulebook-web.pdf";
 const SHARD_BYTES = 1_800_000;
@@ -116,6 +117,16 @@ const RELEASE_CORRECTIONS = {
   ],
   cob: ["2026-08-14", "https://www.arkhamhorror.com/news/the-ravenous-undead/"],
 };
+// Product notes verified against the publisher's own product page. They do not
+// change a release date or its basis.
+const PRODUCT_NOTES = {
+  // https://www.fantasyflightgames.com/product/traces-to-nowhere/
+  traces_to_nowhere_pack:
+    "Chapter Two scenario pack. Play it standalone or insert it into a campaign as a side-story.",
+};
+// Original cycles whose first pack is the deluxe box and whose later packs are
+// Mythos packs. Any other product line must be classified deliberately.
+const DELUXE_CYCLES = new Set(["dwl", "ptc", "tfa", "tcu", "tde", "tic"]);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const releasedOn = (pack) =>
@@ -216,7 +227,9 @@ export function productKind(pack) {
     return "starter-deck";
   if (pack.cycle_code === "return") return "return-to";
   if (pack.cycle_code === "parallel") return "parallel";
-  if (pack.cycle_code === "side_stories") return "standalone";
+  // Chapter Two sells standalone scenarios as "Scenario Packs".
+  if (["side_stories", "scenario_packs_ch2"].includes(pack.cycle_code))
+    return "standalone";
   if (pack.cycle_code === "small_campaign_expansions") return "small-campaign";
   if (pack.cycle_code === "promotional")
     return pack.code === "promo" || pack.artworkVariant ? "promo" : "novella";
@@ -227,6 +240,12 @@ export function productKind(pack) {
     return "investigator-expansion";
   if (pack.reprint_type === "campaign" || /Campaign Expansion$/.test(pack.name))
     return "campaign-expansion";
+  // A new product line once fell through here and was labelled a deluxe
+  // expansion. Stop before writing instead of guessing its category.
+  if (!DELUXE_CYCLES.has(pack.cycle_code))
+    throw new Error(
+      `Unclassified product line "${pack.cycle_code}" for ${pack.code}; add its category to productKind before importing.`,
+    );
   return pack.position === 1 ? "deluxe" : "mythos";
 }
 
@@ -421,7 +440,9 @@ export function buildCatalog(source, asOf, apiCards = [], previousCards = []) {
         ? { releaseDatePrecision: pack.releaseDatePrecision }
         : {}),
       ...(pack.artworkVariant ? { artworkVariant: true } : {}),
-      ...(pack.description ? { description: pack.description } : {}),
+      ...(pack.description || PRODUCT_NOTES[pack.code]
+        ? { description: pack.description || PRODUCT_NOTES[pack.code] }
+        : {}),
       ...(pack.contentRestriction
         ? { contentRestriction: pack.contentRestriction }
         : {}),

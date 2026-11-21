@@ -154,6 +154,16 @@ export const plain = (s = "") =>
     .replace(/\[reaction\]/g, "↳")
     .replace(/\[per_investigator\]/g, "per investigator")
     .replace(/\[([^\]]+)\]/g, "$1");
+/** One chaos symbol's printed rule from a scenario reference face. The source
+ * writes the symbol with or without a colon ("[skull] -X" or "[skull]: -X"). */
+export const chaosSymbolRule = (rules = "", token: string) =>
+  plain(
+    rules
+      .split("\n")
+      .find((line) => line.startsWith(`[${token}]`))
+      ?.slice(token.length + 2)
+      .replace(/^\s*:?\s*/, ""),
+  );
 export const CARD_ART: Record<string, string> = {
   ...scans,
   // Visually verified against both faces: the campus locations use `b` for

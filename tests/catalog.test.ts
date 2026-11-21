@@ -21,7 +21,8 @@ import { createGame } from "./helpers";
 test("catalog loading retries an incomplete transaction and shares concurrent requests without expanding the scripted pool", async () => {
   const fetchBefore = globalThis.fetch;
   const coreBefore = JSON.stringify(coreCards);
-  const fixedServantText = card("12138").text;
+  const fixedServant = card("12138");
+  const fixedServantText = fixedServant.text;
   assert.equal(catalogReferenceCard("12138"), undefined);
   const calls: string[] = [];
   let corrupt = true;
@@ -50,7 +51,10 @@ test("catalog loading retries an incomplete transaction and shares concurrent re
       (definition) => definition.code === "12138",
     )!;
     assert.equal(catalogReferenceCard("12138"), correctedServant);
-    assert.notEqual(correctedServant.text, fixedServantText);
+    // The reference record is a separate object. Loading it never replaces
+    // the game pool's own definition, whether or not their text now matches.
+    assert.notEqual(correctedServant, fixedServant);
+    assert.equal(card("12138"), fixedServant);
     assert.equal(card("12138").text, fixedServantText);
     assert.equal(catalogReferenceCard("__proto__"), undefined);
     assert.equal(catalogReferenceCard("constructor"), undefined);
