@@ -1,6 +1,6 @@
 # Arkham Chronicle
 
-A cinematic, local-first Arkham Horror: The Card Game prototype, built with React, TypeScript and Vite. The collection uses a **22 October 2026** reference snapshot of verified published Arkham content, including the original, revised and 2026 cores, expansion cycles, investigator decks, standalone and parallel scenarios, Return To, novella and promo content, and Barkham. The published app runs directly in the browser with no companion installation. Imported expansions are browsable; their native gameplay integration is retained as an optional developer build. The original Core game follows **Spreading Flames** from the **March 2026 Core Set / Chapter Two** campaign **Brethren of Ash**.
+A cinematic, local-first Arkham Horror: The Card Game prototype, built with React, TypeScript and Vite. The collection uses a **21 November 2026** reference snapshot of verified published Arkham content, including the original, revised and 2026 cores, expansion cycles, investigator decks, standalone and parallel scenarios, Return To, novella and promo content, and Barkham. The published app runs directly in the browser with no companion installation. Imported expansions are browsable; their native gameplay integration is retained as an optional developer build. The original Core game follows **Spreading Flames** from the **March 2026 Core Set / Chapter Two** campaign **Brethren of Ash**.
 
 ## Run
 
@@ -42,7 +42,7 @@ The native integration and scenario corrections remain available for development
 - Save-slot metadata recovers from its payload when damaged. If the whole save index is lost or corrupt, intact cases remain available from the home page and Settings with an unknown-date label. Failed deletion preserves the saved copy; failed autosave offers export and retry, including restoration of closed-case history. Failed imports preserve the open case; quota failures retain the previous saved copy. PWA updates wait for **Save & update** in Settings and do not interrupt another open game tab. Visited artwork remains available offline and revalidates online.
 - Physical tabletop based on the 2026 rulebook and real session photography: landscape act/agenda stacks, full location faces, miniature investigator markers, tactile counters, sideways exhausted assets, player/encounter piles and a public chaos-bag/victory viewer. See [design research and sources](docs/tabletop-design-research.md).
 - Dark Miskatonic setting, aged campaign files, investigator seats, brass typography, original card scans and a physical card table optimized for desktop. Sticky controls and status, compact headers, and keyboard **1–3** selection keep the party manageable.
-- Collection of **6,109 normalized card definitions across 116 products**, with original printings, reprints, variants and hidden faces retained. Search by card, trait, text, class, type or product; browse product categories and repackaged expansion membership. Story cards stay sealed by default; an explicit collection spoiler switch opens them for reference without unlocking your saved investigation.
+- Collection of **6,178 normalized card definitions across 117 products**, with original printings, reprints, variants and hidden faces retained. Search by card, trait, text, class, type or product; browse product categories and repackaged expansion membership. Story cards stay sealed by default; an explicit collection spoiler switch opens them for reference without unlocking your saved investigation.
 - The card archive includes name/XP/card-number sorting, direct paging above and below results, separate card/product searches, a return-to-products link, readable mobile filters and a filter reset that also reseals spoilers.
 - Investigator and deck selection identifies the source product, distinguishes **10 separately sold ready-to-play Investigator Decks** from the **five suggested 2026 Core starter lists**, and shows every supplied card and upgrade. Investigators from expansion boxes show their printed deckbuilding requirements; no deck recipes are invented.
 
@@ -97,11 +97,11 @@ without the companion.
 
 The engine scripts these five fixed starter decks. Fast windows offer legal abilities from that pool, including another investigator's Wrench during a test. Windows with no available abilities need no additional pass. Event checkpoints control presentation and do not introduce extra rules windows or undo effects. Intermediate windows, ordered effects, commitments and nested resolution boundaries survive saves. All 196 card definitions have local original artwork (233 faces including reverses and the hidden Elokoss face). Downloads use the arkham.build image mirror with ArkhamDB fallback. Broken images recover to a bounded text frame. Game attributes and rules text use the original Arkham symbol font.
 
-The [September rules audit](docs/rules-audit.md) records the Grimoire v1.1 baseline and errata reconciliation. The [30 September follow-up](docs/review-2026-09-30.md) documents corrections to multiplayer skill rewards, slots, spell timing, starter-card costs, player-card doom, undo and saves. The TypeScript suite now has **661 passing tests**, including random legal play across all five Core investigators, catalog/deck validation and companion protocol regressions. Later Core scenarios and campaign upgrades use the companion; the independent TypeScript engine still covers Spreading Flames. Tests cover specified interactions; they do not certify every possible combination of cards or custom decks.
+The [September rules audit](docs/rules-audit.md) records the Grimoire v1.1 baseline and errata reconciliation. The [30 September follow-up](docs/review-2026-09-30.md) documents corrections to multiplayer skill rewards, slots, spell timing, starter-card costs, player-card doom, undo and saves. The TypeScript suite now has **678 passing tests**, including random legal play across all five Core investigators under table invariants (card conservation, defeat, engagement, slots), catalog/deck validation and companion protocol regressions. Later Core scenarios and campaign upgrades use the companion; the independent TypeScript engine still covers Spreading Flames. Tests cover specified interactions; they do not certify every possible combination of cards or custom decks.
 
 ## Data sources
 
-The full importer and its coverage, release cutoff, supplemental Barkham data, product mappings and repeatable checks are documented in [content import](docs/content-import.md). Run `npm run sync:cards -- --as-of 2026-10-22` to regenerate the snapshot. Three small card shards load when the collection is first opened; the installed app precaches the card data for offline browsing. The scripted 196-card Core snapshot is preserved independently of the larger reference catalog.
+The full importer and its coverage, release cutoff, supplemental Barkham data, product mappings and repeatable checks are documented in [content import](docs/content-import.md). Run `npm run sync:cards -- --as-of 2026-11-21` to regenerate the snapshot. Three small card shards load when the collection is first opened; the installed app precaches the card data for offline browsing. The scripted 196-card Core snapshot is preserved independently of the larger reference catalog.
 
 The [recorded support map](public/data/support-coverage.json) separates imported definitions, native source declarations, captured registry aliases, focused rule tests, legal playthrough reports and installation status. Its provenance and regeneration commands are documented in [support coverage](docs/support-coverage.md). The campaign/scenario chooser now retains the upstream Alpha/Beta labels, including multipart and variant modes.
 
@@ -115,6 +115,8 @@ The [expanded 16 October import](docs/import-expanded-scenarios-2026-10-16.md) a
 
 The [25 October continuation](docs/import-vault-frieze-2026-10-25.md) imports the printed costs on Ancient Vault O/N and Eroded Frieze's leave-play replacement into the optional native rules profile. The reference catalog and browser scenario selection remain unchanged.
 
+The [21 November import and audit](docs/import-catalog-2026-11-21.md) adds the complete **Traces to Nowhere** scenario pack and 111 source commits of corrections, deliberately refreshes the browser game's Core text (act 2 no longer prints "Somcetimes"), and fixes nine rules defects and several interface defects found by reading the engine against the printed cards and the Grimoire and by bot play under table invariants. Among them: a teammate's Guts, Perception, Overpower or Manual Dexterity now rewards the investigator performing the test, as the 2026 cards print. Traces to Nowhere is browsable, not playable.
+
 ArkhamDB provides a public JSON API with no credential needed for public card endpoints:
 
 - Documentation: https://arkhamdb.com/api/doc
@@ -122,7 +124,7 @@ ArkhamDB provides a public JSON API with no credential needed for public card en
 - Individual card: `GET https://arkhamdb.com/api/public/card/12004.json`
 - All cards including encounters: `GET https://arkhamdb.com/api/public/cards/?encounter=1`
 
-The documented `.json` API endpoint was verified live and returned 195 cards. It omits the hidden Elokoss face and inherited older Machete text. The sync therefore reconciles every API response with the maintained [ArkhamDB data repository](https://github.com/zzorba/arkhamdb-json-data), revision `7ae21d7563ce9f68396c0d5e3a36f40f90fe1156`, retrieved 23 September 2026. `duplicate_of` records are expanded recursively, then overlaid with the 2026 printing, preserving errata such as the July 2026 Machete update. Provenance is recorded in `public/data/source.json`.
+The documented `.json` API endpoint was verified live and returned 195 cards. It omits the hidden Elokoss face and inherited older Machete text. The sync therefore reconciles every API response with the maintained [ArkhamDB data repository](https://github.com/zzorba/arkhamdb-json-data). The Core snapshot was first taken at revision `7ae21d7563ce9f68396c0d5e3a36f40f90fe1156` on 23 September 2026 and deliberately refreshed to revision `6ffcc6fe9ed6ed322efacbd0f0372b82e45415a1` on 21 November 2026. `duplicate_of` records are expanded recursively, then overlaid with the 2026 printing, preserving errata such as the July 2026 Machete update. Provenance is recorded in `public/data/source.json`.
 
 ```sh
 npm run sync:cards
@@ -156,6 +158,7 @@ Official references:
 - `scripts/optimize-art.mjs`: generates the served WebP faces (full size and thumbnails) from the originals kept in `art-source/`; run `npm run art` after caching new scans.
 - `.github/workflows/ci.yml`: TypeScript, the test suite, the production build and a real Chromium smoke test on every push and pull request.
 - `src/components/`: game table, campaign home, archive, investigator files and shared dialogs.
+- `tests/invariants.ts` and `tests/soak.ts`: what must always hold at a settled table (each investigator owns exactly the starter deck, the scenario holds exactly 29 encounter cards, nothing survives its own defeat, engagement and slots are consistent), and the bots that play thousands of games against it. The same invariants run on every step of the random play in `tests/fuzz.test.ts`.
 - `tests/`: rules regressions, save validation and explicit checkpoint tests. Legacy rules fixtures acknowledge checkpoints and pass Fast opportunities through `tests/helpers.ts`; timing and pacing tests exercise the reducer directly.
 - `scripts/browser-check.mjs` and `scripts/party-browser-check.mjs`: real Chromium interaction checks and desktop/mobile captures.
 - `scripts/quality-browser-check.mjs`: save-index recovery, cancelled/failed deletion, quota recovery/export, closed-case record retry, keyboard navigation, mobile home layout and optional-page loading failure.
@@ -171,28 +174,31 @@ Official references:
 npm test
 npm run build
 npm run check   # types, tests and build in one step
-# With the dev server running:
+# Bot play under the table invariants (not part of npm test; exits 1 on a finding):
+npm run soak -- --games 600
+npm run soak -- --games 400 --policy seek          # works towards each act
+npm run soak -- --games 400 --policy seek --act 4  # starts at the Servant of Flame
+# Maintained browser suites, run by CI against the served production build
+# (npm run build, then npx vite preview --port 5187 --host 127.0.0.1):
+export BASE_URL=http://127.0.0.1:5187
 node scripts/browser-check.mjs
-DESKTOP_ONLY=1 node --import tsx scripts/party-browser-check.mjs
-node --import tsx scripts/pacing-browser-check.mjs
-node --import tsx scripts/rules-browser-check.mjs
-node --import tsx scripts/timing-browser-check.mjs
-node --import tsx scripts/tabletop-browser-check.mjs
-node --import tsx scripts/refinements-browser-check.mjs
-node --import tsx scripts/discovery-motion-browser-check.mjs
 node --import tsx scripts/review-browser-check.mjs
-# Significant-event presentation checks (isolated save/protocol fixtures):
-node --import tsx scripts/milestone-browser-check.mjs
-# Build and serve the production output first; set BASE_URL to its port
-node --import tsx scripts/pwa-browser-check.mjs
-BASE_URL=http://127.0.0.1:5191 node --import tsx scripts/milestone-offline-check.mjs
+node --import tsx scripts/quality-browser-check.mjs
+node --import tsx scripts/save-conflict-browser-check.mjs
+node --import tsx scripts/milestone-offline-check.mjs
+node --import tsx scripts/fish-audio-browser-check.mjs
+node scripts/browser-first-check.mjs
+node scripts/catalog-browser-check.mjs
+# Significant-event presentation checks (isolated save/protocol fixtures);
+# NATIVE_BASE_URL points at a build made with VITE_ENABLE_LOCAL_RULES=true:
+NATIVE_BASE_URL=http://127.0.0.1:5188 node --import tsx scripts/milestone-browser-check.mjs
 # Verify the production game:
 BASE_URL=https://arkham-lcg.vercel.app node scripts/browser-check.mjs
-BASE_URL=https://arkham-lcg.vercel.app DESKTOP_ONLY=1 node --import tsx scripts/party-browser-check.mjs
-BASE_URL=https://arkham-lcg.vercel.app node --import tsx scripts/pacing-browser-check.mjs
 ```
 
-Browser artifacts are written under ignored `output/browser/`, `output/party-browser/` and `output/pacing-browser/`. They include all three seats through a complete round, assisted-test reload, archive filters, save export, keyboard seats, and desktop map/controls checks at 1280, 1440 and 1920 pixels. Pacing checks also cover attacks announced before injuries, encounters revealed before their effects, independently resolved party encounters, and restored pending events after reload and import. Desktop is the current design priority; omit `DESKTOP_ONLY` to also run the earlier mobile coverage. Scenario-chain tests use controlled fixtures and do not claim to establish full-game balance or exhaust every possible card interaction.
+The older scripted flows (`party`, `pacing`, `rules`, `timing`, `tabletop`, `refinements`, `discovery-motion`, `story-complete`, `chaos-draw`, `improvements`, `investigation-ability` `-browser-check.mjs`) expect `npm run dev` and are not part of CI. Most of them predate later changes to saving, paging and the introduction. On 21 November only `pacing` passed against the previous `main`; after this batch `pacing` and `improvements` pass and the others still fail as they did. Treat them as historical evidence until they are repaired.
+
+Browser artifacts are written under ignored `output/` directories. Desktop is the current design priority. Scenario-chain tests use controlled fixtures and do not claim to establish full-game balance or exhaust every possible card interaction.
 
 ## Deployment
 
