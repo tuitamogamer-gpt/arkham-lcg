@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "tsx --test tests/*.test.ts",
+    "soak": "tsx tests/soak.ts",
     "sync:cards": "node scripts/sync-cards.mjs",
     "support:coverage": "node scripts/build-support-coverage.mjs",
     "rules:server": "node scripts/rules-server.mjs",

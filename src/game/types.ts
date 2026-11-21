@@ -85,6 +85,9 @@ export interface Location {
   active: boolean;
   clues: number;
   fire: boolean;
+  /** Copies of Fire! attached beyond the first. Act 1 attaches a set-aside
+   * copy to Your Friend's Room even when the room is already burning. */
+  extraFire?: number;
   reduction: number;
 }
 // Effects are serializable commands so pending windows survive save/reload.

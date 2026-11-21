@@ -255,6 +255,8 @@ export function visibleChanges(
           l.reduction,
         ),
       );
+    const copies = (v: { fire: boolean; extraFire?: number }) =>
+      v.fire ? 1 + (v.extraFire || 0) : 0;
     if (old.fire !== l.fire)
       changes.push(
         change(
@@ -262,6 +264,10 @@ export function visibleChanges(
           old.fire ? "On fire" : "No fire",
           l.fire ? "On fire" : "No fire",
         ),
+      );
+    else if (copies(old) !== copies(l))
+      changes.push(
+        change(`${name(l.code)} · copies of Fire!`, copies(old), copies(l)),
       );
   }
   for (const en of after.enemies) {

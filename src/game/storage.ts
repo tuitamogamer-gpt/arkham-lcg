@@ -376,7 +376,10 @@ export function validSave(x: unknown): x is GameState {
           integer(l.reduction) &&
           typeof l.active === "boolean" &&
           typeof l.revealed === "boolean" &&
-          typeof l.fire === "boolean",
+          typeof l.fire === "boolean" &&
+          // Extra copies of Fire! exist only on a location that is burning.
+          (l.extraFire === undefined ||
+            (integer(l.extraFire, 1, 4) && l.fire)),
       )
     )
       return false;

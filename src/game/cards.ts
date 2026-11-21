@@ -162,7 +162,7 @@ export const STATIC_BONUSES: Record<
   [C(60)]: { willpower: 1 },
 };
 
-/** Skill cards that draw a card when their test succeeds. */
+/** Skill cards whose successful test lets the performing investigator draw. */
 export const SKILL_DRAW_ON_SUCCESS = new Set([C(90), C(91), C(92), C(93)]);
 /** Threats that the printed double action discards. */
 export const REMOVABLE_THREATS = new Set([C(125), C(103), C(104), C(102)]);

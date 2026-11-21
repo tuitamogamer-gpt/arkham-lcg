@@ -45,7 +45,9 @@ function select(s: GameState, label: string) {
   return step(s, { type: "choose", id: option.id });
 }
 
-test("a teammate's successful skill draw belongs to its committer and preserves test ownership", () => {
+// Printed 2026 text on Guts, Manual Dexterity, Overpower and Perception:
+// "If this test is successful, the performing investigator draws 1 card."
+test("a teammate's committed skill lets the performing investigator draw, and preserves test ownership", () => {
   let s = ready();
   const assist = `assist-${s.nextId++}`;
   member(s, C(7)).hand.push({ id: assist, code: C(93) });
@@ -57,8 +59,10 @@ test("a teammate's successful skill draw belongs to its committer and preserves 
   s = step(s, { type: "resolve" });
   assert.equal(s.decision?.title, "Choose skill test result order");
   s = select(s, "Perception");
-  assert.equal(member(s, C(7)).hand[0]?.id, `draw-${C(7)}`);
-  assert.equal(member(s, C(4)).hand.length, 0);
+  // Joe performs the test, so Joe draws; Trish only gave up the card.
+  assert.equal(member(s, C(4)).hand[0]?.id, `draw-${C(4)}`);
+  assert.equal(member(s, C(7)).hand.length, 0);
+  assert.equal(member(s, C(7)).deck.length, 1);
   assert.equal(member(s, C(4)).clues, 1);
   assert.equal(s.player.code, C(4));
   assert.equal(s.turnInvestigator, C(4));
@@ -66,19 +70,20 @@ test("a teammate's successful skill draw belongs to its committer and preserves 
   assert.equal(s.testInProgress, false);
 });
 
-test("a skill reward resolves the assisting investigator's drawn weakness", () => {
+test("a teammate's skill reward resolves the performing investigator's drawn weakness", () => {
   let s = ready();
   const assist = `assist-${s.nextId++}`;
   member(s, C(7)).hand.push({ id: assist, code: C(93) });
-  member(s, C(7)).deck = [{ id: "assistant-paranoia", code: C(101) }];
+  member(s, C(4)).deck = [{ id: "performer-paranoia", code: C(101) }];
   s = step(s, { type: "act", kind: "investigate" });
   s = step(s, { type: "commit", id: assist });
   s = step(s, { type: "reveal" });
   s = step(s, { type: "resolve" });
   s = select(s, "Perception");
-  assert.equal(member(s, C(7)).resources, 0);
-  assert.equal(member(s, C(4)).resources, 20);
-  assert.ok(member(s, C(7)).discard.some((c) => c.id === "assistant-paranoia"));
+  assert.equal(member(s, C(4)).resources, 0);
+  assert.equal(member(s, C(7)).resources, 20);
+  assert.ok(member(s, C(4)).discard.some((c) => c.id === "performer-paranoia"));
+  assert.equal(member(s, C(7)).deck.length, 1, "the committer drew nothing");
   assert.equal(s.player.code, C(4));
 });
 

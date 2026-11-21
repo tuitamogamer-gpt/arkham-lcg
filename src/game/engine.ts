@@ -819,7 +819,10 @@ function finish(s: GameState, result: string) {
     const penalty =
       p.flags.game_xpPenalty || (p.hand.some((c) => c.code === C(6)) ? 2 : 0);
     p.xp = Math.max(0, earned - Number(penalty));
-    if (p.status === "active" && p.threats.includes(C(3))) p.physicalTrauma++;
+    // In Harm's Way: "When the game ends: Suffer 1 physical trauma." An
+    // investigator eliminated earlier already resolved it and has an empty
+    // threat area; the final agenda defeats investigators without that step.
+    if (p.threats.includes(C(3))) p.physicalTrauma++;
     if (result === "saved") p.physicalTrauma++;
     else p.mentalTrauma++;
   }
@@ -910,6 +913,10 @@ function enemyDamage(s: GameState, id: string, n: number, credit = true) {
     if (Number(s.player.flags.game_harmsWay) >= 3) {
       s.player.threats = s.player.threats.filter((c) => c !== C(3));
       s.player.discard.push(instance(s, C(3)));
+      // The discarded card keeps no damage. If the deck is reshuffled and the
+      // weakness is drawn again, it must start from zero, not discard itself
+      // after the first hit.
+      delete s.player.flags.game_harmsWay;
     }
     triggers.push(
       group(
@@ -932,8 +939,22 @@ function discardAsset(
   const a = owner?.assets.find((a) => a.id === id);
   if (!a) return;
   owner!.assets = owner!.assets.filter((x) => x.id !== id);
-  owner!.discard.push({ id: a.id, code: a.code });
-  log(s, `${card(a.code).name} ${defeated ? "is defeated" : "is discarded"}.`);
+  if (card(a.code).encounter_code) {
+    // A story asset belongs to the scenario, not to the investigator who
+    // controls it. It never enters a player's discard pile, where a reshuffle
+    // would deal it back as an ordinary card. It is set aside, out of play;
+    // the resolution still chooses its campaign bearer.
+    log(
+      s,
+      `${card(a.code).name} ${defeated ? "is defeated" : "is discarded"} and set aside, out of play.`,
+    );
+  } else {
+    owner!.discard.push({ id: a.id, code: a.code });
+    log(
+      s,
+      `${card(a.code).name} ${defeated ? "is defeated" : "is discarded"}.`,
+    );
+  }
   releaseSealed(s, a);
   if (
     defeated &&
@@ -1099,6 +1120,9 @@ function spawn(s: GameState, c: string, target = s.player.location) {
   );
   front(s, eff("engagement"));
 }
+/** Copies of Fire! attached to a location. */
+export const fireCopies = (l: { fire: boolean; extraFire?: number }) =>
+  l.fire ? 1 + (l.extraFire || 0) : 0;
 function fire(s: GameState) {
   const eligible = s.locations.filter((l) => l.active && !l.fire);
   if (!eligible.length) {
@@ -1187,8 +1211,14 @@ function advanceAct(s: GameState) {
     for (const en of [...s.enemies]) discardEnemy(s, en);
     for (const c of [C(117), C(116)])
       s.locations.find((l) => l.code === c)!.active = true;
-    s.locations.find((l) => l.code === C(113))!.fire = true;
-    s.fireSetAside = Math.max(0, s.fireSetAside - 1);
+    // "Attach 1 set-aside copy of Fire! to Your Friend's Room." A room that
+    // is already burning keeps both copies; neither card leaves the game.
+    const room = s.locations.find((l) => l.code === C(113))!;
+    if (s.fireSetAside > 0) {
+      if (room.fire) room.extraFire = (room.extraFire || 0) + 1;
+      else room.fire = true;
+      s.fireSetAside--;
+    }
     s.encounterDiscard.push(...Array(s.fireSetAside).fill(C(129)));
     s.fireSetAside = 0;
     spawn(s, C(114), C(117));
@@ -1204,8 +1234,10 @@ function advanceAct(s: GameState) {
     s.enemies = [];
     s.victory = s.victory.filter((c) => c !== C(114));
     const room = s.locations.find((l) => l.code === C(113))!;
-    if (room.fire) s.encounterDiscard.push(C(129));
+    if (room.fire)
+      s.encounterDiscard.push(...Array(fireCopies(room)).fill(C(129)));
     room.fire = false;
+    delete room.extraFire;
     room.clues = 0;
     room.active = false;
     for (const l of s.locations) if (l.code !== C(113)) l.active = true;
@@ -1434,6 +1466,42 @@ function damageWindow(s: GameState, e: Effect) {
     ],
   );
 }
+/** "You may disengage from each enemy and move." An initiated effect resolves
+ * as much as it can: with nowhere to move, the investigator may still
+ * disengage. With neither a destination nor an engaged enemy nothing can
+ * change, so no empty question is asked. */
+function disengageAndMove(
+  s: GameState,
+  title: string,
+  description: string,
+  destinations: string[],
+) {
+  const moves = destinations.map((c) =>
+    option(c, `Move to ${card(c).name}`, [
+      eff("disengage"),
+      eff("move", { target: c }),
+    ]),
+  );
+  if (moves.length) {
+    choice(s, title, description, [...moves, option("stay", "Stay here", [])]);
+    return;
+  }
+  if (!engaged(s).length) return;
+  choice(
+    s,
+    title,
+    "There is no location to move to. You may still disengage from every enemy engaged with you.",
+    [
+      // A ready enemy left at this location engages again at once; only
+      // exhausted enemies stay disengaged.
+      option("disengage", "Disengage from each enemy", [
+        eff("disengage"),
+        eff("engagement"),
+      ]),
+      option("stay", "Stay engaged", []),
+    ],
+  );
+}
 function drain(s: GameState) {
   let iterations = 0;
   while (
@@ -1465,6 +1533,9 @@ function drain(s: GameState) {
         "advanceAct",
         "doom",
         "endEncounter",
+        // A canceled encounter card still goes to the discard pile when the
+        // investigator who canceled it is defeated by the price of doing so.
+        "discardCanceled",
         "finishLimbo",
         "endTest",
         "exhaustEnemy",
@@ -1727,19 +1798,11 @@ function drain(s: GameState) {
         evadeEnemy(s, e.id!);
         break;
       case "freeMove":
-        choice(
+        disengageAndMove(
           s,
           "Slip into the shadows",
           "You may disengage from every enemy and move to a connecting location.",
-          [
-            ...availableConnections(s).map((c) =>
-              option(c, `Move to ${card(c).name}`, [
-                eff("disengage"),
-                eff("move", { target: c }),
-              ]),
-            ),
-            option("stay", "Stay here", []),
-          ],
+          availableConnections(s),
         );
         break;
       case "aleks": {
@@ -2727,9 +2790,19 @@ function drain(s: GameState) {
       case "testExtinguish": {
         const l = s.locations.find((l) => l.code === e.target);
         if (l?.fire) {
-          l.fire = false;
+          // The action discards one copy of Fire!, not every copy here.
+          if (l.extraFire) {
+            if (--l.extraFire <= 0) delete l.extraFire;
+            log(
+              s,
+              "One copy of Fire! is discarded. The location is still burning.",
+              "good",
+            );
+          } else {
+            l.fire = false;
+            log(s, "The fire is extinguished.", "good");
+          }
           s.encounterDiscard.push(C(129));
-          log(s, "The fire is extinguished.", "good");
         }
         break;
       }
@@ -3236,21 +3309,13 @@ function drain(s: GameState) {
         break;
       }
       case "cracksMove":
-        choice(
+        disengageAndMove(
           s,
-          "Through the Cracks",
+          e.title || "Through the Cracks",
           "You may disengage from every enemy and move to a revealed connecting location.",
-          [
-            ...availableConnections(s)
-              .filter((c) => s.locations.find((l) => l.code === c)?.revealed)
-              .map((c) =>
-                option(c, `Move to ${card(c).name}`, [
-                  eff("disengage"),
-                  eff("move", { target: c }),
-                ]),
-              ),
-            option("stay", "Stay here", []),
-          ],
+          availableConnections(s).filter(
+            (c) => s.locations.find((l) => l.code === c)?.revealed,
+          ),
         );
         break;
       case "disengage":
@@ -3357,13 +3422,16 @@ function drain(s: GameState) {
         ordered(
           s,
           "Choose Fire order",
+          // Each attached copy of Fire! has its own Forced ability.
           s.locations
             .filter((l) => l.active && l.fire)
-            .map((l) =>
-              group(
-                `Fire! · ${card(l.code).name}`,
-                [eff("fireLocation", { target: l.code, actor: "scenario" })],
-                0,
+            .flatMap((l) =>
+              Array.from({ length: fireCopies(l) }, (_, copy) =>
+                group(
+                  `Fire! · ${card(l.code).name}${copy ? " · second copy" : ""}`,
+                  [eff("fireLocation", { target: l.code, actor: "scenario" })],
+                  0,
+                ),
               ),
             ),
           s.leadInvestigator,
@@ -4228,6 +4296,11 @@ function perform(s: GameState, e: Effect) {
     }
   }
 }
+/** Miskatonic Quad's free move: "if there are exactly 1 or 2 investigators in
+ * the game" (group limit once per round). An eliminated investigator is no
+ * longer in the game, so a party of three that has lost one qualifies. */
+export const quadMoveAvailable = (s: GameState) =>
+  survivors(s).length <= 2 && s.player.location === C(116) && !s.flags.quad;
 export function canAct(
   s: GameState,
   kind: string,
@@ -4248,10 +4321,7 @@ export function canAct(
     return "Finish the current resolution first.";
   const fast =
     ["clueDamage", "olivier", "jumpsuit", "wrench", "charm"].includes(kind) ||
-    (kind === "move" &&
-      partySize(s) <= 2 &&
-      s.player.location === C(116) &&
-      !s.flags.quad);
+    (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
   if (
     necronomicon(s.player) &&
@@ -4400,6 +4470,15 @@ export function canAct(
     return "Choose a ready Wrench and an enemy here.";
   return null;
 }
+/** Events whose play is an Evade action. */
+const EVADE_EVENTS = new Set([C(37), C(79)]);
+/** Trish's additional action "can only be used to evade": the basic action or
+ * a card with the bold Evade designator. It is spent on the first such action
+ * of her turn. */
+export const bonusEvade = (s: GameState, cardCode?: string) =>
+  s.player.code === C(7) &&
+  !s.player.flags.extraEvade &&
+  (!cardCode || EVADE_EVENTS.has(cardCode));
 export function canPlay(s: GameState, id: string): string | null {
   const c = handCard(s, id);
   if (!c) return "Card is not in your hand.";
@@ -4430,7 +4509,8 @@ export function canPlay(s: GameState, id: string): string | null {
   const fast = def.text?.startsWith("Fast.");
   if (inWindow && (!fast || (!ownTurn(s) && !ANY_WINDOW_EVENTS.has(c.code))))
     return "This Fast card may only be played during your turn.";
-  if (!fast && s.player.actions < 1) return "No actions remaining.";
+  if (!fast && !bonusEvade(s, c.code) && s.player.actions < 1)
+    return "No actions remaining.";
   if (c.code === C(24) && s.player.actionsTaken > 0)
     return "Play only as your first action.";
   if ([C(24), C(38)].includes(c.code) && location(s).clues === 0)
@@ -4665,12 +4745,16 @@ function resolve(s: GameState) {
         effects.push(eff("removeThreat", { code: C(12) }));
         break;
     }
+    // "If this test is successful, the performing investigator draws 1
+    // card." The reward goes to whoever takes the test, even when a teammate
+    // committed the skill.
     for (const c of committed)
       if (SKILL_DRAW_ON_SUCCESS.has(c.code))
         results.push(
-          group(`${card(c.code).name} · draw a card`, [
-            eff("draw", { actor: commitOwner(s, c.id)!.code }),
-          ]),
+          group(
+            `${card(c.code).name} · ${card(s.player.code).name} draws a card`,
+            [eff("draw", { actor: s.player.code })],
+          ),
         );
     if (t.tokens.includes("elder_sign") && s.player.code === C(4))
       results.push(
@@ -4759,7 +4843,9 @@ function resolve(s: GameState) {
       );
     if (committed.some((c) => c.code === C(53)))
       results.push(
-        group(`${card(C(53)).name} · disengage and move`, [eff("cracksMove")]),
+        group(`${card(C(53)).name} · disengage and move`, [
+          eff("cracksMove", { title: card(C(53)).name }),
+        ]),
       );
   }
   const after = [eff("endTest", { data: { ids: t.committed } })];
@@ -5093,8 +5179,10 @@ function reduceCore(state: GameState, action: Action): GameState {
       signature(s.decision) === signature(state.decision) &&
       JSON.stringify(visibleSnapshot(s)) ===
         JSON.stringify(visibleSnapshot(state)) &&
-      JSON.stringify(s.queue.map((e) => e.kind)) ===
-        JSON.stringify(state.queue.map((e) => e.kind))
+      // Compare the pending effects themselves. Two separate effects may ask
+      // the same question in a row (a card and a committed skill that both
+      // offer a move); the remaining ordered groups then differ.
+      JSON.stringify(s.queue) === JSON.stringify(state.queue)
     )
       s.error =
         "This choice changed nothing and the same decision returned. Use Undo, or export the save and report the problem.";
@@ -5214,11 +5302,14 @@ function reduceCore(state: GameState, action: Action): GameState {
     const c = handCard(s, action.id)!;
     const d = card(c.code);
     const fast = !!d.text?.startsWith("Fast.");
+    const free = !fast && bonusEvade(s, c.code);
+    if (free) s.player.flags.extraEvade = true;
     spend(s, d.cost || 0);
     actionCost(
       s,
-      fast ? 0 : 1,
+      fast || free ? 0 : 1,
       fast || [C(11), C(24), C(37), C(50), C(51), C(79)].includes(c.code),
+      !fast,
     );
     enqueue(s, eff("perform", { title: "play", target: action.id }));
     drain(s);
@@ -5258,10 +5349,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       ["clueDamage", "olivier", "jumpsuit", "wrench", "charm"].includes(
         action.kind,
       ) ||
-      (action.kind === "move" &&
-        partySize(s) <= 2 &&
-        s.player.location === C(116) &&
-        !s.flags.quad);
+      (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;
     const safe =
       fast ||

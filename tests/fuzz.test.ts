@@ -10,6 +10,7 @@ import {
 } from "../src/game/engine";
 import { validSave, decodeSave } from "../src/game/storage";
 import type { Action, GameState } from "../src/game/types";
+import { settled, tableProblems } from "./invariants";
 
 // Random legal play across many seeds. This is not a rules oracle: it only
 // asserts that the engine never throws, never produces an invalid save, and
@@ -132,4 +133,34 @@ test("random legal play never throws, never corrupts saves and never loops on a 
     }
   }
   assert.ok(finished > 10, `most random games reach a resolution (${finished}/48)`);
+});
+
+// The invariants in ./invariants.ts, on every step of random play. `npm run
+// soak` runs the same checks over thousands of games with smarter bots.
+test("random legal play conserves every card and never leaves an illegal table", () => {
+  let checked = 0;
+  for (let g = 0; g < 36; g++) {
+    let seed = 31337 + g * 104729;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const party = parties[g % parties.length];
+    let s = createGame(difficulties[g % 4], 770000 + g * 31, party);
+    for (let n = 0; n < 1500; n++) {
+      const acts = legalActions(s, rnd);
+      if (!acts.length) break;
+      const a = acts[Math.floor(rnd() * acts.length)];
+      s = reduceGame(s, a);
+      const problems = tableProblems(s);
+      assert.deepEqual(
+        problems,
+        [],
+        `game ${g} (${party.join("/")}, ${difficulties[g % 4]}) after ${JSON.stringify(a)} in round ${s.round}, act ${s.act}`,
+      );
+      if (settled(s)) checked++;
+      if (s.status === "resolution") break;
+    }
+  }
+  assert.ok(checked > 1000, `settled tables were checked (${checked})`);
 });
