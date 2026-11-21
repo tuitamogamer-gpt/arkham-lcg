@@ -185,8 +185,18 @@ assert.match(
 );
 await shot("04-core-party-source");
 await page.getByRole("button", { name: "Enter Miskatonic University" }).click();
+// The case opens and autosaves asynchronously: read the table once it is
+// shown, and compare against the save once it has landed.
+await page.waitForFunction(
+  () => JSON.parse(window.render_game_to_text()).page === "game",
+);
 let state = JSON.parse(await page.evaluate(() => window.render_game_to_text()));
 assert.equal(state.party.length, 3);
+await page.waitForFunction(() =>
+  Object.keys(localStorage).some((key) =>
+    key.startsWith("arkham-chronicle:save:"),
+  ),
+);
 const savedBefore = await page.evaluate(() =>
   JSON.stringify(
     Object.fromEntries(
