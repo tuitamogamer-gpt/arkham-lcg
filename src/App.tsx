@@ -55,6 +55,7 @@ import {
   tutorialPending,
 } from "./components/Tutorial";
 import { InvestigatorLibrary } from "./components/InvestigatorLibrary";
+import { ClassTeamPicker } from "./components/ClassTeamPicker";
 // The collection browser and optional native tools are only needed on their own
 // pages, so they load as separate chunks and keep the game shell small.
 const Archive = lazy(() =>
@@ -943,6 +944,10 @@ export default function App() {
                 Control every investigator yourself. Choose one for true solo,
                 or two or three for a shared hot-seat investigation.
               </p>
+              <ClassTeamPicker
+                party={selectedInvestigators}
+                onChoose={setSelectedInvestigators}
+              />
               <InvestigatorLibrary
                 compact
                 selectedInvestigators={selectedInvestigators}

@@ -34,9 +34,126 @@ try {
   );
   assert.equal(await selected.count(), 1);
   assert.match(await selected.innerText(), /Isabelle Barnes/);
+
+  // One choice seats every playable investigator who uses a class's cards.
+  const classTeams = page.getByRole("group", { name: "Or play a whole class" });
+  const classTeam = (name) =>
+    classTeams.getByRole("button", { name: new RegExp(`^${name} class team`) });
+  const seated = () =>
+    selected.evaluateAll((seats) =>
+      seats.map((seat) => seat.getAttribute("aria-label")),
+    );
+  const lead = page.getByRole("combobox", { name: "Lead investigator" });
+  const teamNote = page.locator(".class-team-description");
+  assert.equal(await classTeams.getByRole("button").count(), 5);
+  assert.equal(
+    await classTeams.getByRole("button", { pressed: true }).count(),
+    0,
+    "one investigator alone is not a class team",
+  );
+  await classTeams
+    .getByRole("button", {
+      name: "Mystic class team: Dexter Drake and Isabelle Barnes",
+      exact: true,
+    })
+    .click();
+  assert.deepEqual(await seated(), [
+    "Select Dexter Drake",
+    "Select Isabelle Barnes",
+  ]);
+  assert.equal(await lead.inputValue(), "12010");
+  assert.equal(
+    await teamNote.innerText(),
+    "Mystic team: Dexter Drake (Mystic) leads; Isabelle Barnes (Survivor, Mystic cards up to level 2) joins.",
+  );
+  assert.match(
+    await page.locator(".party-setup-heading").innerText(),
+    /2 \/ 3 selected/,
+  );
+  await lead.selectOption("12013");
+  assert.equal(await classTeam("Mystic").getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await teamNote.innerText(),
+    "Mystic team: Isabelle Barnes (Survivor, Mystic cards up to level 2) leads; Dexter Drake (Mystic) joins.",
+    "the note follows the seats after the lead changes",
+  );
+  await page
+    .getByRole("button", { name: "Select Joe Diamond", exact: true })
+    .click();
+  assert.equal(
+    await classTeams.getByRole("button", { pressed: true }).count(),
+    0,
+    "a third investigator chosen by hand is no longer a class team",
+  );
+  await classTeam("Guardian").click();
+  assert.deepEqual(await seated(), [
+    "Select Joe Diamond",
+    "Select Daniela Reyes",
+  ]);
+  assert.equal(await lead.inputValue(), "12001");
+  assert.equal(
+    await classTeam("Guardian").getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.screenshot({ path: `${output}/class-team.png` });
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   checks.push(
     "Home investigator dossier selects that investigator for a new party",
+    "A class choice seats that class's whole team, follows the lead and yields to choices made by hand",
+  );
+
+  const phone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+    serviceWorkers: "block",
+  });
+  const table = await phone.newPage();
+  table.on("pageerror", (error) => errors.push(error.message));
+  await table.goto(base);
+  await table
+    .getByRole("button", { name: "Begin your investigation", exact: true })
+    .click();
+  await table
+    .getByRole("button", {
+      name: "Survivor class team: Isabelle Barnes and Daniela Reyes",
+      exact: true,
+    })
+    .click();
+  for (const width of [390, 320]) {
+    await table.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await table.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll(".class-team-options > button")].every(
+            (button) => button.scrollWidth <= button.clientWidth,
+          ),
+      ),
+      `Class choices are cut off at ${width}`,
+    );
+    await table
+      .getByRole("group", { name: "Or play a whole class" })
+      .scrollIntoViewIfNeeded();
+    await table.screenshot({ path: `${output}/class-team-${width}.png` });
+  }
+  await table
+    .getByRole("button", { name: "Enter Miskatonic University", exact: true })
+    .click();
+  // Starting a case waits for the open one to be saved, so wait for the table.
+  await table.waitForFunction(
+    () => JSON.parse(window.render_game_to_text()).page === "game",
+  );
+  const begun = JSON.parse(
+    await table.evaluate(() => window.render_game_to_text()),
+  );
+  assert.deepEqual(
+    begun.party.map((seat) => seat.name),
+    ["Isabelle Barnes", "Daniela Reyes"],
+  );
+  assert.equal(begun.activeInvestigator, "12013");
+  await phone.close();
+  checks.push(
+    "A class team fits a phone and enters Spreading Flames in the order shown",
   );
 
   await page
