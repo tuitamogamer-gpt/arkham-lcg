@@ -591,12 +591,21 @@ export default function App() {
       navigate("game");
     });
   const onStart = () => setSetup(true);
-  const navItems: [Page, string, typeof Compass][] = [
-    ["home", "Campaigns", Compass],
-    ["expanded", "Expansions & campaigns", GraduationCap],
-    ["investigators", "Investigator files", UsersThree],
-    ["archive", "Card archive", Stack],
-    ["guide", "Field guide", BookOpenText],
+  // The last two entries name the tab in the phone's bottom bar, where the
+  // full label would be cut off: one for ordinary phones, one for the
+  // narrowest screens.
+  const navItems: [Page, string, typeof Compass, string, string][] = [
+    ["home", "Campaigns", Compass, "Campaigns", "Home"],
+    [
+      "expanded",
+      "Expansions & campaigns",
+      GraduationCap,
+      "Expansions",
+      "Library",
+    ],
+    ["investigators", "Investigator files", UsersThree, "Dossiers", "Files"],
+    ["archive", "Card archive", Stack, "Archive", "Cards"],
+    ["guide", "Field guide", BookOpenText, "Guide", "Guide"],
   ];
   return (
     <div
@@ -628,7 +637,7 @@ export default function App() {
           <span>THE CARD GAME</span>
         </div>
         <nav aria-label="Main navigation">
-          {navItems.map(([id, label, Icon]) => (
+          {navItems.map(([id, label, Icon, short, tiny]) => (
             <button
               className={page === id ? "active" : ""}
               key={id}
@@ -637,7 +646,9 @@ export default function App() {
               onClick={() => navigate(id)}
             >
               <Icon size={20} weight="light" />
-              <span>{label}</span>
+              <span data-short={short} data-tiny={tiny}>
+                {label}
+              </span>
               {id === "archive" && (
                 <small>{catalog.counts.cardCount.toLocaleString()}</small>
               )}
@@ -653,7 +664,9 @@ export default function App() {
               onClick={() => navigate("game")}
             >
               <FolderOpen size={20} weight="light" />
-              <span>Current investigation</span>
+              <span data-short="Your case" data-tiny="Case">
+                Current investigation
+              </span>
               <i />
             </button>
           )}

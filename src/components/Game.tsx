@@ -596,7 +596,10 @@ export function Game({
                 disabled={!!canAct(s, "extinguish")}
                 onClick={() => a("extinguish")}
               >
-                <Fire size={16} /> Extinguish fire · 1 action
+                <Fire size={16} />{" "}
+                {loc.extraFire
+                  ? `Discard 1 of ${1 + loc.extraFire} Fire! · 1 action`
+                  : "Extinguish fire · 1 action"}
               </Button>
             )}
             {loc.code === SCENARIO.dormitories && (

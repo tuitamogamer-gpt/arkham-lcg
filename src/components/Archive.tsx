@@ -113,6 +113,17 @@ export function Archive({
         }),
     [searchable, type, faction, productCards, search, sort],
   );
+  // A scenario pack holds nothing but story cards, so its first view is
+  // empty by design. Say so and offer the one switch that fills it, instead
+  // of a dead end. Other filters must not be the reason the list is empty.
+  const storyOnly =
+    !!product &&
+    !includeStories &&
+    !loading &&
+    !search &&
+    type === "all" &&
+    faction === "all" &&
+    !list.length;
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages - 1);
   const productSearch = productQuery.trim().toLowerCase();
@@ -353,7 +364,8 @@ export function Archive({
               role="status"
               aria-atomic="true"
             >
-              {list.length.toLocaleString()} cards found
+              {list.length.toLocaleString()}{" "}
+              {list.length === 1 ? "card" : "cards"} found
               {!!list.length &&
                 ` · Showing ${currentPage * PAGE_SIZE + 1}–${Math.min((currentPage + 1) * PAGE_SIZE, list.length)}`}
             </span>
@@ -408,15 +420,24 @@ export function Archive({
           {!list.length && !loading && (
             <div className="empty-state">
               <MagnifyingGlass size={36} />
-              <h2>No leads here.</h2>
+              <h2>
+                {storyOnly ? "These cards are sealed." : "No leads here."}
+              </h2>
               <p>
-                {product && !includeStories
-                  ? "This product may contain encounter cards. Enable story cards to browse them."
+                {storyOnly
+                  ? `${product!.name} is made of encounter and story cards. They stay sealed until you choose to see them; browsing does not unlock your investigation.`
                   : "Try another card name or clear your filters."}
               </p>
-              <Button secondary onClick={resetFilters}>
-                Clear filters
-              </Button>
+              <div className="empty-state-actions">
+                {storyOnly && (
+                  <Button onClick={() => setIncludeStories(true)}>
+                    Show its story cards · spoilers
+                  </Button>
+                )}
+                <Button secondary onClick={resetFilters}>
+                  Clear filters
+                </Button>
+              </div>
             </div>
           )}
         </>
@@ -424,7 +445,8 @@ export function Archive({
         <>
           <div className="archive-count">
             <span role="status" aria-atomic="true">
-              {products.length} products found
+              {products.length} {products.length === 1 ? "product" : "products"}{" "}
+              found
             </span>
             <span>Catalogued content · game scripting varies by product</span>
           </div>

@@ -102,7 +102,10 @@ await page.getByLabel("Search cards").fill("");
 await page.getByLabel("Filter by product").selectOption("all");
 assert.equal(await page.locator(".collection-card").count(), 48);
 const before = await page.locator(".collection-card").first().innerText();
-await page.getByRole("button", { name: "Next", exact: true }).click();
+await page
+  .getByRole("navigation", { name: "Card pages (top)" })
+  .getByRole("button", { name: "Next", exact: true })
+  .click();
 assert.notEqual(
   await page.locator(".collection-card").first().innerText(),
   before,
@@ -115,12 +118,44 @@ assert.equal(await page.locator(".collection-card").count(), 1);
 await page.getByRole("button", { name: "Inspect Fire!", exact: true }).click();
 assert.match(await page.getByRole("dialog").innerText(), /Fire!/);
 await page.getByRole("button", { name: "Close dialog" }).click();
+await page.getByLabel("Show encounter and story cards").uncheck();
 await page
   .getByRole("button", { name: "Products & expansions", exact: true })
   .click();
-await page.getByLabel("Search cards").fill("Dunwich");
+await page.getByLabel("Search products").fill("Dunwich");
 assert.ok((await page.locator(".collection-products article").count()) >= 3);
 await shot("03-product-browser");
+// A scenario pack holds only story cards: it opens sealed, explains why, and
+// its own switch reveals every definition without touching a saved game.
+await page.getByLabel("Search products").fill("Traces to Nowhere");
+assert.equal(await page.locator(".collection-products article").count(), 1);
+assert.match(
+  await page.locator(".collection-products article").innerText(),
+  /Standalone scenario[\s\S]*Scenario Packs[\s\S]*Catalog date[\s\S]*2026-10-16/i,
+);
+assert.match(
+  await page.locator(".archive-count").innerText(),
+  /1 product found/,
+);
+await page.getByRole("button", { name: "Explore cards", exact: true }).click();
+await page.getByRole("heading", { name: "These cards are sealed." }).waitFor();
+assert.equal(await page.locator(".collection-card").count(), 0);
+await page
+  .getByRole("button", { name: "Show its story cards · spoilers" })
+  .click();
+await page
+  .locator(".collection-result-count")
+  .filter({ hasText: "69 cards found" })
+  .waitFor();
+await page
+  .getByRole("button", { name: "Inspect Abductor", exact: true })
+  .waitFor();
+await shot("03b-scenario-pack");
+await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+assert.equal(
+  await page.getByLabel("Show encounter and story cards").isChecked(),
+  false,
+);
 await nav("Campaigns");
 await page
   .getByRole("button", { name: "Begin your investigation", exact: true })
@@ -190,7 +225,7 @@ for (const width of [390, 320]) {
   await page
     .getByRole("button", { name: "Products & expansions", exact: true })
     .click();
-  await page.getByLabel("Search cards").fill("");
+  await page.getByLabel("Search products").fill("");
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth + 1,

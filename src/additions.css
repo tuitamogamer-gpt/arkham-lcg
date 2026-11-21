@@ -361,6 +361,33 @@
   .sidebar nav button > small {
     display: none;
   }
+  /* Six tabs share the bar once a case is open. Show each tab's short name
+     in place of a label that would end in an ellipsis; the accessible name
+     stays on the button. */
+  .sidebar nav button > span[data-short] {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+  .sidebar nav button > span[data-short]::after {
+    content: attr(data-short);
+    font-size: 8px;
+    letter-spacing: 0.5px;
+  }
+  @media (max-width: 380px) {
+    .sidebar nav button > span[data-tiny]::after {
+      content: attr(data-tiny);
+    }
+  }
+  /* The desktop rail separates the open case with a gap above it. In the
+     bottom bar that gap pushed the tab below its neighbours and hid its
+     name. */
+  .sidebar nav .continue-nav {
+    margin-top: 0;
+  }
+  .sidebar nav .continue-nav i {
+    top: 7px;
+    right: 9px;
+  }
   .sidebar nav button.active:before {
     left: 10px;
     right: 10px;
@@ -447,4 +474,46 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* Panels that the dark theme filled with a colour while their original rules,
+   written for plain text on a light page, kept no padding and dark-green ink.
+   The archive's collection tag and the resolution's campaign log were close to
+   unreadable. */
+.edition-tag {
+  padding: 9px 13px;
+  border: 1px solid #91915440;
+  border-radius: 3px;
+}
+.edition-tag > span {
+  color: #ddd5aa;
+}
+.campaign-record {
+  margin-top: 26px;
+  padding: 16px 18px 18px;
+  border: 1px solid #96945940;
+  border-radius: 6px;
+}
+.campaign-record h3 {
+  color: #ebe1bf;
+}
+.campaign-record p {
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cdd6b3;
+}
+.campaign-record p > svg {
+  flex-shrink: 0;
+  position: relative;
+  top: 3px;
+  color: #a9c08a;
+}
+
+/* Actions under an empty archive result. */
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }

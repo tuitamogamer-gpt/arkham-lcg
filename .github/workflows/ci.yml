@@ -76,6 +76,10 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:5187
         run: node scripts/browser-first-check.mjs
+      - name: Collection, starter decks and sealed scenario packs
+        env:
+          BASE_URL: http://127.0.0.1:5187
+        run: node scripts/catalog-browser-check.mjs
       - name: Campaign continuation and upgrade protocol fixtures
         env:
           BASE_URL: http://127.0.0.1:5188
@@ -95,5 +99,6 @@ jobs:
             output/campaign-continuation
             output/save-conflict
             output/browser-first
+            output/catalog
             output/fish-audio
           if-no-files-found: ignore

@@ -121,7 +121,7 @@ export function CampaignLibrary({
         )}
       </div>
       <p role="status" aria-atomic="true">
-        {products.length} products found
+        {products.length} {products.length === 1 ? "product" : "products"} found
       </p>
       {!products.length && (
         <div className="empty-state">

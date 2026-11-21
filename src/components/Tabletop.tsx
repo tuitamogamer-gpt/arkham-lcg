@@ -19,6 +19,7 @@ import {
   card,
   CARD_ART,
   CARD_BACKS,
+  chaosSymbolRule,
   CONNECTIONS,
   LOCATION_ART,
   plain,
@@ -29,6 +30,7 @@ import {
   health,
   party,
   partySize,
+  quadMoveAvailable,
   sanity,
   stats,
   totalDoom,
@@ -337,7 +339,7 @@ export function LocationTable({
                 aria-label={`${canMove ? "Move to" : "Inspect"} ${card(l.code).name}`}
                 title={
                   canMove
-                    ? `Move to ${card(l.code).name} · ${partySize(s) <= 2 && s.player.location === SCENARIO.quad && !s.flags.quad ? "free" : "1 action"}`
+                    ? `Move to ${card(l.code).name} · ${quadMoveAvailable(s) ? "free" : "1 action"}`
                     : card(l.code).name
                 }
               >
@@ -354,10 +356,19 @@ export function LocationTable({
                 {l.fire && (
                   <span
                     className="table-fire"
-                    title="On fire"
-                    aria-label="On fire"
+                    title={
+                      l.extraFire
+                        ? `On fire · ${1 + l.extraFire} copies of Fire!`
+                        : "On fire"
+                    }
+                    aria-label={
+                      l.extraFire
+                        ? `On fire, ${1 + l.extraFire} copies of Fire!`
+                        : "On fire"
+                    }
                   >
                     <Fire size={19} weight="fill" />
+                    {!!l.extraFire && <b>×{1 + l.extraFire}</b>}
                   </span>
                 )}
               </div>
@@ -583,9 +594,49 @@ export function SupplyTray({
               </div>
               <div className="bag-reference">
                 <TableCard code="12105" back={hard} />
-                <p>
-                  {plain(hard ? card("12105").back_text : card("12105").text)}
-                </p>
+                <div>
+                  <h3>
+                    {hard ? "Hard / Expert" : "Easy / Standard"} · what the
+                    symbols mean
+                  </h3>
+                  <ul className="bag-reference-rules">
+                    {(["skull", "tablet", "elder_thing"] as const).map(
+                      (token) => (
+                        <li key={token}>
+                          <Token token={token} size={26} />
+                          <span>
+                            {chaosSymbolRule(
+                              hard
+                                ? card("12105").back_text
+                                : card("12105").text,
+                              token,
+                            )}
+                            {token === "skull" && (
+                              <em> Now −{s.act + (hard ? 1 : 0)}.</em>
+                            )}
+                          </span>
+                        </li>
+                      ),
+                    )}
+                    <li>
+                      <Token token="auto_fail" size={26} />
+                      <span>
+                        Automatically fail the test, whatever your skill value.
+                      </span>
+                    </li>
+                    <li>
+                      <Token token="elder_sign" size={26} />
+                      <span>
+                        {card(s.player.code).name}:{" "}
+                        {plain(
+                          card(s.player.code).text?.split(
+                            "[elder_sign] effect: ",
+                          )[1],
+                        )}
+                      </span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </>
           ) : (
@@ -817,6 +868,15 @@ export function InvestigatorMat({
                   <button onClick={() => inspect(code)}>
                     <Skull size={13} />
                     {card(code).name}
+                    {/* In Harm's Way is discarded at 3 damage; the count is
+                        public and decides whether another attack is worth it. */}
+                    {code === "12003" && (
+                      <small
+                        aria-label={`${Number(p.flags.game_harmsWay || 0)} of 3 damage on this card`}
+                      >
+                        {Number(p.flags.game_harmsWay || 0)}/3 damage
+                      </small>
+                    )}
                     <Eye size={12} />
                   </button>
                 </HoverPreview>
