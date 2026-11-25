@@ -2624,7 +2624,8 @@ function drain(s: GameState) {
         );
         break;
       case "gain":
-        s.player.resources += e.amount || 0;
+        // A loss takes what is there and never goes below 0.
+        s.player.resources = Math.max(0, s.player.resources + (e.amount || 0));
         break;
       case "heal":
         s.player.damage = Math.max(0, s.player.damage - (e.damage || 0));
@@ -4161,8 +4162,11 @@ function drain(s: GameState) {
           p.turnEnded = false;
           p.turnStarted = false;
         }
-        // Pay Your Dues: aloof "until the end of the round".
+        // Pay Your Dues: aloof "until the end of the round". An enemy that
+        // stops being aloof beside an investigator engages at once.
+        const wasAloof = s.enemies.some((en) => en.aloof);
         for (const en of s.enemies) delete en.aloof;
+        if (wasAloof) front(s, eff("engagement"));
         s.locations.forEach((l) => (l.reduction = 0));
         s.phase = "mythos";
         focus(s, s.leadInvestigator);
@@ -5577,8 +5581,21 @@ function perform(s: GameState, e: Effect) {
         break;
       }
       // Becky: "When you trigger the above ability, exhaust Becky: This attack
-      // ignores the aloof and retaliate keywords." Asked only when the target
-      // is ready and has retaliate; no enemy in this scenario is aloof.
+      // ignores the aloof and retaliate keywords." Against an unengaged aloof
+      // enemy (Pay Your Dues) it must be used; otherwise it is asked only when
+      // the target is ready and has retaliate.
+      if (
+        a &&
+        weapon?.ability === "becky" &&
+        !a.exhausted &&
+        en.aloof &&
+        !en.engaged
+      ) {
+        a.exhausted = true;
+        log(s, "Becky is exhausted: this attack ignores the aloof keyword.");
+        startFight(s, en, a, true);
+        break;
+      }
       if (
         a &&
         weapon?.ability === "becky" &&
@@ -6328,7 +6345,14 @@ export function canAct(
       return "That enemy is at another location.";
     // Aloof: "An investigator cannot attack an aloof enemy while that enemy
     // is not engaged."
-    if (kind === "fight" && en.aloof && !en.engaged)
+    // Becky's reaction lets her attack ignore the aloof keyword.
+    const becky = asset(s, source);
+    if (
+      kind === "fight" &&
+      en.aloof &&
+      !en.engaged &&
+      !(becky && WEAPONS[becky.code]?.ability === "becky" && !becky.exhausted)
+    )
       return "This enemy is aloof: it cannot be attacked unless it is engaged.";
     if (
       kind === "evade" &&
@@ -6348,8 +6372,6 @@ export function canAct(
     if (kind === "fight" && source) {
       const a = asset(s, source);
       if (!a || !WEAPONS[a.code]) return "Choose a weapon.";
-      if (en.aloof && !en.engaged)
-        return "This enemy is aloof: it cannot be attacked unless it is engaged.";
       if (WEAPONS[a.code].reactionOnly)
         return `${card(a.code).name} only fires after an enemy attacks you.`;
       if (WEAPONS[a.code].uses === "ammo" && a.uses <= 0)
@@ -6984,9 +7006,7 @@ function resolve(s: GameState) {
     // resources."
     if (c.code === "60370" && !success)
       results.push(
-        group("Out the Door · lose 2 resources", [
-          eff("gain", { amount: -Math.min(2, s.player.resources) }),
-        ]),
+        group("Out the Door · lose 2 resources", [eff("gain", { amount: -2 })]),
       );
   }
   // Lockpicks: "If you do not succeed by at least 2, discard Lockpicks."

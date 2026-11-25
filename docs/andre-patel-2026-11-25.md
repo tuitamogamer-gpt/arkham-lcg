@@ -56,6 +56,17 @@ setup is now a full table: Trish Scarborough, André Patel and Dexter Drake.
 - **More actions.** André's additional action is added to his remaining
   actions for this turn.
 
+## Bots and independent review
+
+The bots found that an enemy whose aloof ended at the start of a round stayed
+ready beside an investigator without engaging; it now engages at once. A
+second reader then compared every card with the engine. It confirmed that
+finding and two more, each corrected with a test: Out the Door could take
+resources below 0 when another result had already spent them (every loss of
+resources now stops at 0), and Tommy Muldoon's Becky could not use "ignores
+the aloof keyword" against an enemy made aloof by Pay Your Dues (she now
+exhausts to attack it).
+
 ## Verification
 
 `tests/andre-patel.test.ts` quotes each card and checks it against a

@@ -429,3 +429,12 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review found four defects, all corrected with a test (healing reactions before the rest of an effect, Occult Records with nobody hurt, a second Archivist costing a Tome, Literary Analysis chosen by the wrong investigator); one ambiguous Scroll/Archivist ordering is documented.
 - Verification: **739/739** tests, TypeScript and the production build; all ten CI browser suites passed before the review fixes and the three affected ones after; bots 2,990 games and 909,354 steps with no finding.
 - Still open: André Patel (Rogue), Marie Lambeau (Mystic) and Miguel de la Cruz (Survivor), and the packs' upgrade cards.
+
+
+## André Patel, the eighth investigator — 25 November 2026
+
+- User said to continue. **André Patel** (60351) is playable with his released 35-card deck; the Rogue class team is now Trish Scarborough, André Patel and Dexter Drake. Card by card: [André Patel](docs/andre-patel-2026-11-25.md).
+- New engine support: more than three actions in a turn (saves accept up to six), aloof enemies, X costs, renown and rumors, commitments that pay or cost resources, a reaction "when you would succeed", wild icons by kind of test, and a definition of a test "on a scenario card".
+- The bots found that an enemy stayed unengaged when its aloof ended; an independent review confirmed it and found two more defects (Out the Door below 0 resources, Becky against aloof enemies). All three are corrected with a test; every loss of resources now stops at 0.
+- Verification: **762/762** tests, TypeScript and the production build; all ten CI browser suites before the fixes and the three affected ones after; bots 3,710 games and 1,170,000 steps, with no finding after the fix.
+- Still open: Marie Lambeau (Mystic) and Miguel de la Cruz (Survivor), and the packs' upgrade cards.

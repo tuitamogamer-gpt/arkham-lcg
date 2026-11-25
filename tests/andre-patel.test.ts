@@ -383,6 +383,11 @@ test("Pay Your Dues costs X, disengages the enemy and makes it aloof until the r
   s = resolve(s, { kind: "engagement" });
   assert.equal(foe(s, hound)!.engaged, false, "it does not engage");
   assert.ok(validSave(structuredClone(s)));
+  // When the round ends it is no longer aloof and engages at once.
+  s.encounterDeck = [];
+  s = resolve(s, { kind: "newRound", actor: "scenario" });
+  assert.equal(foe(s, hound)!.aloof, undefined);
+  assert.equal(foe(s, hound)!.engagedWith, ANDRE);
 });
 
 test("Quick Exit evades with +2 and keeps a non-Elite enemy exhausted after a strong evasion", () => {
@@ -475,4 +480,48 @@ test("“Watch this!” wagers up to 3 resources and doubles them after a succes
   s = step(s, { type: "resolve" });
   while (s.decision) s = choose(s, s.decision.choices[0].id);
   assert.equal(s.player.resources, 13);
+});
+
+test("review: Out the Door never takes resources below 0", () => {
+  let s = ready([ANDRE], ["auto_fail"]);
+  const [door] = give(s, DOOR);
+  s.player.resources = 0;
+  s = resolve(s, {
+    kind: "test",
+    skill: "willpower",
+    difficulty: 3,
+    title: "Wild Compulsion",
+    source: C(128),
+  });
+  s = step(s, { type: "commit", id: door.id });
+  assert.equal(s.player.resources, 2);
+  s = step(s, { type: "reveal" });
+  s = step(s, { type: "resolve" });
+  for (let n = 0; n < 10 && s.decision; n++)
+    s = choose(s, s.decision.choices[0].id);
+  assert.ok(s.player.resources >= 0);
+  assert.ok(validSave(structuredClone(s)));
+});
+
+test("review: Becky may attack an aloof enemy by exhausting herself", () => {
+  let s = ready(["60151", ANDRE]);
+  const becky = equip(s, "60152");
+  const cantor = enemy(s, CANTOR, {
+    engaged: false,
+    engagedWith: undefined,
+    aloof: true,
+  });
+  assert.equal(
+    canAct(s, "fight", cantor.id),
+    "This enemy is aloof: it cannot be attacked unless it is engaged.",
+  );
+  assert.equal(canAct(s, "fight", cantor.id, becky.id), null);
+  s = step(s, {
+    type: "act",
+    kind: "fight",
+    target: cantor.id,
+    source: becky.id,
+  });
+  assert.equal(inPlay(s, "60152")!.exhausted, true);
+  assert.equal(s.test!.ignoreRetaliate, true);
 });
