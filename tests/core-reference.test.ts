@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 255);
+  assert.equal(cards.length, 274);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -69,6 +69,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60165",
       // Right Under Their Noses.
       "60368",
+      // Mirror Form.
+      "60465",
     ],
   );
   assert.deepEqual(
@@ -85,6 +87,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12094",
       // Easy Street.
       "60369",
+      // Blood Curse.
+      "60467",
     ],
   );
   assert.deepEqual(
@@ -126,12 +130,17 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60358": 4,
       "60359": 3,
       "60360": 3,
+      // Offering Bowl, Cosmic Flame, Second Sight, Shadowmeld.
+      "60456": 3,
+      "60459": 3,
+      "60460": 3,
+      "60461": 4,
     },
   );
   for (const c of cards.filter((c) => printedUses(c.code)))
     assert.match(
       usesKind(c.code) || "",
-      /^(ammo|charges|supplies|secrets|renown|rumors)$/,
+      /^(ammo|charges|supplies|secrets|renown|rumors|offerings)$/,
     );
   assert.deepEqual(
     codes((_, traits) => traits.includes("Elite")),
@@ -169,11 +178,30 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60260",
       // Marcus Sengstacke.
       "60362",
+      // Arcane Initiate.
+      "60455",
     ],
   );
   assert.deepEqual(
     codes((_, traits) => /Spell/.test(traits)),
-    ["12011", "12059", "12062", "12065", "12067", "12070", "12071"],
+    [
+      "12011",
+      "12059",
+      "12062",
+      "12065",
+      "12067",
+      "12070",
+      "12071",
+      // Marie Lambeau's Spells.
+      "60459",
+      "60460",
+      "60461",
+      "60462",
+      "60464",
+      "60465",
+      "60466",
+      "60467",
+    ],
   );
   assert.deepEqual(
     codes((_, traits) => /Tool/.test(traits)),
@@ -199,7 +227,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 38);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 42);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -221,6 +249,7 @@ test("the table shows the corrected printed wording from the refreshed Core data
     "60151",
     "60251",
     "60351",
+    "60451",
   ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });

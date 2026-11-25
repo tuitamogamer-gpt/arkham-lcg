@@ -57,8 +57,16 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
     for (const kind of ["move", "olivier"])
       if (!canAct(s, kind, target)) acts.push({ type: "act", kind, target });
   for (const e of s.enemies) {
-    for (const kind of ["fight", "evade", "engage", "parley", "clueDamage", "wrench"])
-      if (!canAct(s, kind, e.id)) acts.push({ type: "act", kind, target: e.id });
+    for (const kind of [
+      "fight",
+      "evade",
+      "engage",
+      "parley",
+      "clueDamage",
+      "wrench",
+    ])
+      if (!canAct(s, kind, e.id))
+        acts.push({ type: "act", kind, target: e.id });
     for (const a of s.player.assets)
       if (!canAct(s, "fight", e.id, a.id))
         acts.push({ type: "act", kind: "fight", target: e.id, source: a.id });
@@ -77,13 +85,27 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "scroll",
       "occultRecords",
       "fame",
+      "grandmere",
+      "initiate",
+      "bowl",
     ])
-      if (!canAct(s, kind, a.id)) acts.push({ type: "act", kind, target: a.id });
+      if (!canAct(s, kind, a.id))
+        acts.push({ type: "act", kind, target: a.id });
   if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
+  if (!canAct(s, "guinee")) acts.push({ type: "act", kind: "guinee" });
+  for (const a of s.player.assets)
+    for (const e of s.enemies)
+      if (!canAct(s, "evade", e.id, a.id))
+        acts.push({ type: "act", kind: "evade", target: e.id, source: a.id });
   for (const a of s.player.assets)
     for (const e of s.enemies)
       if (!canAct(s, "grapevine", a.id, e.id))
-        acts.push({ type: "act", kind: "grapevine", target: a.id, source: e.id });
+        acts.push({
+          type: "act",
+          kind: "grapevine",
+          target: a.id,
+          source: e.id,
+        });
   for (const c of s.player.hand)
     for (const source of ["resource", ...s.player.assets.map((a) => a.id)])
       if (!canAct(s, "tommy", c.id, source))
@@ -116,6 +138,8 @@ const parties = [
   ["60251", "60151"],
   ["60351"],
   ["12007", "60351", "12010"],
+  ["60451"],
+  ["12010", "60451", "12013"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 
@@ -137,7 +161,8 @@ test("random legal play never throws, never corrupts saves and never loops on a 
       const a = acts[Math.floor(rnd() * acts.length)];
       s = reduceGame(s, a);
       if (s.decision) {
-        const key = s.decision.title + s.decision.choices.map((c) => c.id).join();
+        const key =
+          s.decision.title + s.decision.choices.map((c) => c.id).join();
         repeats = key === lastDecision ? repeats + 1 : 0;
         lastDecision = key;
         assert.ok(
@@ -152,8 +177,14 @@ test("random legal play never throws, never corrupts saves and never loops on a 
       );
       if (n % 150 === 0) {
         const json = JSON.parse(JSON.stringify(s));
-        assert.ok(validSave(json), `game ${g} produced an invalid save at step ${n}`);
-        assert.ok(decodeSave(json), `game ${g} produced an undecodable save at step ${n}`);
+        assert.ok(
+          validSave(json),
+          `game ${g} produced an invalid save at step ${n}`,
+        );
+        assert.ok(
+          decodeSave(json),
+          `game ${g} produced an undecodable save at step ${n}`,
+        );
       }
       if (s.status === "resolution") {
         finished++;
@@ -161,7 +192,10 @@ test("random legal play never throws, never corrupts saves and never loops on a 
       }
     }
   }
-  assert.ok(finished > 10, `most random games reach a resolution (${finished}/48)`);
+  assert.ok(
+    finished > 10,
+    `most random games reach a resolution (${finished}/48)`,
+  );
 });
 
 // The invariants in ./invariants.ts, on every step of random play. `npm run

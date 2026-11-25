@@ -148,8 +148,14 @@ export interface Test {
   variant?: string;
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
   ignoreRetaliate?: boolean;
-  /** Resources spent on "Watch this!", by committed card id. */
+  /** Resources spent on "Watch this!" or charges spent on Torrent of Power,
+   * by committed card id. */
   wagers?: Record<string, number>;
+  /** The chaos token is revealed but its consequences are not yet resolved
+   * (Sacrificial Doll may still cancel it). */
+  pending?: boolean;
+  /** Sacrificial Doll was used on this test. */
+  dolled?: boolean;
 }
 export interface PlayerWindow {
   timing: "phase" | "turn" | "beforeCommit" | "beforeToken";

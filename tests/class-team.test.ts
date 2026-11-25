@@ -35,7 +35,11 @@ test("a class team is the class's own investigator, then the one who takes its c
       { code: "60351" },
       { code: "12010", guestLevel: 2 },
     ],
-    mystic: [{ code: "12010" }, { code: "12013", guestLevel: 2 }],
+    mystic: [
+      { code: "12010" },
+      { code: "60451" },
+      { code: "12013", guestLevel: 2 },
+    ],
     survivor: [{ code: "12013" }, { code: "12001", guestLevel: 2 }],
   });
 });

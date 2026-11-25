@@ -199,6 +199,17 @@ export function fastOptions(s: GameState): FastOption[] {
           target: a.id,
         });
     for (const a of p.assets)
+      for (const [kind, label] of [
+        [
+          "grandmere",
+          "Grand-Mère’s Charm · 1 direct damage, replenish 1 charge",
+        ],
+        ["initiate", "Arcane Initiate · search the top 3 cards for a Spell"],
+        ["bowl", "Offering Bowl · take 1 damage, gain 2 resources"],
+      ])
+        if (!canAct(view, kind, a.id))
+          add(`${kind}:${a.id}`, label, { type: "act", kind, target: a.id });
+    for (const a of p.assets)
       if (!canAct(view, "customGrip", a.id))
         add(
           `grip:${a.id}`,
@@ -415,6 +426,8 @@ function timingEligible(s: GameState, g: TimingGroup) {
       return !!a && !a.exhausted;
     case "andre":
       return p.code === "60351" && !p.flags.andre;
+    case "marie":
+      return p.code === "60451" && !p.flags[`marie_${s.phase}`];
     case "noses":
       return p.hand.some((c) => c.code === "60368") && p.resources >= 2;
     default:
@@ -553,9 +566,126 @@ const handCard = (s: GameState, id?: string) =>
 function asset(s: GameState, id?: string) {
   return s.player.assets.find((a) => a.id === id);
 }
+/** Investigators and Ally assets at the active investigator's location with
+ * damage that can be healed. Called to Guinée: "You cannot heal damage." */
+function damageTargets(s: GameState) {
+  return survivors(s)
+    .filter((p) => p.location === s.player.location)
+    .flatMap((p) => [
+      ...(p.damage > 0 && !p.threats.includes("60453")
+        ? [{ id: p.code, label: card(p.code).name, damage: p.damage }]
+        : []),
+      ...p.assets
+        .filter(
+          (a) =>
+            a.damage > 0 && card(a.code).health && hasTrait(a.code, "Ally"),
+        )
+        .map((a) => ({
+          id: a.id,
+          label: `${card(a.code).name} (${card(p.code).name})`,
+          damage: a.damage,
+        })),
+    ]);
+}
+/** Heal damage from an investigator or asset. */
+function healDamage(s: GameState, target: string, amount: number) {
+  const investigator = party(s).find((p) => p.code === target);
+  const owner = party(s).find((p) => p.assets.some((a) => a.id === target));
+  const ref = investigator || owner?.assets.find((a) => a.id === target);
+  if (!ref || amount <= 0) return 0;
+  if (investigator?.threats.includes("60453")) {
+    log(
+      s,
+      `Called to Guinée: ${card(investigator.code).name} cannot heal damage.`,
+    );
+    return 0;
+  }
+  const healed = Math.min(ref.damage, amount);
+  ref.damage -= healed;
+  // Sacrificial Doll takes a hand slot again above 3 remaining health.
+  if (healed && investigator?.assets.some((a) => a.code === "60458"))
+    handSlotCheck(s, investigator);
+  return healed;
+}
+/** Charge-bearing assets at the active investigator's location below their
+ * printed uses. */
+const chargedAssets = (s: GameState) =>
+  survivors(s)
+    .filter((p) => p.location === s.player.location)
+    .flatMap((p) => p.assets)
+    .filter(
+      (a) => usesKind(a.code) === "charges" && a.uses < printedUses(a.code),
+    );
+/** Spiritual Charm: non-Elite enemies at your location or a connecting one. */
+const spiritualTargets = (s: GameState) =>
+  s.enemies.filter(
+    (en) =>
+      !hasTrait(en.code, "Elite") &&
+      (en.location === s.player.location ||
+        availableConnections(s).includes(en.location)),
+  );
+/** Spell or Ritual assets Favor of Baalshandor can play at 3 less. */
+const favorAssets = (s: GameState, except?: string) =>
+  s.player.hand.filter(
+    (c) =>
+      c.id !== except &&
+      (hasTrait(c.code, "Spell") || hasTrait(c.code, "Ritual")) &&
+      assetPlayable(s, c, 3),
+  );
+/** Spell or Charm assets Mirror Form can put into play. */
+const mirrorAssets = (s: GameState) =>
+  s.player.hand.filter(
+    (c) =>
+      (hasTrait(c.code, "Spell") || hasTrait(c.code, "Charm")) &&
+      assetPlayable(s, c, 99),
+  );
+const CHAOS_SYMBOLS = new Set([
+  "skull",
+  "cultist",
+  "tablet",
+  "elder_thing",
+  "elder_sign",
+  "auto_fail",
+]);
+/** Draw chaos tokens as the scenario resolves them, from a first token or from
+ * the given pool. Returns the total modifier. */
+function drawChain(s: GameState, t: Test, remaining: string[], first?: string) {
+  let mod = 0;
+  const hard = s.difficulty === "hard" || s.difficulty === "expert";
+  for (let i = 0; i < 20; i++) {
+    let token: string;
+    if (i === 0 && first !== undefined) token = first;
+    else {
+      if (!remaining.length) break;
+      const index = Math.floor(random(s) * remaining.length);
+      [token] = remaining.splice(index, 1);
+    }
+    t.tokens.push(token);
+    if (token === "auto_fail") break;
+    if (token === "elder_sign") {
+      mod += elderValue(s.player.code);
+      break;
+    }
+    if (token === "skull") {
+      mod -= s.act + (hard ? 1 : 0);
+      break;
+    }
+    if (token === "elder_thing") {
+      mod -= hard ? 4 : 3;
+      break;
+    }
+    if (token === "tablet") {
+      mod -= hard ? 2 : 1;
+      continue;
+    }
+    mod += Number(token) || 0;
+    break;
+  }
+  return mod;
+}
 /** The elder sign's printed modifier for each investigator. */
 const elderValue = (code: string) =>
-  code === C(7) ? 0 : code === "60351" ? 2 : 1;
+  code === C(7) || code === "60451" ? 0 : code === "60351" ? 2 : 1;
 /** A play cost; X costs (printed as -2) are paid when the card resolves. */
 export const playCost = (code: string) => Math.max(0, card(code).cost || 0);
 /** "A skill test on a scenario card": a location, an encounter card, an
@@ -903,6 +1033,7 @@ const REACTIONS = new Set([
   "archivistSearch",
   "andre",
   "noses",
+  "marie",
 ]);
 function discardable(s: GameState) {
   return s.player.hand.filter((c) => !card(c.code).subtype_code);
@@ -1999,7 +2130,8 @@ function drain(s: GameState) {
       case "resumeTest":
         s.test = e.data!.test as unknown as Test;
         s.testInProgress = true;
-        if (s.test.stage === "revealed") {
+        if (s.test.pending) finishReveal(s);
+        else if (s.test.stage === "revealed") {
           refreshTest(s);
           logTestResult(s);
         }
@@ -2198,7 +2330,8 @@ function drain(s: GameState) {
           party(s)
             .flatMap((p) => p.assets)
             .find((a) => a.id === e.target);
-        if (target) target.damage = Math.max(0, target.damage - 1);
+        if (target)
+          healDamage(s, "status" in target ? target.code : target.id, 1);
         break;
       }
       case "supply": {
@@ -2523,6 +2656,8 @@ function drain(s: GameState) {
             "60253",
             "60355",
             "60356",
+            "60453",
+            "60454",
           ].includes(c.code)
         ) {
           removeHand(s, c.id, false);
@@ -2628,8 +2763,11 @@ function drain(s: GameState) {
         s.player.resources = Math.max(0, s.player.resources + (e.amount || 0));
         break;
       case "heal":
-        s.player.damage = Math.max(0, s.player.damage - (e.damage || 0));
+        healDamage(s, s.player.code, e.damage || 0);
         healHorror(s, s.player.code, e.horror || 0);
+        break;
+      case "healDamage":
+        healDamage(s, e.target!, e.amount || 0);
         break;
       case "healTarget":
         healHorror(s, e.target!, e.amount || 0);
@@ -2677,6 +2815,7 @@ function drain(s: GameState) {
         }
         const defeated: string[] = [];
         const hurt: string[] = [];
+        const damaged: Investigator[] = [];
         const reactions: Effect[] = [];
         for (const [id, n] of Object.entries(allocations)) {
           const p =
@@ -2687,6 +2826,7 @@ function drain(s: GameState) {
           const en = activeEnemy(s, id);
           if (p) {
             p.damage += n.damage;
+            if (n.damage > 0) damaged.push(p);
             p.horror += n.horror;
             hurt.push(p.code);
             log(
@@ -2758,6 +2898,39 @@ function drain(s: GameState) {
             [r],
           ),
         );
+        for (const p of damaged) {
+          // Marie Lambeau: "After damage is placed on Marie Lambeau: Draw 2
+          // cards and discard 1 of them. (Limit once per phase.)"
+          if (p.code === "60451" && !p.flags[`marie_${s.phase}`])
+            triggers.push(
+              group("Marie Lambeau · draw 2, discard 1", [
+                eff("marie", { actor: p.code }),
+              ]),
+            );
+          // Hemophobia: "Forced - The first time each round an investigator
+          // at your location takes damage: Take 1 horror."
+          for (const h of survivors(s))
+            if (
+              h.threats.includes("60454") &&
+              h.location === p.location &&
+              !h.flags.hemophobia
+            ) {
+              h.flags.hemophobia = true;
+              triggers.push(
+                group(
+                  `Hemophobia · ${card(h.code).name} takes 1 horror`,
+                  [
+                    eff("damage", {
+                      actor: h.code,
+                      horror: 1,
+                      source: "60454",
+                    }),
+                  ],
+                  1,
+                ),
+              );
+            }
+        }
         for (const id of defeated) discardAsset(s, id, true, triggers);
         for (const en of [...s.enemies])
           if (allocations[en.id] && en.damage >= enemyHealth(s, en))
@@ -3555,6 +3728,15 @@ function drain(s: GameState) {
           to.ref.horror++;
         }
         log(s, `Lucky Charm moves 1 ${type} from ${from.name} to ${to.name}.`);
+        // Sacrificial Doll takes a hand slot again above 3 remaining health.
+        const relieved = party(s).find(
+          (p) => p.code === ("status" in from.ref ? from.ref.code : ""),
+        );
+        if (
+          type === "damage" &&
+          relieved?.assets.some((a) => a.code === "60458")
+        )
+          handSlotCheck(s, relieved);
         if ("status" in to.ref)
           front(s, eff("defeatCheck", { actor: to.ref.code }));
         else if (
@@ -4094,6 +4276,23 @@ function drain(s: GameState) {
       }
       case "roundEnd": {
         s.phase = "roundEnd";
+        // Mirror Form: "When the round ends, shuffle that asset into your deck
+        // if it is still in play."
+        for (const p of survivors(s))
+          for (const flag of Object.keys(p.flags).filter((f) =>
+            f.startsWith("mirror_"),
+          )) {
+            const a = p.assets.find((x) => x.id === flag.slice(7));
+            delete p.flags[flag];
+            if (!a) continue;
+            p.assets = p.assets.filter((x) => x.id !== a.id);
+            p.deck.push({ id: a.id, code: a.code });
+            shuffle(s, p.deck);
+            log(
+              s,
+              `Mirror Form: ${card(a.code).name} is shuffled into ${card(p.code).name}’s deck.`,
+            );
+          }
         // Restrained: "Forced - When the round ends, if attached enemy is not
         // a Humanoid: Discard Restrained."
         for (const p of survivors(s))
@@ -4360,6 +4559,295 @@ function drain(s: GameState) {
               option("skip", "Decline", []),
             ],
           );
+        break;
+      }
+      case "marie": {
+        // Marie Lambeau: "Draw 2 cards and discard 1 of them."
+        e.code = "60451";
+        if (s.player.code !== "60451" || s.player.flags[`marie_${s.phase}`])
+          break;
+        s.player.flags[`marie_${s.phase}`] = true;
+        front(
+          s,
+          eff("drawOne", { amount: 2 }),
+          eff("marieDiscard", {
+            data: { before: s.player.hand.map((c) => c.id) },
+          }),
+        );
+        break;
+      }
+      case "marieDiscard": {
+        e.code = "60451";
+        const before = (e.data?.before as string[]) || [];
+        const drawn = s.player.hand.filter(
+          (c) => !before.includes(c.id) && !card(c.code).subtype_code,
+        );
+        if (drawn.length === 1) removeHand(s, drawn[0].id);
+        else if (drawn.length > 1)
+          choice(
+            s,
+            "Marie Lambeau",
+            "Discard 1 of the 2 cards you drew.",
+            drawn.map((c) =>
+              option(c.id, `Discard ${card(c.code).name}`, [
+                eff("discard", { id: c.id }),
+              ]),
+            ),
+          );
+        break;
+      }
+      case "dollOffer": {
+        const doll = asset(s, e.id);
+        const t = s.queue.find((q) => q.kind === "resumeTest")?.data?.test as
+          Test | undefined;
+        if (doll && !doll.exhausted && t)
+          choice(
+            s,
+            "Sacrificial Doll",
+            `Revealed ${t.tokens.map((x) => x.replaceAll("_", " ")).join(", ")}: the test would ${t.success ? "succeed" : "fail"}. Take 1 damage and exhaust Sacrificial Doll to cancel that token and reveal tokens until a symbol token is revealed?`,
+            [
+              option("use", "Take 1 damage · cancel and reveal again", [
+                eff("dollUse", { id: doll.id }),
+              ]),
+              option("skip", "Keep this token", []),
+            ],
+          );
+        break;
+      }
+      case "dollUse": {
+        // "Cancel that token and reveal tokens from the chaos bag until a
+        // symbol token is revealed. Resolve that token and ignore the rest."
+        e.code = "60458";
+        const doll = asset(s, e.id);
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!doll || !suspended) break;
+        const t = suspended.data!.test as Test;
+        doll.exhausted = true;
+        const pool = [...s.bag];
+        for (const token of t.tokens) {
+          const i = pool.indexOf(token);
+          if (i >= 0) pool.splice(i, 1);
+        }
+        const canceled = t.tokens;
+        const ignored: string[] = [];
+        let symbol: string | undefined;
+        while (pool.length && !symbol) {
+          const [token] = pool.splice(Math.floor(random(s) * pool.length), 1);
+          if (CHAOS_SYMBOLS.has(token)) symbol = token;
+          else ignored.push(token);
+        }
+        t.tokens = [];
+        t.dolled = true;
+        t.modifier = symbol ? drawChain(s, t, pool, symbol) : 0;
+        log(
+          s,
+          `Sacrificial Doll cancels ${canceled.join(", ").replaceAll("_", " ")}${ignored.length ? `; ignored ${ignored.join(", ")}` : ""}; ${symbol ? `resolves ${t.tokens.join(", ").replaceAll("_", " ")}` : "no symbol token remains"}.`,
+        );
+        front(s, eff("damage", { damage: 1, source: "60458" }));
+        break;
+      }
+      case "meldTablet": {
+        // Shadowmeld: "remove 1 charge from Shadowmeld (if you cannot, lose 1
+        // action and discard this card)."
+        e.code = "60461";
+        const a = asset(s, e.id);
+        if (!a) break;
+        if (a.uses > 0) {
+          a.uses--;
+          log(s, "Shadowmeld loses 1 charge.", "bad");
+        } else {
+          s.player.actions = Math.max(0, s.player.actions - 1);
+          log(
+            s,
+            "Shadowmeld has no charge: lose 1 action and discard it.",
+            "bad",
+          );
+          discardAsset(s, a.id);
+        }
+        break;
+      }
+      case "meldMove": {
+        // "If you succeed, you may spend 1 charge to move to a connecting
+        // location."
+        const a = asset(s, e.id);
+        if (a && a.uses > 0 && availableConnections(s).length)
+          choice(
+            s,
+            "Shadowmeld",
+            "Spend 1 charge to move to a connecting location?",
+            [
+              ...availableConnections(s).map((c) =>
+                option(c, `Spend 1 charge · move to ${card(c).name}`, [
+                  eff("supply", { id: a.id }),
+                  eff("move", { target: c }),
+                ]),
+              ),
+              option("stay", "Keep the charge", []),
+            ],
+          );
+        break;
+      }
+      case "grandmereTarget": {
+        // Grand-Mère's Charm: "Replenish 1 charge on an asset at your location."
+        e.code = "60452";
+        const charged = chargedAssets(s);
+        const fill = (id: string) => [eff("replenishCharge", { id })];
+        if (charged.length === 1) front(s, ...fill(charged[0].id));
+        else if (charged.length > 1)
+          choice(
+            s,
+            "Grand-Mère’s Charm",
+            "Replenish 1 charge on an asset at your location.",
+            charged.map((a) =>
+              option(
+                a.id,
+                `${card(a.code).name} · ${a.uses} of ${printedUses(a.code)}`,
+                fill(a.id),
+              ),
+            ),
+          );
+        break;
+      }
+      case "replenishCharge": {
+        const a = party(s)
+          .flatMap((p) => p.assets)
+          .find((x) => x.id === e.id);
+        if (a && a.uses < printedUses(a.code)) {
+          a.uses++;
+          log(s, `${card(a.code).name} gains 1 charge.`, "good");
+        }
+        break;
+      }
+      case "torrentSpend": {
+        // Torrent of Power: "spend up to 3 charges from among assets you
+        // control."
+        e.code = "60469";
+        const n = e.amount || 0;
+        const charged = s.player.assets.filter(
+          (a) => usesKind(a.code) === "charges" && a.uses > 0,
+        );
+        if (n <= 0 || !charged.length) break;
+        const pay = (id: string) => [
+          eff("supply", { id }),
+          ...(n > 1 ? [eff("torrentSpend", { amount: n - 1 })] : []),
+        ];
+        if (charged.length === 1) front(s, ...pay(charged[0].id));
+        else
+          choice(
+            s,
+            "Torrent of Power",
+            `Spend a charge (${n} left to spend).`,
+            charged.map((a) =>
+              option(
+                a.id,
+                `${card(a.code).name} · ${a.uses} charges`,
+                pay(a.id),
+              ),
+            ),
+          );
+        break;
+      }
+      case "mirrorPut": {
+        // Mirror Form: "put it into play under your control. When the round
+        // ends, shuffle that asset into your deck if it is still in play."
+        e.code = "60465";
+        const c = handCard(s, e.id);
+        if (!c) break;
+        s.player.flags[`mirror_${c.id}`] = true;
+        equip(s, c.id);
+        break;
+      }
+      case "favorChoose": {
+        e.code = "60463";
+        const fits = favorAssets(s);
+        if (!fits.length) {
+          log(
+            s,
+            "Favor of Baalshandor: no Spell or Ritual asset can be played.",
+          );
+          break;
+        }
+        choice(
+          s,
+          "Favor of Baalshandor",
+          "Play a Spell or Ritual asset from your hand, reducing its cost by 3.",
+          fits.map((c) =>
+            option(
+              c.id,
+              `${card(c.code).name} · ${Math.max(0, (card(c.code).cost || 0) - 3)} resources`,
+              [eff("favorPlay", { id: c.id })],
+            ),
+          ),
+        );
+        break;
+      }
+      case "favorPlay": {
+        e.code = "60463";
+        const c = handCard(s, e.id);
+        if (!c) break;
+        const cost = Math.max(0, (card(c.code).cost || 0) - 3);
+        if (s.player.resources < cost) break;
+        spend(s, cost);
+        equip(s, c.id);
+        break;
+      }
+      case "infuse": {
+        // Infuse Life: "Heal 3 damage from among investigators and/or Ally
+        // assets at your location."
+        e.code = "60464";
+        const targets = damageTargets(s);
+        const left = e.amount || 0;
+        if (!targets.length || left <= 0) break;
+        const heal = (id: string) => [
+          eff("healDamage", { target: id, amount: 1 }),
+          eff("infuse", { amount: left - 1 }),
+        ];
+        if (targets.length === 1) front(s, ...heal(targets[0].id));
+        else
+          choice(
+            s,
+            "Infuse Life",
+            `Heal 1 damage (${left} left).`,
+            targets.map((x) =>
+              option(x.id, `${x.label} · ${x.damage} damage`, heal(x.id)),
+            ),
+          );
+        break;
+      }
+      case "lifeHeal": {
+        // Consume Life: "If this attack defeats an enemy, heal 1 damage from
+        // an investigator or Ally asset at your location."
+        e.code = "60462";
+        if (activeEnemy(s, e.id)) break;
+        const targets = damageTargets(s);
+        const heal = (id: string) => [
+          eff("healDamage", { target: id, amount: 1 }),
+        ];
+        if (targets.length === 1) front(s, ...heal(targets[0].id));
+        else if (targets.length > 1)
+          choice(
+            s,
+            "Consume Life",
+            "Heal 1 damage from an investigator or Ally asset at your location.",
+            targets.map((x) =>
+              option(x.id, `${x.label} · ${x.damage} damage`, heal(x.id)),
+            ),
+          );
+        break;
+      }
+      case "spiritualCharm": {
+        // Spiritual Charm: "Move that enemy to your location, engage it, and
+        // gain resources equal to its combined damage/horror values."
+        e.code = "60466";
+        const en = activeEnemy(s, e.target);
+        if (!en) break;
+        const gain =
+          (card(en.code).enemy_damage || 0) + (card(en.code).enemy_horror || 0);
+        front(
+          s,
+          eff("perform", { title: "engage", target: en.id }),
+          eff("gain", { amount: gain }),
+        );
         break;
       }
       case "ringBoost": {
@@ -4763,8 +5251,9 @@ function drain(s: GameState) {
         const trait = String(e.data?.trait),
           type = e.data?.type as string | undefined,
           drawn = !!e.data?.draw;
+        const top = Number(e.data?.top || 6);
         const found = s.player.deck
-          .slice(0, 6)
+          .slice(0, top)
           .filter(
             (c) =>
               hasTrait(c.code, trait) &&
@@ -4775,7 +5264,7 @@ function drain(s: GameState) {
           choice(
             s,
             card(e.code!).name,
-            `Choose a ${label} from the top 6 cards of your deck. Your deck is then shuffled.`,
+            `Choose a ${label} from the top ${top} cards of your deck. Your deck is then shuffled.`,
             [...new Map(found.map((c) => [c.code, c])).values()].map((c) =>
               option(c.id, card(c.code).name, [
                 eff(drawn ? "searchDraw" : "takeSearch", { id: c.id }),
@@ -4784,7 +5273,7 @@ function drain(s: GameState) {
           );
         else {
           shuffle(s, s.player.deck);
-          log(s, `No ${label} in the top 6 cards. Shuffle the deck.`);
+          log(s, `No ${label} in the top ${top} cards. Shuffle the deck.`);
         }
         break;
       }
@@ -5424,11 +5913,16 @@ function makeRoom(
   if (!slot) return false;
   const occupied = (code: string) =>
     Number(/ x(\d+)$/.exec(card(code).slot || "")?.[1] || 1);
+  // Sacrificial Doll: "While you have 3 or fewer remaining health, Sacrificial
+  // Doll does not take up a hand slot."
+  const dollFree = health(s) - s.player.damage <= 3;
+  if (code === "60458" && dollFree) return false;
   const conflicts = slot
     ? s.player.assets.filter(
         (a) =>
           card(a.code).slot?.replace(/ x\d+$/, "") === slot &&
-          a.code !== C(115),
+          a.code !== C(115) &&
+          !(a.code === "60458" && dollFree),
       )
     : [];
   // University Archivist: "You have 1 additional hand slot, which can only be
@@ -5488,6 +5982,12 @@ function equip(s: GameState, id: string, extraUses = 0) {
   if (c.code === "60159") front(s, eff("vestSearch"));
   if (c.code === "60258") front(s, eff("studentHeal"));
   if (c.code === "60260") front(s, eff("archivistSearch"));
+  // Arcane Initiate: "Forced - After Arcane Initiate enters play: Place 1
+  // doom on it."
+  if (c.code === "60455") {
+    s.player.assets.at(-1)!.doom = 1;
+    log(s, "Arcane Initiate enters play with 1 doom on it.", "bad");
+  }
   if (s.player.code === C(10) && !s.player.flags.dexter)
     ordered(s, "Choose reaction order", [
       group("Dexter Drake · a magician’s trick", [eff("dexter", { id: c.id })]),
@@ -5615,7 +6115,8 @@ function perform(s: GameState, e: Effect) {
         testStart(
           s,
           "evade",
-          "agility",
+          // Shadowmeld: "Evade (willpower)."
+          asset(s, source)?.code === "60461" ? "willpower" : "agility",
           card(en.code).enemy_evade || 0,
           `Evade ${card(en.code).name}`,
           en.id,
@@ -5781,6 +6282,57 @@ function perform(s: GameState, e: Effect) {
       front(s, eff("occultTarget"));
       break;
     }
+    case "grandmere": {
+      // Grand-Mère's Charm: "Take 1 direct damage and exhaust Grand-Mère's
+      // Charm: Replenish 1 charge on an asset at your location."
+      const a = asset(s, target);
+      if (!a) break;
+      a.exhausted = true;
+      front(
+        s,
+        eff("damage", { damage: 1, direct: true, source: "60452" }),
+        eff("grandmereTarget"),
+      );
+      break;
+    }
+    case "initiate": {
+      // Arcane Initiate: "Search the top 3 cards of your deck for a Spell card
+      // and draw it. Shuffle your deck."
+      const a = asset(s, target);
+      if (!a) break;
+      a.exhausted = true;
+      front(
+        s,
+        eff("searchFind", {
+          code: "60455",
+          data: { trait: "Spell", draw: true, top: 3 },
+        }),
+      );
+      break;
+    }
+    case "bowl": {
+      // Offering Bowl: "Spend 1 offering and exhaust Offering Bowl: Take 1
+      // damage and gain 2 resources."
+      const a = asset(s, target);
+      if (!a) break;
+      a.exhausted = true;
+      useSupply(s, a);
+      front(
+        s,
+        eff("damage", { damage: 1, source: "60456" }),
+        eff("gain", { amount: 2 }),
+      );
+      break;
+    }
+    case "guinee":
+      // Called to Guinée: "Choose and discard 3 cards from your hand: Discard
+      // Called to Guinée."
+      front(
+        s,
+        eff("discardChoice", { amount: 3, title: "Called to Guinée" }),
+        eff("removeThreat", { code: "60453" }),
+      );
+      break;
     case "tommy": {
       // Tommy Muldoon: "Play a Firearm asset from your hand, paying its cost.
       // It enters play with 2 additional ammo on it."
@@ -6119,6 +6671,58 @@ function perform(s: GameState, e: Effect) {
             }),
           );
           break;
+        case "60462":
+          front(
+            s,
+            eff("chooseFightTarget", {
+              source: "60462",
+              skill: "willpower",
+              amount: 0,
+            }),
+          );
+          break;
+        case "60463":
+          // "As an additional cost to play Favor of Baalshandor, take 1 damage."
+          front(
+            s,
+            eff("damage", { damage: 1, source: "60463" }),
+            eff("favorChoose"),
+          );
+          break;
+        case "60464":
+          front(s, eff("infuse", { amount: 3 }));
+          break;
+        case "60465": {
+          const fits = mirrorAssets(s);
+          choice(
+            s,
+            "Mirror Form",
+            "Choose a Spell or Charm asset in your hand to put into play. It is shuffled into your deck when the round ends.",
+            fits.map((x) =>
+              option(x.id, card(x.code).name, [eff("mirrorPut", { id: x.id })]),
+            ),
+          );
+          break;
+        }
+        case "60466": {
+          const fits = spiritualTargets(s);
+          const charm = (id: string) => [eff("spiritualCharm", { target: id })];
+          if (fits.length === 1) front(s, ...charm(fits[0].id));
+          else
+            choice(
+              s,
+              "Spiritual Charm",
+              "Choose a non-Elite enemy at your location or a connecting location. It moves to you and engages you.",
+              fits.map((en) =>
+                option(
+                  en.id,
+                  `${card(en.code).name} · ${card(en.location).name} · gain ${(card(en.code).enemy_damage || 0) + (card(en.code).enemy_horror || 0)}`,
+                  charm(en.id),
+                ),
+              ),
+            );
+          break;
+        }
         case "60166":
           testStart(
             s,
@@ -6193,13 +6797,24 @@ export function canAct(
       "charm",
       "customGrip",
       "occultRecords",
+      "grandmere",
+      "initiate",
+      "bowl",
     ].includes(kind) ||
     (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
   if (
     necronomicon(s.player) &&
-    (["olivier", "jumpsuit", "wrench", "charm"].includes(kind) ||
-      (["investigate", "fight"].includes(kind) && source))
+    ([
+      "olivier",
+      "jumpsuit",
+      "wrench",
+      "charm",
+      "grandmere",
+      "initiate",
+      "bowl",
+    ].includes(kind) ||
+      (["investigate", "fight", "evade"].includes(kind) && source))
   )
     return "The Necronomicon forbids abilities on your other assets.";
   if (kind === "charm") {
@@ -6233,6 +6848,26 @@ export function canAct(
     // "During your turn, except during an action."
     if (s.window?.test) return "Custom Grip cannot be used during an action.";
   }
+  if (["grandmere", "initiate", "bowl"].includes(kind)) {
+    const a = asset(s, target);
+    const code = { grandmere: "60452", initiate: "60455", bowl: "60456" }[kind];
+    if (!a || a.code !== code) return "Choose the card you control.";
+    if (a.exhausted) return `${card(a.code).name} is exhausted.`;
+    if (kind === "grandmere" && !chargedAssets(s).length)
+      return "No asset at your location is missing a charge.";
+    if (kind === "initiate" && !s.player.deck.length)
+      return "Your deck is empty.";
+    if (kind === "bowl" && a.uses <= 0)
+      return "Offering Bowl has no offerings.";
+  }
+  if (kind === "guinee") {
+    if (!s.player.threats.includes("60453"))
+      return "Called to Guinée is not in your threat area.";
+    if (discardable(s).length < 3)
+      return "Discard 3 cards from your hand to discard Called to Guinée.";
+  }
+  if (kind === "evade" && source && asset(s, source)?.code !== "60461")
+    return "Only Shadowmeld can evade with an asset.";
   if (kind === "fame") {
     const a = asset(s, target);
     if (!a || a.code !== "60358") return "Choose your Fame.";
@@ -6513,6 +7148,21 @@ export function canPlay(s: GameState, id: string): string | null {
   if (c.code === "60366" && !engaged(s).length)
     return "No engaged enemy to evade.";
   if (
+    c.code === "60462" &&
+    !s.enemies.some(
+      (en) => en.location === s.player.location && (!en.aloof || en.engaged),
+    )
+  )
+    return "No enemy at your location to attack.";
+  if (c.code === "60463" && !favorAssets(s, c.id).length)
+    return "No Spell or Ritual asset in your hand you can play at 3 less.";
+  if (c.code === "60464" && !damageTargets(s).length)
+    return "Nobody at your location has damage to heal.";
+  if (c.code === "60465" && !mirrorAssets(s).length)
+    return "No Spell or Charm asset in your hand to put into play.";
+  if (c.code === "60466" && !spiritualTargets(s).length)
+    return "No non-Elite enemy at your location or a connecting location.";
+  if (
     c.code === "60367" &&
     !s.enemies.some(
       (en) => en.location === s.player.location && (!en.aloof || en.engaged),
@@ -6589,13 +7239,20 @@ export function commitValue(s: GameState, id: string) {
   // of [wild] [wild] [wild])."
   const street =
     c.code === "60369" ? Math.min(3, Math.floor(owner.resources / 3)) : 0;
+  // Torrent of Power: "For each charge spent in this way, Torrent of Power
+  // gains [willpower] [wild]."
+  const torrent =
+    c.code === "60469"
+      ? (s.test.wagers?.[id] || 0) * (s.test.skill === "willpower" ? 2 : 1)
+      : 0;
   return (
     (card(c.code)[`skill_${s.test.skill}`] || 0) +
     (card(c.code).skill_wild || 0) +
     (armed ? 2 : 0) +
     (chronicle ? 1 : 0) +
     know +
-    street
+    street +
+    torrent
   );
 }
 export function testValue(s: GameState) {
@@ -6610,56 +7267,51 @@ export function testValue(s: GameState) {
 }
 function reveal(s: GameState) {
   const t = s.test!;
-  let mod = 0;
-  const hard = s.difficulty === "hard" || s.difficulty === "expert";
   const remaining = [...s.bag];
   const premonition = sealedPremonition(s);
-  for (let i = 0; i < 20; i++) {
-    let token: string;
-    if (i === 0 && premonition) {
-      token = premonition.asset.sealed!;
-      s.bag.push(token);
-      premonition.owner.assets = premonition.owner.assets.filter(
-        (a) => a.id !== premonition.asset.id,
-      );
-      premonition.owner.discard.push({
-        id: premonition.asset.id,
-        code: premonition.asset.code,
-      });
-      log(
-        s,
-        `Premonition: the sealed ${token.replaceAll("_", " ")} token is revealed instead of a draw, then returned to the bag.`,
-      );
-    } else {
-      if (!remaining.length) break;
-      const index = Math.floor(random(s) * remaining.length);
-      [token] = remaining.splice(index, 1);
-    }
-    t.tokens.push(token);
-    if (token === "auto_fail") break;
-    if (token === "elder_sign") {
-      mod += elderValue(s.player.code);
-      break;
-    }
-    if (token === "skull") {
-      mod -= s.act + (hard ? 1 : 0);
-      break;
-    }
-    if (token === "elder_thing") {
-      mod -= hard ? 4 : 3;
-      break;
-    }
-    if (token === "tablet") {
-      mod -= hard ? 2 : 1;
-      continue;
-    }
-    mod += Number(token) || 0;
-    break;
+  let first: string | undefined;
+  if (premonition) {
+    first = premonition.asset.sealed!;
+    s.bag.push(first);
+    premonition.owner.assets = premonition.owner.assets.filter(
+      (a) => a.id !== premonition.asset.id,
+    );
+    premonition.owner.discard.push({
+      id: premonition.asset.id,
+      code: premonition.asset.code,
+    });
+    log(
+      s,
+      `Premonition: the sealed ${first.replaceAll("_", " ")} token is revealed instead of a draw, then returned to the bag.`,
+    );
   }
-  t.modifier = mod;
+  t.modifier = drawChain(s, t, remaining, first);
+  // Sacrificial Doll: "After you reveal a non-[auto_fail] chaos token during a
+  // skill test, take 1 damage and exhaust Sacrificial Doll: Cancel that token
+  // and reveal tokens from the chaos bag until a symbol token is revealed."
+  const doll = s.player.assets.find((a) => a.code === "60458" && !a.exhausted);
+  if (doll && !t.tokens.includes("auto_fail") && !t.dolled) {
+    t.pending = true;
+    t.stage = "revealed";
+    t.margin = Math.max(0, testValue(s) + t.modifier) - t.difficulty;
+    t.success = t.margin >= 0;
+    s.test = null;
+    front(
+      s,
+      eff("dollOffer", { id: doll.id }),
+      eff("resumeTest", { data: { test: t } }),
+    );
+    return;
+  }
+  finishReveal(s);
+}
+function finishReveal(s: GameState) {
+  const t = s.test!;
+  delete t.pending;
   t.margin =
-    (t.tokens.includes("auto_fail") ? 0 : Math.max(0, testValue(s) + mod)) -
-    t.difficulty;
+    (t.tokens.includes("auto_fail")
+      ? 0
+      : Math.max(0, testValue(s) + t.modifier)) - t.difficulty;
   t.success = !t.tokens.includes("auto_fail") && t.margin >= 0;
   t.stage = "revealed";
   const tokenEffects: Effect[] = [];
@@ -6693,6 +7345,10 @@ function reveal(s: GameState) {
     t.tokens.includes("cultist")
   )
     tokenEffects.push(eff("sightCultist", { id: a.id }));
+  // Shadowmeld: "If you reveal a [tablet] token during this test, remove 1
+  // charge from Shadowmeld (if you cannot, lose 1 action and discard this card)."
+  if (a?.code === "60461" && t.tokens.includes("tablet"))
+    tokenEffects.push(eff("meldTablet", { id: a.id }));
   if (tokenEffects.length) {
     // Token consequences precede final skill values and test results. A test
     // requested by one of these effects queues behind the suspended test.
@@ -6722,7 +7378,9 @@ function attackDamage(s: GameState, t: Test) {
   // damage."
   const fall =
     t.source === "60367" && activeEnemy(s, t.target)?.exhausted ? 1 : 0;
-  return 1 + (bonus ? 1 : 0) + caustic + fall + (t.extraDamage || 0);
+  // Consume Life: "This attack deals +1 damage."
+  const life = t.source === "60462" ? 1 : 0;
+  return 1 + (bonus ? 1 : 0) + caustic + fall + life + (t.extraDamage || 0);
 }
 function resolve(s: GameState) {
   const t = s.test!;
@@ -6794,6 +7452,8 @@ function resolve(s: GameState) {
         );
         if (a?.code === C(77))
           effects.push(eff("cleaverHeal", { id: t.target }));
+        if (t.source === "60462")
+          effects.push(eff("lifeHeal", { id: t.target }));
         // Polished Cane: "If this attack succeeds by 2 or more against a
         // non-Elite enemy, you may exhaust Polished Cane to automatically
         // evade that enemy."
@@ -6816,6 +7476,9 @@ function resolve(s: GameState) {
           }),
         );
         if (t.source === "cracks") effects.push(eff("cracksMove"));
+        const meld = asset(s, t.source);
+        if (meld?.code === "60461")
+          effects.push(eff("meldMove", { id: meld.id }));
         // Right Under Their Noses: "Play after you successfully evade an enemy."
         reactions.push(
           group("Right Under Their Noses", [
@@ -6878,6 +7541,40 @@ function resolve(s: GameState) {
             }),
           ]),
         );
+    for (const c of committed) {
+      // Blood Curse: "If this skill test is successful, take 1 direct damage."
+      if (c.code === "60467") {
+        const owner = commitOwner(s, c.id)?.code || s.player.code;
+        results.push(
+          group(
+            `Blood Curse · ${card(owner).name} takes 1 direct damage`,
+            [
+              eff("damage", {
+                actor: owner,
+                damage: 1,
+                direct: true,
+                source: "60467",
+              }),
+            ],
+            1,
+          ),
+        );
+      }
+      // Cosmic Guidance: "heal 1 damage from the performing investigator."
+      if (c.code === "60468")
+        results.push(
+          group(`Cosmic Guidance · heal 1 damage`, [
+            eff("healDamage", { target: s.player.code, amount: 1 }),
+          ]),
+        );
+    }
+    // Marie Lambeau's elder sign: "+0. If you succeed, heal 1 damage."
+    if (t.tokens.includes("elder_sign") && s.player.code === "60451")
+      results.push(
+        group("Marie’s elder sign · heal 1 damage", [
+          eff("healDamage", { target: s.player.code, amount: 1 }),
+        ]),
+      );
     // "If this test is successful, the performing investigator draws 1
     // card." The reward goes to whoever takes the test, even when a teammate
     // committed the skill.
@@ -7452,7 +8149,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       // A card whose additional cost was paid cannot be taken back.
       if (
         s.limbo?.some((c) => c.id === action.id && c.returnToDeck) ||
-        [C(67), "60370", "60371"].includes(
+        [C(67), "60370", "60371", "60469"].includes(
           committedCard(s, action.id)?.code || "",
         )
       )
@@ -7514,6 +8211,31 @@ function reduceCore(state: GameState, action: Action): GameState {
           option(String(n), n ? `Spend ${n}` : "Spend nothing", [
             eff("gain", { amount: -n }),
             eff("resumeTest", {
+              data: {
+                test: { ...test, wagers: { ...test.wagers, [c.id]: n } },
+              },
+            }),
+          ]),
+        ),
+      );
+    }
+    // Torrent of Power: "As an additional cost to commit Torrent of Power to
+    // a skill test, spend up to 3 charges from among assets you control."
+    const charges = owner.assets
+      .filter((a) => usesKind(a.code) === "charges")
+      .reduce((n, a) => n + a.uses, 0);
+    if (c.code === "60469" && s.test && charges > 0) {
+      const test = s.test;
+      s.test = null;
+      choice(
+        s,
+        "Torrent of Power",
+        "Spend up to 3 charges from among your assets. Each one adds a willpower and a wild icon.",
+        Array.from({ length: Math.min(3, charges) + 1 }, (_, n) =>
+          option(String(n), n ? `Spend ${n}` : "Spend nothing", [
+            eff("torrentSpend", { actor: owner.code, amount: n }),
+            eff("resumeTest", {
+              actor: s.player.code,
               data: {
                 test: { ...test, wagers: { ...test.wagers, [c.id]: n } },
               },
@@ -7602,6 +8324,9 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60365",
           "60366",
           "60367",
+          "60462",
+          "60463",
+          "60466",
         ].includes(c.code),
       !fast,
     );
@@ -7639,6 +8364,10 @@ function reduceCore(state: GameState, action: Action): GameState {
         "occultRecords",
         "fame",
         "grapevine",
+        "grandmere",
+        "initiate",
+        "bowl",
+        "guinee",
       ].includes(action.kind)
     )
       return state;
@@ -7680,6 +8409,9 @@ function reduceCore(state: GameState, action: Action): GameState {
         "charm",
         "customGrip",
         "occultRecords",
+        "grandmere",
+        "initiate",
+        "bowl",
       ].includes(action.kind) ||
       (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;

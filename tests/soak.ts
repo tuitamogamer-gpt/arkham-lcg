@@ -147,10 +147,19 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "scroll",
       "occultRecords",
       "fame",
+      "grandmere",
+      "initiate",
+      "bowl",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
   if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
+  // Marie Lambeau's deck: Called to Guinée and Shadowmeld's evasion.
+  if (!canAct(s, "guinee")) acts.push({ type: "act", kind: "guinee" });
+  for (const a of s.player.assets)
+    for (const e of s.enemies)
+      if (!canAct(s, "evade", e.id, a.id))
+        acts.push({ type: "act", kind: "evade", target: e.id, source: a.id });
   for (const a of s.player.assets)
     for (const e of s.enemies)
       if (!canAct(s, "grapevine", a.id, e.id))
@@ -402,6 +411,11 @@ const parties = [
   ["60351", "12001"],
   ["12007", "60351", "12010"],
   ["60351", "60251", "60151"],
+  // Marie Lambeau alone, in pairs, and in the whole Mystic class team.
+  ["60451"],
+  ["60451", "12001"],
+  ["12010", "60451", "12013"],
+  ["60451", "60351", "60251"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

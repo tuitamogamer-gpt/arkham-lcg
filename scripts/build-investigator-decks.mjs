@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** Investigators whose released starter list has a script in src/game. */
-export const SCRIPTED_DECK_INVESTIGATORS = ["60151", "60251", "60351"];
+export const SCRIPTED_DECK_INVESTIGATORS = ["60151", "60251", "60351", "60451"];
 
 export function investigatorDeckCards(manifest, definitions, investigators) {
   const byCode = new Map(definitions.map((card) => [card.code, card]));

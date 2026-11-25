@@ -61,37 +61,38 @@ try {
   );
   await classTeams
     .getByRole("button", {
-      name: "Mystic class team: Dexter Drake and Isabelle Barnes",
+      name: "Mystic class team: Dexter Drake, Marie Lambeau and Isabelle Barnes",
       exact: true,
     })
     .click();
   assert.deepEqual(await seated(), [
     "Select Dexter Drake",
     "Select Isabelle Barnes",
+    "Select Marie Lambeau",
   ]);
   assert.equal(await lead.inputValue(), "12010");
   assert.equal(
     await teamNote.innerText(),
-    "Mystic team: Dexter Drake (Mystic) leads; Isabelle Barnes (Survivor, Mystic cards up to level 2) joins.",
+    "Mystic team: Dexter Drake (Mystic) leads; Marie Lambeau (Mystic) joins; Isabelle Barnes (Survivor, Mystic cards up to level 2) joins.",
   );
   assert.match(
     await page.locator(".party-setup-heading").innerText(),
-    /2 \/ 3 selected/,
+    /3 \/ 3 selected/,
   );
   await lead.selectOption("12013");
   assert.equal(await classTeam("Mystic").getAttribute("aria-pressed"), "true");
   assert.equal(
     await teamNote.innerText(),
-    "Mystic team: Isabelle Barnes (Survivor, Mystic cards up to level 2) leads; Dexter Drake (Mystic) joins.",
+    "Mystic team: Isabelle Barnes (Survivor, Mystic cards up to level 2) leads; Dexter Drake (Mystic) joins; Marie Lambeau (Mystic) joins.",
     "the note follows the seats after the lead changes",
   );
   await page
-    .getByRole("button", { name: "Select Joe Diamond", exact: true })
+    .getByRole("button", { name: "Select Marie Lambeau", exact: true })
     .click();
   assert.equal(
     await classTeams.getByRole("button", { pressed: true }).count(),
     0,
-    "a third investigator chosen by hand is no longer a class team",
+    "a member removed by hand leaves a party that is no longer a class team",
   );
   // Guardian is the full table: Daniela Reyes, Tommy Muldoon with his own
   // deck, and Joe Diamond, who takes Guardian cards as a second class.

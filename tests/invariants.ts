@@ -59,8 +59,12 @@ export function tableProblems(s: GameState): string[] {
     if (own.sort().join() !== [...STARTER_DECKS[p.code]].sort().join())
       problems.push(`${p.code} no longer owns exactly the starter deck`);
     const used: Record<string, number> = {};
+    // Sacrificial Doll takes no hand slot at 3 or fewer remaining health.
+    const dollFree = (card(p.code).health || 7) - p.damage <= 3;
     for (const code of [
-      ...p.assets.filter((a) => a.code !== C(115)).map((a) => a.code),
+      ...p.assets
+        .filter((a) => a.code !== C(115) && !(a.code === "60458" && dollFree))
+        .map((a) => a.code),
       ...p.threats,
     ])
       if (slot(code))

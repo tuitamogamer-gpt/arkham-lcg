@@ -6,7 +6,13 @@ import type { Asset, Skill, Test } from "./types";
 // archetypes so that a new weapon, tool, boost or ally is data, not code.
 
 export type UsesKind =
-  "ammo" | "charges" | "supplies" | "secrets" | "renown" | "rumors";
+  | "ammo"
+  | "charges"
+  | "supplies"
+  | "secrets"
+  | "renown"
+  | "rumors"
+  | "offerings";
 
 export interface WeaponScript {
   skill: Skill;
@@ -171,6 +177,9 @@ TOOLS["60255"] = {
   counter: "secrets",
 };
 // André Patel's deck: Lockpicks adds agility to intellect.
+// Marie Lambeau's deck reprints the core Cosmic Flame and Second Sight.
+WEAPONS["60459"] = WEAPONS[C(59)];
+TOOLS["60460"] = TOOLS[C(62)];
 TOOLS["60361"] = {
   skill: "intellect",
   bonus: 0,
@@ -225,6 +234,8 @@ export const STATIC_BONUSES: Record<
   [C(18)]: { combat: 1 },
   [C(46)]: { agility: 1 },
   [C(60)]: { willpower: 1 },
+  // Marie Lambeau's Bloodstone.
+  "60457": { willpower: 1 },
 };
 
 /** Skill cards whose successful test lets the performing investigator draw. */
@@ -236,6 +247,7 @@ export const REMOVABLE_THREATS = new Set([
   C(104),
   C(102),
   "60154",
+  "60454",
 ]);
 /** Supply assets discarded when their last supply is spent. */
 export const DISCARD_WHEN_EMPTY = new Set([
@@ -244,12 +256,13 @@ export const DISCARD_WHEN_EMPTY = new Set([
   "60357",
   "60358",
   "60359",
+  "60456",
 ]);
 export const HAND_SIZE_BONUS: Record<string, number> = { [C(32)]: 2 };
 export const usesKind = (code: string): UsesKind | undefined =>
   WEAPONS[code]?.uses ||
   TOOLS[code]?.uses ||
-  (/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors)\)/.exec(
+  (/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors|offerings)\)/.exec(
     card(code)?.text || "",
   )?.[1] as UsesKind | undefined);
 export const printedUses = (code: string) =>

@@ -17,9 +17,14 @@
       "code": "60351",
       "product": "and",
       "deck": "André Patel Starter Deck"
+    },
+    {
+      "code": "60451",
+      "product": "mar",
+      "deck": "Marie Lambeau Starter Deck"
     }
   ],
-  "count": 59,
-  "sha256": "c0d9e47b7693382cffc9885e6688daf2c1c4be447cb80bf7c4e92dddbc97c74f",
+  "count": 78,
+  "sha256": "18ae2dcaedaeea6aafc9be6747168251b974f56445006a3507d2b1bdb6718b22",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

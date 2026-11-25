@@ -24,10 +24,10 @@ const byCode = new Map(imported.map((c) => [c.code, c]));
 
 test("native coverage includes the reachable starter/scenario pool, not all imported Core content", () => {
   // 107 from the core set and its first scenario, 19 each in Tommy Muldoon's
-  // and Carolyn Fern's decks, 21 in André Patel's.
-  assert.equal(NATIVE_SUPPORT_COUNT, 166);
-  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 166);
-  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 8);
+  // and Carolyn Fern's decks, 21 in André Patel's, 19 in Marie Lambeau's.
+  assert.equal(NATIVE_SUPPORT_COUNT, 185);
+  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 185);
+  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 9);
   for (const code of NATIVE_SCRIPT_CODES) {
     assert.equal(nativeScriptCode(card(code)), code);
     assert.equal(nativeScriptCode(byCode.get(code)!), code);

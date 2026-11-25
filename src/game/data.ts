@@ -81,6 +81,18 @@ export const ANDRE_DECK = [
     c,
   ]),
 ];
+// Marie Lambeau investigator deck: Grand-Mère's Charm, Called to Guinée and
+// the supplied basic weakness Hemophobia, then two copies of each of the
+// fifteen level 0 cards.
+export const MARIE_DECK = [
+  "60452",
+  "60453",
+  "60454",
+  ...Array.from({ length: 15 }, (_, i) => String(60455 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -92,6 +104,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60151": TOMMY_DECK,
     "60251": CAROLYN_DECK,
     "60351": ANDRE_DECK,
+    "60451": MARIE_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -103,6 +116,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "60151",
   "60251",
   "60351",
+  "60451",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

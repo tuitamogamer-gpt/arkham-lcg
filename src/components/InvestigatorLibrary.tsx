@@ -406,8 +406,8 @@ export function InvestigatorLibrary({
       <p className="library-scope-note">
         Public investigator printings are available to browse. The built-in
         table supports the five 2026 core investigators, Tommy Muldoon, Carolyn
-        Fern and André Patel in Spreading Flames. Other investigators are
-        available for browsing and deck reference.
+        Fern, André Patel and Marie Lambeau in Spreading Flames. Other
+        investigators are available for browsing and deck reference.
       </p>
     </section>
   );

@@ -187,10 +187,10 @@ function Guide({ onExpanded }: { onExpanded: () => void }) {
             Spreading Flames with 1–3 investigators, all controlled by you.
             Choose from Joe Diamond, Daniela Reyes, Trish Scarborough, Dexter
             Drake and Isabelle Barnes with their official 2026 starter decks,
-            and Tommy Muldoon, Carolyn Fern and André Patel with their released
-            investigator decks. Each investigator has a separate hand, deck,
-            resources, clues, health, sanity, and three-action turn. Trish also
-            has her extra evade action.
+            and Tommy Muldoon, Carolyn Fern, André Patel and Marie Lambeau with
+            their released investigator decks. Each investigator has a separate
+            hand, deck, resources, clues, health, sanity, and three-action turn.
+            Trish also has her extra evade action.
           </p>
           <p>
             Finish an investigator’s turn before changing seats. You may choose
@@ -437,7 +437,7 @@ export default function App() {
             : {
                 status: "campaign selection",
                 available:
-                  "Spreading Flames · 1–3 investigators · Joe, Daniela, Trish, Dexter, Isabelle, Tommy, Carolyn, André",
+                  "Spreading Flames · 1–3 investigators · Joe, Daniela, Trish, Dexter, Isabelle, Tommy, Carolyn, André, Marie",
               }),
       });
     window.advanceTime = async () => {};
@@ -1431,7 +1431,7 @@ export default function App() {
             <span>BUILD 0.2.0</span>
             <p>
               Spreading Flames · Joe, Daniela, Trish, Dexter, Isabelle, Tommy,
-              Carolyn and André
+              Carolyn, André and Marie
               <br />
               Collection snapshot ·{" "}
               {new Date(`${catalog.asOf}T00:00:00Z`).toLocaleDateString(

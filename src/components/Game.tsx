@@ -112,6 +112,18 @@ const DECISION_CARDS: Record<string, string> = {
   "Quick Exit": "60366",
   "Right Under Their Noses": "60368",
   "“Watch this!”": "60371",
+  "Marie Lambeau": "60451",
+  "Grand-Mère’s Charm": "60452",
+  "Called to Guinée": "60453",
+  "Arcane Initiate": "60455",
+  "Sacrificial Doll": "60458",
+  Shadowmeld: "60461",
+  "Consume Life": "60462",
+  "Favor of Baalshandor": "60463",
+  "Infuse Life": "60464",
+  "Mirror Form": "60465",
+  "Spiritual Charm": "60466",
+  "Torrent of Power": "60469",
 };
 export function Game({
   game: s,
@@ -791,6 +803,47 @@ export function Game({
                 );
               })}
             {s.player.assets
+              .filter((x) => ["60452", "60455", "60456"].includes(x.code))
+              .map((x) => {
+                const kind = {
+                  "60452": "grandmere",
+                  "60455": "initiate",
+                  "60456": "bowl",
+                }[x.code]!;
+                const label = {
+                  "60452":
+                    "Grand-Mère’s Charm · 1 direct damage, replenish 1 charge · Fast",
+                  "60455":
+                    "Arcane Initiate · search the top 3 cards for a Spell · Fast",
+                  "60456": `Offering Bowl · take 1 damage, gain 2 resources · ${x.uses} offerings · Fast`,
+                }[x.code]!;
+                const reason = canAct(s, kind, x.id);
+                return (
+                  <Button
+                    secondary
+                    key={`${kind}-${x.id}`}
+                    disabled={!!reason}
+                    title={reason || card(x.code).name}
+                    onClick={() => a(kind, x.id)}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            {s.player.threats.includes("60453") && (
+              <Button
+                secondary
+                disabled={!!canAct(s, "guinee")}
+                title={
+                  canAct(s, "guinee") ||
+                  "Choose and discard 3 cards from your hand: discard Called to Guinée."
+                }
+                onClick={() => a("guinee")}
+              >
+                Called to Guinée · discard 3 cards · 1 action
+              </Button>
+            )}
+            {s.player.assets
               .filter((x) => x.code === "60163")
               .map((x) => (
                 <Button
@@ -972,6 +1025,22 @@ export function Game({
                         <SkillIcon skill="agility" size={14} /> Evade{" "}
                         {card(e.code).enemy_evade}
                       </button>
+                      {s.player.assets
+                        .filter((m) => m.code === "60461")
+                        .map((m) => (
+                          <button
+                            key={`meld-${m.id}`}
+                            disabled={!!canAct(s, "evade", e.id, m.id)}
+                            title={
+                              canAct(s, "evade", e.id, m.id) ||
+                              "Evade with willpower. On success you may spend 1 charge to move to a connecting location."
+                            }
+                            onClick={() => a("evade", e.id, m.id)}
+                          >
+                            <SkillIcon skill="willpower" size={14} /> Shadowmeld{" "}
+                            {card(e.code).enemy_evade} · {m.uses} charges
+                          </button>
+                        ))}
                       {(!e.engaged ||
                         (e.engagedWith && e.engagedWith !== s.player.code)) && (
                         <button

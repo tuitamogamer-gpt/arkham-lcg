@@ -482,6 +482,18 @@ export function presentEffect(
     takeSearch: "Card found",
     attach: "Upgrade attached",
     fitnessMove: "Physical Fitness",
+    marie: "Marie Lambeau",
+    marieDiscard: "Marie Lambeau",
+    dollUse: "Sacrificial Doll",
+    meldTablet: "Shadowmeld · tablet",
+    replenishCharge: "Charge replenished",
+    torrentSpend: "Torrent of Power",
+    mirrorPut: "Mirror Form",
+    favorPlay: "Favor of Baalshandor",
+    infuse: "Infuse Life",
+    lifeHeal: "Consume Life",
+    spiritualCharm: "Spiritual Charm",
+    healDamage: "Damage healed",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
@@ -504,6 +516,10 @@ export function presentEffect(
     occultRecords: "Occult Records",
     ironSights: "Iron Sights",
     customGrip: "Custom Grip",
+    grandmere: "Grand-Mère’s Charm",
+    initiate: "Arcane Initiate",
+    bowl: "Offering Bowl",
+    guinee: "Called to Guinée",
   };
   let title =
     titles[e.kind] ||
