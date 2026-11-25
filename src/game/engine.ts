@@ -2565,6 +2565,9 @@ function drain(s: GameState) {
         break;
       case "healTarget":
         healHorror(s, e.target!, e.amount || 0);
+        // The rest of the card's effect comes before "after you heal"
+        // reactions (Grimoire, "Effects").
+        if (e.data?.then) front(s, ...(e.data.then as Effect[]));
         break;
       case "discover":
         discover(s, e.amount || 1, e.target, e.data?.web !== false);
@@ -4377,26 +4380,28 @@ function drain(s: GameState) {
           );
         break;
       case "occultTarget": {
-        const here = survivors(s).filter(
-          (p) => p.location === s.player.location,
+        const hurt = survivors(s).filter(
+          (p) => p.location === s.player.location && p.horror > 0,
         );
-        const after = eff("occultTest");
-        if (here.length === 1)
-          front(
-            s,
-            eff("healTarget", { target: here[0].code, amount: 2 }),
-            after,
-          );
-        else
+        const heal = (code: string) => [
+          eff("healTarget", {
+            target: code,
+            amount: 2,
+            data: { then: [eff("occultTest", { actor: s.player.code })] },
+          }),
+        ];
+        if (hurt.length === 1) front(s, ...heal(hurt[0].code));
+        else if (hurt.length > 1)
           choice(
             s,
             "Occult Records",
             "Heal 2 horror from an investigator at your location. Then test willpower (2); if you fail, discard 1 card at random from your hand.",
-            here.map((p) =>
-              option(p.code, `${card(p.code).name} · ${p.horror} horror`, [
-                eff("healTarget", { target: p.code, amount: 2 }),
-                after,
-              ]),
+            hurt.map((p) =>
+              option(
+                p.code,
+                `${card(p.code).name} · ${p.horror} horror`,
+                heal(p.code),
+              ),
             ),
           );
         break;
@@ -4669,10 +4674,14 @@ function drain(s: GameState) {
                   actor: String(e.source),
                   target: who.code,
                   amount: 2,
-                }),
-                eff("psychoOrder", {
-                  actor: who.code,
-                  data: { ids, placed: [] },
+                  data: {
+                    then: [
+                      eff("psychoOrder", {
+                        actor: who.code,
+                        data: { ids, placed: [] },
+                      }),
+                    ],
+                  },
                 }),
               ],
               `${who.horror} horror now`,
@@ -5125,7 +5134,12 @@ function handSlotCheck(s: GameState, owner: Investigator) {
   const held = owner.assets.find(
     (a) => card(a.code).slot?.replace(/ x\d+$/, "") === "Hand",
   );
-  if (held) front(s, eff("checkSlots", { actor: owner.code, code: held.code }));
+  if (!held) return;
+  const check = eff("checkSlots", { actor: owner.code, code: held.code });
+  // Discarded to make room for an incoming card: that card enters first, so
+  // a second Archivist keeps the third Tome in play (Grimoire, "Slots").
+  if (s.queue[0]?.kind === "equip") s.queue.splice(1, 0, check);
+  else front(s, check);
 }
 function makeRoom(
   s: GameState,
@@ -5863,6 +5877,13 @@ export function canAct(
       return `${card(a.code).name} is exhausted.`;
     if (kind !== "psychology" && a.uses <= 0)
       return `${card(a.code).name} has no secrets left.`;
+    if (
+      kind === "occultRecords" &&
+      !survivors(s).some(
+        (p) => p.location === s.player.location && p.horror > 0,
+      )
+    )
+      return "Nobody at your location has horror to heal.";
   }
   if (kind === "ironSights") {
     const sights = asset(s, target);
@@ -6385,7 +6406,9 @@ function resolve(s: GameState) {
       if (c.code === "60269")
         results.push(
           group("Literary Analysis · replenish 1 secret", [
-            eff("replenishTome", { actor: s.player.code }),
+            eff("replenishTome", {
+              actor: commitOwner(s, c.id)?.code || s.player.code,
+            }),
           ]),
         );
     // "If this test is successful, the performing investigator draws 1

@@ -508,11 +508,12 @@ test("Psychoanalysis draws a revealed card or heals 2 horror and returns the car
   assert.equal(s.player.code, JOE, "Joe chooses");
   s = choose(s, "heal");
   assert.equal(member(s, JOE).horror, 1);
-  assert.equal(s.decision?.title, "Carolyn Fern", "Carolyn healed him");
-  s = choose(s, "skip");
+  // The cards go back before the "after you heal" reactions resolve.
   assert.equal(s.decision?.title, "Psychoanalysis");
   s = choose(s, c.id);
   s = choose(s, a.id);
+  assert.equal(s.decision?.title, "Carolyn Fern", "Carolyn healed him");
+  s = choose(s, "skip");
   assert.deepEqual(
     member(s, JOE)
       .deck.slice(0, 3)
@@ -583,4 +584,64 @@ test("Deduction, Establish Motive and Literary Analysis reward a successful test
     3,
     "replenished up to its printed 4",
   );
+});
+
+test("review: Occult Records' test comes before the healing reactions, and needs someone hurt", () => {
+  let s = ready([CAROLYN], ["-2"]);
+  const records = equip(s, RECORDS);
+  equip(s, PSYCH);
+  give(s, TRUTHS);
+  assert.equal(
+    canAct(s, "occultRecords", records.id),
+    "Nobody at your location has horror to heal.",
+  );
+  s.player.horror = 3;
+  s = step(s, { type: "act", kind: "occultRecords", target: records.id });
+  assert.equal(s.player.horror, 1);
+  assert.equal(s.test?.title, "Occult Records", "the test comes first");
+  assert.equal(s.test!.bonus, 0);
+  s = finishTest(s);
+  assert.equal(s.player.hand.length, 0, "3 - 2 fails against 2");
+  assert.equal(s.decision?.title, "Choose healing reaction order");
+});
+
+test("review: a second University Archivist replaces the first without costing a Tome", () => {
+  let s = ready();
+  equip(s, ARCHIVIST);
+  equip(s, SCROLL);
+  equip(s, CHRONICLE);
+  equip(s, RECORDS);
+  const [second] = give(s, ARCHIVIST);
+  s = step(s, { type: "play", id: second.id });
+  assert.equal(s.decision?.title, "Make room for University Archivist");
+  s = choose(s, s.decision!.choices[0].id);
+  if (s.decision?.title === "University Archivist") s = choose(s, "skip");
+  assert.equal(s.decision, null);
+  assert.equal(
+    s.player.assets.filter((a) => [SCROLL, CHRONICLE, RECORDS].includes(a.code))
+      .length,
+    3,
+  );
+});
+
+test("review: the investigator who commits Literary Analysis chooses the Tome", () => {
+  let s = ready([JOE, CAROLYN]);
+  const carolyn = member(s, CAROLYN);
+  const lit = { id: id(), code: LITERARY };
+  carolyn.hand.push(lit);
+  for (const code of [CHRONICLE, SCROLL])
+    carolyn.assets.push({
+      id: id(),
+      code,
+      exhausted: false,
+      uses: 1,
+      damage: 0,
+      horror: 0,
+    });
+  s = step(s, { type: "act", kind: "investigate" });
+  s = finishTest(s, lit.id);
+  while (s.decision?.title === "Choose skill test result order")
+    s = choose(s, s.decision.choices[0].id);
+  assert.equal(s.decision?.title, "Literary Analysis");
+  assert.equal(s.player.code, CAROLYN);
 });

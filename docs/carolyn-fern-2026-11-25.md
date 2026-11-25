@@ -62,6 +62,19 @@ Intuition.
   windows of a skill test on her turn; its own test then waits for the first
   one to finish.
 
+## Independent review
+
+A second reader compared every card with the engine. It found no crash, stuck
+decision or lost card, and four defects, each corrected with a test: Occult
+Records' willpower test now resolves before the "after you heal" reactions
+(the rest of an effect comes first, Grimoire "Effects"), and Psychoanalysis
+puts the cards back before them; Occult Records can no longer be used when
+nobody at her location has horror; replacing one University Archivist with
+the second no longer discards a Tome; and the investigator who commits
+Literary Analysis, not the one testing, chooses the Tome. One point is left as
+printed: if the Scroll's last horror defeats the Archivist and she discards
+the Scroll to make room, the Scroll is gone before its final draw.
+
 ## Verification
 
 `tests/carolyn-fern.test.ts` quotes each card and checks it against a
