@@ -16,7 +16,10 @@ export interface WeaponScript {
   /** When the printed +1 damage applies. */
   damage?: "always" | "attackedThisTurn" | "targetExhausted";
   /** Card-specific follow-up handled by the engine. */
-  ability?: "machete" | "bottle" | "cleaver" | "cosmicFlame" | "twin45";
+  ability?:
+    "machete" | "bottle" | "cleaver" | "cosmicFlame" | "twin45" | "becky";
+  /** No Fight action of its own: it only fires through its reaction. */
+  reactionOnly?: boolean;
 }
 export const WEAPONS: Record<string, WeaponScript> = {
   [C(2)]: { skill: "combat", bonus: 2, damage: "attackedThisTurn" },
@@ -43,8 +46,33 @@ export const WEAPONS: Record<string, WeaponScript> = {
     uses: "charges",
     ability: "cosmicFlame",
   },
+  // Tommy Muldoon's deck. Becky: +2 combat, +1 damage. M1911 is the core
+  // card's reprint. Service Revolver returns fire: +1 combat, +1 damage.
+  "60152": {
+    skill: "combat",
+    bonus: 2,
+    uses: "ammo",
+    damage: "always",
+    ability: "becky",
+  },
+  "60155": { skill: "combat", bonus: 1, uses: "ammo", damage: "always" },
+  "60158": {
+    skill: "combat",
+    bonus: 1,
+    uses: "ammo",
+    damage: "always",
+    reactionOnly: true,
+  },
 };
-export const isWeapon = (code: string) => code in WEAPONS;
+/** Weapons with a Fight action the investigator can take on their turn. */
+export const isWeapon = (code: string) =>
+  code in WEAPONS && !WEAPONS[code].reactionOnly;
+export const hasTrait = (code: string, trait: string) =>
+  !!card(code)
+    ?.traits?.split(". ")
+    .some((t) => t.replace(".", "") === trait);
+export const isFirearm = (code: string) =>
+  card(code)?.type_code === "asset" && hasTrait(code, "Firearm");
 
 export interface ToolScript {
   skill: Skill | "choice";
@@ -165,7 +193,13 @@ export const STATIC_BONUSES: Record<
 /** Skill cards whose successful test lets the performing investigator draw. */
 export const SKILL_DRAW_ON_SUCCESS = new Set([C(90), C(91), C(92), C(93)]);
 /** Threats that the printed double action discards. */
-export const REMOVABLE_THREATS = new Set([C(125), C(103), C(104), C(102)]);
+export const REMOVABLE_THREATS = new Set([
+  C(125),
+  C(103),
+  C(104),
+  C(102),
+  "60154",
+]);
 /** Supply assets discarded when their last supply is spent. */
 export const DISCARD_WHEN_EMPTY = new Set([C(73), C(74)]);
 export const HAND_SIZE_BONUS: Record<string, number> = { [C(32)]: 2 };
@@ -178,6 +212,17 @@ export const usesKind = (code: string): UsesKind | undefined =>
 export const printedUses = (code: string) =>
   Number(/Uses \((\d+)/.exec(card(code)?.text || "")?.[1] || 0);
 /** Events offered automatically at their reaction window, never by hand. */
-export const REACTION_EVENTS = new Set([C(22), C(36), C(78), C(65)]);
+export const REACTION_EVENTS = new Set([
+  C(22),
+  C(36),
+  C(78),
+  C(65),
+  "60161",
+  "60165",
+]);
+/** Events that stay in play attached to a Firearm asset the player controls. */
+export const FIREARM_UPGRADES = new Set(["60162", "60163"]);
+/** Skill cards that add 1 damage to a successful attack (Vicious Blow). */
+export const DAMAGE_SKILLS = new Set([C(25), "60169"]);
 /** Fast cards that may be played in any window, even outside your turn. */
 export const ANY_WINDOW_EVENTS = new Set([C(64)]);

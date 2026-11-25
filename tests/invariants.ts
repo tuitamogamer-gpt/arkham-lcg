@@ -77,6 +77,24 @@ export function tableProblems(s: GameState): string[] {
         problems.push(`${d.name} should have been defeated`);
     }
   }
+  // Custom Grip and Iron Sights stay attached to a Firearm of their own
+  // investigator; Restrained stays on an enemy that cannot ready.
+  for (const p of everyone.filter((p) => p.status === "active"))
+    for (const a of p.assets.filter((a) => a.attachedTo)) {
+      const host = p.assets.find((x) => x.id === a.attachedTo);
+      const held = s.enemies.find((e) => e.id === a.attachedTo);
+      if (a.code === "60165") {
+        if (!held) problems.push("Restrained is attached to no enemy");
+        else if (!held.exhausted) problems.push("a restrained enemy is ready");
+        else if (card(held.code).traits?.includes("Elite"))
+          problems.push("Restrained holds an Elite enemy");
+      } else if (!host || !card(host.code).traits?.includes("Firearm"))
+        problems.push(`${card(a.code).name} is attached to no Firearm`);
+    }
+  for (const p of everyone)
+    for (const a of p.assets)
+      if (card(a.code).type_code === "event" && !a.attachedTo && !a.sealed)
+        problems.push(`${card(a.code).name} stays in play unattached`);
   const unique = everyone
     .filter((p) => p.status === "active")
     .flatMap((p) => p.assets)

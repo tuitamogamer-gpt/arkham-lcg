@@ -69,6 +69,12 @@ export interface Asset extends Instance {
   doom?: number;
   /** A chaos token sealed on the card (Premonition). */
   sealed?: string;
+  /**
+   * An event that stays in play attached to another card: the id of the asset
+   * (Custom Grip, Iron Sights) or enemy (Restrained) it is attached to. It is
+   * discarded when that card leaves play.
+   */
+  attachedTo?: string;
 }
 export interface Enemy extends Instance {
   location: string;
@@ -138,6 +144,8 @@ export interface Test {
   commitClosed?: boolean;
   /** Card-specific variant of a test, such as a weapon's follow-up attack. */
   variant?: string;
+  /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
+  ignoreRetaliate?: boolean;
 }
 export interface PlayerWindow {
   timing: "phase" | "turn" | "beforeCommit" | "beforeToken";

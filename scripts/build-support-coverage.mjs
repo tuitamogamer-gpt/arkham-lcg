@@ -314,6 +314,55 @@ async function sourceInventory(source, project) {
   };
 }
 
+/** The files that alone decide the browser engine's own section. */
+const CORE_INPUTS = [
+  "src/game/scriptSupport.ts",
+  "src/game/scenario.ts",
+  "src/game/data.ts",
+  "public/data/core-2026.json",
+  "public/data/investigator-decks.json",
+];
+
+/**
+ * Refresh only the browser engine's section of the published inventory. The
+ * native evidence beside it is dated and needs the pinned source checkout;
+ * the scripted pool is read from this repository alone, so a newly scripted
+ * investigator deck can be recorded without replaying that evidence.
+ */
+export async function refreshCoreCoverage({
+  project = projectRoot,
+  destination = resolve(project, "public/data/support-coverage.json"),
+} = {}) {
+  project = resolve(project);
+  const published = JSON.parse(await readFile(resolve(destination), "utf8"));
+  const { tsImport } = await import("tsx/esm/api");
+  const core = await tsImport(
+    pathToFileURL(resolve(project, "src/game/scriptSupport.ts")).href,
+    import.meta.url,
+  );
+  const { SPREADING_FLAMES } = await tsImport(
+    pathToFileURL(resolve(project, "src/game/scenario.ts")).href,
+    import.meta.url,
+  );
+  published.core = {
+    ...published.core,
+    scenarios: [{ id: SPREADING_FLAMES.code, name: SPREADING_FLAMES.name }],
+    investigatorCodes: [...core.NATIVE_INVESTIGATOR_CODES],
+    reachableScriptedCardCodes: [...core.NATIVE_SCRIPT_CODES],
+  };
+  for (const path of CORE_INPUTS) {
+    const sha256 = hash(await readFile(resolve(project, path)));
+    const recorded = published.provenance.find((entry) => entry.path === path);
+    if (recorded) recorded.sha256 = sha256;
+    else published.provenance.push({ path, sha256 });
+  }
+  await writeFile(
+    resolve(destination),
+    `${JSON.stringify(published, null, 2)}\n`,
+  );
+  return published;
+}
+
 export async function buildSupportCoverage({
   project = projectRoot,
   source,
@@ -365,10 +414,7 @@ export async function buildSupportCoverage({
     import.meta.url,
   );
   for (const file of [
-    "src/game/scriptSupport.ts",
-    "src/game/scenario.ts",
-    "src/game/data.ts",
-    "public/data/core-2026.json",
+    ...CORE_INPUTS,
     "scripts/build-companion-options.mjs",
     "scripts/build-support-coverage.mjs",
     "rules/extensions/barkham/frontend/scenarios.json",
@@ -527,12 +573,19 @@ if (
     "--native-qa-manifest": "nativeQaManifestFile",
     "--legal-report": "legalReportFiles",
   };
+  if (process.argv.includes("--core-only")) {
+    const result = await refreshCoreCoverage();
+    console.log(
+      `Recorded ${result.core.reachableScriptedCardCodes.length} scripts for ${result.core.investigatorCodes.length} investigators in the browser engine; the native evidence is unchanged.`,
+    );
+    process.exit(0);
+  }
   for (let index = 2; index < process.argv.length; index++) {
     const key = flags[process.argv[index]],
       value = process.argv[++index];
     if (!key || !value || value.startsWith("--"))
       throw new Error(
-        "Use --source, --output, --registry, --native-qa-manifest and repeated --legal-report paths.",
+        "Use --source, --output, --registry, --native-qa-manifest and repeated --legal-report paths, or --core-only alone.",
       );
     if (key === "legalReportFiles") input.legalReportFiles.push(value);
     else input[key] = value;

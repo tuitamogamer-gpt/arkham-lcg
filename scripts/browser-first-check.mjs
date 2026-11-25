@@ -85,15 +85,31 @@ try {
     0,
     "a third investigator chosen by hand is no longer a class team",
   );
-  await classTeam("Guardian").click();
+  // Guardian is the full table: Daniela Reyes, Tommy Muldoon with his own
+  // deck, and Joe Diamond, who takes Guardian cards as a second class.
+  await classTeams
+    .getByRole("button", {
+      name: "Guardian class team: Daniela Reyes, Tommy Muldoon and Joe Diamond",
+      exact: true,
+    })
+    .click();
   assert.deepEqual(await seated(), [
     "Select Joe Diamond",
     "Select Daniela Reyes",
+    "Select Tommy Muldoon",
   ]);
   assert.equal(await lead.inputValue(), "12001");
   assert.equal(
     await classTeam("Guardian").getAttribute("aria-pressed"),
     "true",
+  );
+  assert.equal(
+    await teamNote.innerText(),
+    "Guardian team: Daniela Reyes (Guardian) leads; Tommy Muldoon (Guardian) joins; Joe Diamond (Seeker, Guardian cards up to level 2) joins.",
+  );
+  assert.match(
+    await page.locator(".party-setup-heading").innerText(),
+    /3 \/ 3 selected/,
   );
   await page.screenshot({ path: `${output}/class-team.png` });
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
@@ -115,7 +131,7 @@ try {
     .click();
   await table
     .getByRole("button", {
-      name: "Survivor class team: Isabelle Barnes and Daniela Reyes",
+      name: "Guardian class team: Daniela Reyes, Tommy Muldoon and Joe Diamond",
       exact: true,
     })
     .click();
@@ -148,9 +164,9 @@ try {
   );
   assert.deepEqual(
     begun.party.map((seat) => seat.name),
-    ["Isabelle Barnes", "Daniela Reyes"],
+    ["Daniela Reyes", "Tommy Muldoon", "Joe Diamond"],
   );
-  assert.equal(begun.activeInvestigator, "12013");
+  assert.equal(begun.activeInvestigator, "12001");
   await phone.close();
   checks.push(
     "A class team fits a phone and enters Spreading Flames in the order shown",

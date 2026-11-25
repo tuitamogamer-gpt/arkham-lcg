@@ -68,6 +68,15 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       acts.push({ type: "act", kind: "investigate", source: a.id });
   for (const c of s.player.hand)
     if (!canPlay(s, c.id)) acts.push({ type: "play", id: c.id });
+  // Tommy Muldoon's deck: Iron Sights, Custom Grip and his Firearm action.
+  for (const a of s.player.assets)
+    for (const kind of ["ironSights", "customGrip"])
+      if (!canAct(s, kind, a.id)) acts.push({ type: "act", kind, target: a.id });
+  if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
+  for (const c of s.player.hand)
+    for (const source of ["resource", ...s.player.assets.map((a) => a.id)])
+      if (!canAct(s, "tommy", c.id, source))
+        acts.push({ type: "act", kind: "tommy", target: c.id, source });
   for (const t of s.player.threats)
     if (!canAct(s, "removeThreat", t))
       acts.push({ type: "act", kind: "removeThreat", target: t });
@@ -87,6 +96,10 @@ const parties = [
   ["12013"],
   ["12010", "12013"],
   ["12013", "12010", "12004"],
+  ["60151"],
+  ["60151", "12001"],
+  ["12001", "60151", "12004"],
+  ["12013", "60151", "12007"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 

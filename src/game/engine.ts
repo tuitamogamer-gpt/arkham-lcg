@@ -2,7 +2,9 @@ import { BAGS, CONNECTIONS, STARTER_DECKS, card, cards as nativeCards, code } fr
 import {
   ANY_WINDOW_EVENTS,
   BOOSTS,
+  DAMAGE_SKILLS,
   DISCARD_WHEN_EMPTY,
+  FIREARM_UPGRADES,
   HAND_SIZE_BONUS,
   REACTION_EVENTS,
   REMOVABLE_THREATS,
@@ -11,7 +13,10 @@ import {
   TOOLS,
   WEAPONS,
   boostAmount as registryBoost,
+  hasTrait,
+  isFirearm,
   printedUses,
+  usesKind,
 } from "./cards";
 import { SPREADING_FLAMES as SCENARIO, agendaDoomLimit } from "./scenario";
 import {
@@ -179,6 +184,28 @@ export function fastOptions(s: GameState): FastOption[] {
           target: type,
         });
     const t = s.window.test;
+    for (const a of p.assets)
+      if (!canAct(view, "customGrip", a.id))
+        add(
+          `grip:${a.id}`,
+          `Custom Grip · return ${card(p.assets.find((x) => x.id === a.attachedTo)?.code || a.code).name} to your hand`,
+          { type: "act", kind: "customGrip", target: a.id },
+        );
+    // Police Dog: "During an attack or investigation at your location,
+    // exhaust Police Dog: The performing investigator gets +1 skill value."
+    if (t && ["fight", "investigate"].includes(t.kind))
+      for (const a of p.assets)
+        if (
+          a.code === "60156" &&
+          !a.exhausted &&
+          party(s).find((x) => x.code === s.window!.actor)?.location ===
+            p.location
+        )
+          add(
+            `dog:${a.id}`,
+            `Police Dog · +1 skill value for ${card(s.window.actor).name}`,
+            { type: "act", kind: "policeDog", target: a.id },
+          );
     if (t && s.window.actor === p.code && p.code === C(13) && !p.flags.isabelle)
       for (const c of p.discard)
         if (
@@ -336,6 +363,23 @@ function timingEligible(s: GameState, g: TimingGroup) {
       const en = activeEnemy(s, e.id);
       return !!en && !en.exhausted && !en.engaged;
     }
+    case "serviceRevolver": {
+      const en = activeEnemy(s, e.target);
+      return !!a && a.uses > 0 && !!en && en.location === p.location;
+    }
+    case "restrained": {
+      const en = activeEnemy(s, e.id);
+      return (
+        p.hand.some((c) => c.code === "60165") &&
+        p.resources >= 1 &&
+        !!en &&
+        !card(en.code).traits?.includes("Elite")
+      );
+    }
+    case "bounty":
+      return p.hand.some((c) => c.code === "60161");
+    case "rookieCop":
+      return at.clues > 0;
     default:
       return true;
   }
@@ -471,6 +515,37 @@ const handCard = (s: GameState, id?: string) =>
   s.player.hand.find((c) => c.id === id);
 function asset(s: GameState, id?: string) {
   return s.player.assets.find((a) => a.id === id);
+}
+/** Restrained: "Attached enemy cannot ready." */
+const restrained = (s: GameState, enemyId: string) =>
+  survivors(s).some((p) =>
+    p.assets.some((a) => a.code === "60165" && a.attachedTo === enemyId),
+  );
+function readyEnemy(s: GameState, en: Enemy) {
+  if (!restrained(s, en.id)) en.exhausted = false;
+}
+/** An attachment is discarded when the card it is attached to leaves play. */
+function sweepAttachments(s: GameState) {
+  const inPlay = new Set([
+    ...party(s).flatMap((p) => p.assets.map((a) => a.id)),
+    ...s.enemies.map((en) => en.id),
+  ]);
+  for (const p of party(s)) {
+    for (const a of [...p.assets])
+      if (a.attachedTo && !inPlay.has(a.attachedTo)) {
+        p.assets = p.assets.filter((x) => x.id !== a.id);
+        p.discard.push({ id: a.id, code: a.code });
+        log(
+          s,
+          `${card(a.code).name} is discarded: the card it was attached to left play.`,
+        );
+      }
+    // Iron Sights promised its bonus to the attached asset. A Firearm that
+    // left play and returns is a new card in play and has no such promise.
+    for (const flag of Object.keys(p.flags))
+      if (flag.startsWith("sights_") && !inPlay.has(flag.slice(7)))
+        delete p.flags[flag];
+  }
 }
 function removeHand(s: GameState, id: string, discard = true) {
   const i = s.player.hand.findIndex((c) => c.id === id);
@@ -617,6 +692,7 @@ const ASSET_REACTIONS = new Set([
   "jim",
   "cloak",
   "twin45",
+  "serviceRevolver",
 ]);
 const REACTIONS = new Set([
   "daniela",
@@ -637,6 +713,11 @@ const REACTIONS = new Set([
   "joe",
   "lookFound",
   "cleaverHeal",
+  "serviceRevolver",
+  "restrained",
+  "bounty",
+  "rookieCop",
+  "vestSearch",
 ]);
 function discardable(s: GameState) {
   return s.player.hand.filter((c) => !card(c.code).subtype_code);
@@ -899,6 +980,14 @@ function discardEnemy(
         eff("logan", { id: logan.id, actor: s.player.code }),
       ]),
     );
+  // Bounty: "Play after an enemy at your location is defeated."
+  for (const p of survivors(s))
+    if (p.location === e.location && p.hand.some((c) => c.code === "60161"))
+      follow.push(
+        group(`Bounty · ${card(p.code).name}`, [
+          eff("bounty", { actor: p.code, code: e.code }),
+        ]),
+      );
   if (collect) collect.push(...follow);
   else ordered(s, "Choose defeat effect order", follow, s.leadInvestigator);
 }
@@ -963,6 +1052,13 @@ function discardAsset(
   ) {
     const g = group(`Bodyguard · ${card(owner!.code).name}`, [
       eff("bodyguard", { actor: owner!.code }),
+    ]);
+    if (collect) collect.push(g);
+    else ordered(s, "Choose reaction order", [g]);
+  }
+  if (defeated && a.code === "60157") {
+    const g = group(`Rookie Cop · ${card(owner!.code).name}`, [
+      eff("rookieCop", { actor: owner!.code }),
     ]);
     if (collect) collect.push(g);
     else ordered(s, "Choose reaction order", [g]);
@@ -1407,7 +1503,9 @@ function damageWindow(s: GameState, e: Effect) {
           p.assets.filter(
             (a) =>
               p.code === s.player.code ||
-              (type === "damage" && a.code === C(16)),
+              (type === "damage" && a.code === C(16)) ||
+              // Rookie Cop takes damage and horror dealt to other investigators.
+              a.code === "60157",
           ),
         )
         .filter(
@@ -1504,6 +1602,7 @@ function disengageAndMove(
 }
 function drain(s: GameState) {
   let iterations = 0;
+  sweepAttachments(s);
   while (
     s.queue.length &&
     !s.event &&
@@ -1770,7 +1869,7 @@ function drain(s: GameState) {
       case "operativeAttack": {
         const en = activeEnemy(s, e.id);
         if (en) {
-          en.exhausted = false;
+          readyEnemy(s, en);
           en.engaged = true;
           en.engagedWith = s.player.code;
           front(s, eff("attack", { id: en.id }));
@@ -2076,8 +2175,10 @@ function drain(s: GameState) {
         break;
       }
       case "returnItem": {
-        const items = s.player.assets.filter((a) =>
-          card(a.code).traits?.includes("Item"),
+        const items = s.player.assets.filter(
+          (a) =>
+            card(a.code).type_code === "asset" &&
+            card(a.code).traits?.includes("Item"),
         );
         if (items.length)
           choice(
@@ -2185,7 +2286,7 @@ function drain(s: GameState) {
       case "drawnCard": {
         const c = handCard(s, e.id);
         if (!c) break;
-        if ([C(3), C(103), C(104), C(12), C(102)].includes(c.code)) {
+        if ([C(3), C(103), C(104), C(12), C(102), "60154"].includes(c.code)) {
           removeHand(s, c.id, false);
           s.player.threats.push(c.code);
           log(s, `Revelation: ${card(c.code).name}.`, "bad");
@@ -2213,6 +2314,14 @@ function drain(s: GameState) {
         } else if (c.code === C(9)) {
           removeHand(s, c.id, false);
           spawn(s, c.code);
+        } else if (c.code === "60153") {
+          removeHand(s, c.id);
+          log(
+            s,
+            "Revelation: Loose Cannon. Discard each Firearm asset you control, or lose 5 resources.",
+            "bad",
+          );
+          front(s, eff("looseCannon"));
         } else if (c.code === C(100)) {
           enterLimbo(s, c.id);
           log(
@@ -2432,6 +2541,24 @@ function drain(s: GameState) {
               eff("daniela", { actor: daniela.code, id: enemy.id }),
             ]),
           );
+        // "After an enemy attacks you": each Service Revolver may return fire
+        // once, and Restrained may be played against a non-Elite enemy.
+        for (const a of s.player.assets)
+          if (a.code === "60158")
+            reactions.push(
+              group("Service Revolver · return fire", [
+                eff("serviceRevolver", {
+                  actor: s.player.code,
+                  id: a.id,
+                  target: enemy.id,
+                }),
+              ]),
+            );
+        reactions.push(
+          group("Restrained", [
+            eff("restrained", { actor: s.player.code, id: enemy.id }),
+          ]),
+        );
         front(
           s,
           eff("damage", {
@@ -3659,7 +3786,7 @@ function drain(s: GameState) {
       case "readyCards":
         for (const en of s.enemies) {
           if (en.skipReady) en.skipReady = false;
-          else en.exhausted = false;
+          else readyEnemy(s, en);
         }
         for (const p of survivors(s))
           p.assets.forEach((a) => (a.exhausted = false));
@@ -3695,6 +3822,20 @@ function drain(s: GameState) {
       }
       case "roundEnd": {
         s.phase = "roundEnd";
+        // Restrained: "Forced - When the round ends, if attached enemy is not
+        // a Humanoid: Discard Restrained."
+        for (const p of survivors(s))
+          for (const a of [...p.assets]) {
+            const held = a.code === "60165" && activeEnemy(s, a.attachedTo);
+            if (held && !hasTrait(held.code, "Humanoid")) {
+              p.assets = p.assets.filter((x) => x.id !== a.id);
+              p.discard.push({ id: a.id, code: a.code });
+              log(
+                s,
+                `The round ends: ${card(held.code).name} is not a Humanoid and breaks free. Restrained is discarded.`,
+              );
+            }
+          }
         focus(s, s.leadInvestigator);
         const rule = SCENARIO.actClueCost[s.act];
         const at = rule?.at;
@@ -3785,7 +3926,7 @@ function drain(s: GameState) {
         perform(s, e);
         break;
       case "equip":
-        equip(s, e.id!);
+        equip(s, e.id!, e.amount || 0);
         break;
       case "checkSlots":
         makeRoom(s, e.code!, e, false);
@@ -3904,10 +4045,396 @@ function drain(s: GameState) {
           ],
         );
         break;
+      // ——— Tommy Muldoon's deck ———
+      case "looseCannon": {
+        e.code = "60153";
+        const firearms = s.player.assets.filter((a) => isFirearm(a.code));
+        const lost = Math.min(5, s.player.resources);
+        const choices: Choice[] = [];
+        if (firearms.length)
+          choices.push(
+            option(
+              "firearms",
+              `Discard ${firearms.map((a) => card(a.code).name).join(" and ")}`,
+              firearms.map((a) => eff("discardAsset", { id: a.id })),
+              "Each Firearm asset you control",
+            ),
+          );
+        if (lost > 0)
+          choices.push(
+            option(
+              "resources",
+              `Lose ${lost} resource${lost === 1 ? "" : "s"}`,
+              [eff("gain", { amount: -lost })],
+              lost < 5 ? "You have fewer than 5: lose them all" : undefined,
+            ),
+          );
+        if (choices.length)
+          choice(
+            s,
+            "Loose Cannon",
+            "You must either discard each Firearm asset you control or lose 5 resources.",
+            choices,
+          );
+        else
+          log(
+            s,
+            "Loose Cannon: there is no Firearm asset to discard and no resource to lose.",
+          );
+        break;
+      }
+      case "tommyBegin": {
+        // The chosen cost is paid, then the action is spent: attacks of
+        // opportunity come before the Firearm enters play.
+        const c = handCard(s, e.id);
+        const byResource = e.source === "resource";
+        const paid = byResource ? undefined : asset(s, e.source);
+        if (
+          !c ||
+          !isFirearm(c.code) ||
+          s.player.actions < 1 ||
+          (!byResource && !isFirearm(paid?.code || "")) ||
+          s.player.resources <
+            (card(c.code).cost || 0) + (byResource ? 1 : 0)
+        )
+          break;
+        if (paid) discardAsset(s, paid.id);
+        else spend(s, 1);
+        actionCost(s, 1, false);
+        enqueue(s, eff("perform", { title: "tommy", target: c.id }));
+        break;
+      }
+      case "tommySign": {
+        e.code = "60151";
+        const loaded = s.player.assets.filter(
+          (a) => usesKind(a.code) === "ammo",
+        );
+        if (loaded.length === 1)
+          front(s, eff("addAmmo", { id: loaded[0].id }));
+        else if (loaded.length > 1)
+          choice(
+            s,
+            "Tommy’s elder sign",
+            "Place 1 ammo on an asset you control with uses (ammo).",
+            loaded.map((a) =>
+              option(a.id, `${card(a.code).name} · ${a.uses} ammo`, [
+                eff("addAmmo", { id: a.id }),
+              ]),
+            ),
+          );
+        break;
+      }
+      case "addAmmo": {
+        const a = asset(s, e.id);
+        if (a) {
+          a.uses++;
+          log(s, `Tommy’s elder sign places 1 ammo on ${card(a.code).name}.`);
+        }
+        break;
+      }
+      case "beckyAim": {
+        const a = asset(s, e.id),
+          en = activeEnemy(s, e.target);
+        if (!a || !en) break;
+        choice(
+          s,
+          "Becky",
+          `As you fire, you may exhaust Becky: this attack ignores the aloof and retaliate keywords. ${card(en.code).name} has retaliate and attacks you if this attack fails.`,
+          [
+            option("exhaust", "Exhaust Becky · ignore retaliate", [
+              eff("exhaust", { id: a.id }),
+              eff("weaponAttack", {
+                id: a.id,
+                target: en.id,
+                data: { ignoreRetaliate: true },
+              }),
+            ]),
+            option("keep", "Keep Becky ready", [
+              eff("weaponAttack", { id: a.id, target: en.id }),
+            ]),
+          ],
+        );
+        break;
+      }
+      case "weaponAttack": {
+        const a = asset(s, e.id),
+          en = activeEnemy(s, e.target);
+        if (a && en) startFight(s, en, a, !!e.data?.ignoreRetaliate);
+        break;
+      }
+      case "serviceRevolver": {
+        const a = asset(s, e.id),
+          en = activeEnemy(s, e.target);
+        if (!a || a.uses <= 0 || !en || en.location !== s.player.location)
+          break;
+        choice(
+          s,
+          "Service Revolver",
+          `${card(en.code).name} attacked you. Spend 1 ammo to fight it with +1 combat and +1 damage. This returns fire after the attack; it does not prevent the attack’s damage or horror.`,
+          [
+            option(
+              "fire",
+              `Spend 1 ammo · fight ${card(en.code).name}`,
+              [eff("perform", { title: "fight", target: en.id, source: a.id })],
+              `${a.uses} ammo left`,
+            ),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "restrained": {
+        const c = s.player.hand.find((c) => c.code === "60165"),
+          en = activeEnemy(s, e.id);
+        if (
+          !c ||
+          s.player.resources < 1 ||
+          !en ||
+          card(en.code).traits?.includes("Elite")
+        )
+          break;
+        choice(
+          s,
+          "Restrained",
+          `${card(en.code).name} attacked you. Pay 1 resource to automatically evade it and attach Restrained: it cannot ready${hasTrait(en.code, "Humanoid") ? "" : " until Restrained is discarded at the end of the round, because it is not a Humanoid"}.`,
+          [
+            option("play", "Play Restrained · 1 resource", [
+              eff("payEvent", { id: c.id, amount: 1 }),
+              eff("restrain", { id: c.id, target: en.id }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "restrain": {
+        e.code = "60165";
+        const held = (s.limbo || []).find((c) => c.id === e.id),
+          en = activeEnemy(s, e.target);
+        if (!held) break;
+        s.limbo = (s.limbo || []).filter((c) => c.id !== held.id);
+        if (!en) {
+          s.player.discard.push({ id: held.id, code: held.code });
+          break;
+        }
+        evadeEnemy(s, en.id);
+        s.player.assets.push({
+          id: held.id,
+          code: held.code,
+          exhausted: false,
+          uses: 0,
+          damage: 0,
+          horror: 0,
+          attachedTo: en.id,
+        });
+        log(
+          s,
+          `Restrained is attached to ${card(en.code).name}. It cannot ready.`,
+          "good",
+        );
+        break;
+      }
+      case "bounty": {
+        const c = s.player.hand.find((c) => c.code === "60161");
+        if (!c) break;
+        const defeated = card(e.code!);
+        const x = Math.min(
+          6,
+          (defeated.health || 0) *
+            (defeated.health_per_investigator ? partySize(s) : 1),
+        );
+        choice(
+          s,
+          "Bounty",
+          `${defeated.name} was defeated at your location. Play Bounty: the investigators here gain ${x} resource${x === 1 ? "" : "s"} in total, divided as you wish.`,
+          [
+            option("play", `Play Bounty · ${x} resource${x === 1 ? "" : "s"}`, [
+              eff("payEvent", { id: c.id, amount: 0 }),
+              eff("bountyShare", { amount: x }),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "bountyShare": {
+        e.code = "60161";
+        const n = e.amount || 0;
+        if (n <= 0) break;
+        const here = survivors(s).filter(
+          (p) => p.location === s.player.location,
+        );
+        if (here.length <= 1) {
+          s.player.resources += n;
+          log(
+            s,
+            `Bounty: ${card(s.player.code).name} gains ${n} resource${n === 1 ? "" : "s"}.`,
+            "good",
+          );
+          break;
+        }
+        choice(
+          s,
+          "Bounty",
+          `${n} resource${n === 1 ? "" : "s"} left to hand out among the investigators at your location.`,
+          here.flatMap((p) => [
+            option(`one:${p.code}`, `Give 1 to ${card(p.code).name}`, [
+              eff("gain", { actor: p.code, amount: 1 }),
+              eff("bountyShare", { amount: n - 1 }),
+            ]),
+            ...(n > 1
+              ? [
+                  option(
+                    `all:${p.code}`,
+                    `Give all ${n} to ${card(p.code).name}`,
+                    [eff("gain", { actor: p.code, amount: n })],
+                  ),
+                ]
+              : []),
+          ]),
+        );
+        break;
+      }
+      case "rookieCop":
+        if (location(s).clues > 0)
+          choice(
+            s,
+            "Rookie Cop",
+            "Your Rookie Cop is defeated. You may discover 1 clue at your location.",
+            [
+              option("discover", "Discover 1 clue", [
+                eff("discover", { amount: 1 }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      case "vestSearch":
+        e.code = "60159";
+        choice(
+          s,
+          "Protective Vest",
+          "After you play Protective Vest, you may search the top 6 cards of your deck for a Firearm or Upgrade card and add it to your hand. Your deck is then shuffled.",
+          [
+            option("search", "Search the top 6 cards", [eff("vestFind")]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      case "vestFind": {
+        e.code = "60159";
+        const found = s.player.deck
+          .slice(0, 6)
+          .filter(
+            (c) => hasTrait(c.code, "Firearm") || hasTrait(c.code, "Upgrade"),
+          );
+        if (found.length)
+          choice(
+            s,
+            "Protective Vest",
+            "Choose a Firearm or Upgrade card from the top 6 cards of your deck. Your deck is then shuffled.",
+            // Copies of one card are interchangeable.
+            [...new Map(found.map((c) => [c.code, c])).values()].map((c) =>
+              option(c.id, card(c.code).name, [
+                eff("takeSearch", { id: c.id }),
+              ]),
+            ),
+          );
+        else {
+          shuffle(s, s.player.deck);
+          log(
+            s,
+            "No Firearm or Upgrade card in the top 6 cards. Shuffle the deck.",
+          );
+        }
+        break;
+      }
+      case "attach": {
+        const c = handCard(s, e.id),
+          host = asset(s, e.target);
+        if (!c) break;
+        removeHand(s, c.id, !host);
+        if (!host) {
+          log(s, `${card(c.code).name} has nothing to attach to. Discard it.`);
+          break;
+        }
+        s.player.assets.push({
+          id: c.id,
+          code: c.code,
+          exhausted: false,
+          uses: 0,
+          damage: 0,
+          horror: 0,
+          attachedTo: host.id,
+        });
+        log(
+          s,
+          `${card(c.code).name} is attached to ${card(host.code).name}.`,
+          "good",
+        );
+        break;
+      }
+      case "gripPlay": {
+        const firearms = s.player.hand.filter(
+          (c) => isFirearm(c.code) && assetPlayable(s, c),
+        );
+        if (firearms.length)
+          choice(
+            s,
+            "Custom Grip",
+            "You may play a Firearm asset from your hand, paying its cost.",
+            [
+              ...firearms.map((c) =>
+                option(
+                  c.id,
+                  `Play ${card(c.code).name} · ${card(c.code).cost || 0} resources`,
+                  [eff("payAndEquip", { id: c.id })],
+                ),
+              ),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      }
+      case "fitnessMove": {
+        e.code = "60164";
+        const exits = availableConnections(s);
+        if (exits.length === 1)
+          front(s, eff("move", { target: exits[0] }), eff("heal", { damage: 2 }));
+        else if (exits.length > 1)
+          choice(
+            s,
+            "Physical Fitness",
+            "Move to a connecting location. After this move, heal 2 damage.",
+            exits.map((c) =>
+              option(c, `Move to ${card(c).name}`, [
+                eff("move", { target: c }),
+                eff("heal", { damage: 2 }),
+              ]),
+            ),
+          );
+        break;
+      }
+      case "singTest": {
+        const en = activeEnemy(s, e.target);
+        if (en && en.location === s.player.location)
+          testStart(
+            s,
+            "parley",
+            "combat",
+            enemyHealth(s, en) - en.damage,
+            `“Make ’em sing” · ${card(en.code).name}`,
+            en.id,
+            "60160",
+          );
+        break;
+      }
       case "finish":
         finish(s, e.source!);
         break;
     }
+    sweepAttachments(s);
     presentEffect(s, before, e);
   }
   if (
@@ -3966,21 +4493,56 @@ function makeRoom(
   }
   return false;
 }
-function equip(s: GameState, id: string) {
+function equip(s: GameState, id: string, extraUses = 0) {
   const c = handCard(s, id);
   if (!c) return;
   const def = card(c.code);
-  if (makeRoom(s, c.code, eff("equip", { id }))) return;
+  if (makeRoom(s, c.code, eff("equip", { id, amount: extraUses }))) return;
   removeHand(s, id, false);
-  const uses = printedUses(c.code);
+  const uses = printedUses(c.code) + extraUses;
   s.player.assets.push({ ...c, exhausted: false, uses, damage: 0, horror: 0 });
-  log(s, `Played ${def.name}.`, "good");
+  log(
+    s,
+    extraUses
+      ? `Played ${def.name} with ${extraUses} additional ${usesKind(c.code) || "uses"}.`
+      : `Played ${def.name}.`,
+    "good",
+  );
   if (c.code === C(32))
     front(s, eff("optionalDraw", { title: "Laboratory Assistant", amount: 2 }));
+  if (c.code === "60159") front(s, eff("vestSearch"));
   if (s.player.code === C(10) && !s.player.flags.dexter)
     ordered(s, "Choose reaction order", [
       group("Dexter Drake · a magician’s trick", [eff("dexter", { id: c.id })]),
     ]);
+}
+/** Begin an attack whose costs are paid, with the weapon's printed bonus. */
+function startFight(
+  s: GameState,
+  en: Enemy,
+  a?: Asset,
+  ignoreRetaliate = false,
+) {
+  const weapon = a && WEAPONS[a.code];
+  let bonus = weapon?.bonus || 0;
+  // Iron Sights: "+3 skill value the next time you fight using attached
+  // asset this turn."
+  if (a && s.player.flags[`sights_${a.id}`]) {
+    delete s.player.flags[`sights_${a.id}`];
+    bonus += 3;
+    log(s, `Iron Sights: +3 skill value for this attack with ${card(a.code).name}.`);
+  }
+  const test = testStart(
+    s,
+    "fight",
+    weapon?.skill || "combat",
+    card(en.code).enemy_fight || 0,
+    `Fight ${card(en.code).name}`,
+    en.id,
+    a?.id,
+    bonus,
+  );
+  if (ignoreRetaliate) test.ignoreRetaliate = true;
 }
 function perform(s: GameState, e: Effect) {
   const target = e.target,
@@ -4033,16 +4595,19 @@ function perform(s: GameState, e: Effect) {
         front(s, eff("cleaverBonus", { id: a.id, target: en.id }));
         break;
       }
-      testStart(
-        s,
-        "fight",
-        weapon?.skill || "combat",
-        card(en.code).enemy_fight || 0,
-        `Fight ${card(en.code).name}`,
-        en.id,
-        source,
-        weapon?.bonus || 0,
-      );
+      // Becky: "When you trigger the above ability, exhaust Becky: This attack
+      // ignores the aloof and retaliate keywords." Asked only when the target
+      // has retaliate; no enemy in this scenario is aloof.
+      if (
+        a &&
+        weapon?.ability === "becky" &&
+        !a.exhausted &&
+        card(en.code).text?.includes("Retaliate")
+      ) {
+        front(s, eff("beckyAim", { id: a.id, target: en.id }));
+        break;
+      }
+      startFight(s, en, a);
       break;
     }
     case "evade": {
@@ -4162,12 +4727,59 @@ function perform(s: GameState, e: Effect) {
       );
       break;
     }
+    case "tommy": {
+      // Tommy Muldoon: "Play a Firearm asset from your hand, paying its cost.
+      // It enters play with 2 additional ammo on it."
+      const c = handCard(s, target);
+      if (!c || s.player.resources < (card(c.code).cost || 0)) break;
+      spend(s, card(c.code).cost || 0);
+      equip(s, c.id, 2);
+      break;
+    }
+    case "ironSights": {
+      const sights = asset(s, target);
+      const host = asset(s, sights?.attachedTo);
+      if (!sights || !host) break;
+      sights.exhausted = true;
+      s.player.flags[`sights_${host.id}`] = true;
+      log(
+        s,
+        `Iron Sights: +3 skill value the next time you fight using ${card(host.code).name} this turn.`,
+      );
+      break;
+    }
+    case "customGrip": {
+      const grip = asset(s, target);
+      const host = asset(s, grip?.attachedTo);
+      if (!grip) break;
+      discardAsset(s, grip.id);
+      if (host)
+        front(s, eff("returnAsset", { id: host.id }), eff("gripPlay"));
+      break;
+    }
     case "play": {
       const c = handCard(s, target);
       if (!c) break;
       const def = card(c.code);
       if (def.type_code === "asset") {
         equip(s, c.id);
+        break;
+      }
+      if (FIREARM_UPGRADES.has(c.code)) {
+        // Custom Grip and Iron Sights stay in play, attached to a Firearm.
+        const hosts = s.player.assets.filter((a) => isFirearm(a.code));
+        if (hosts.length > 1)
+          choice(
+            s,
+            def.name,
+            "Attach to a Firearm asset you control.",
+            hosts.map((a) =>
+              option(a.id, `${card(a.code).name} · ${a.uses} ammo`, [
+                eff("attach", { id: c.id, target: a.id }),
+              ]),
+            ),
+          );
+        else front(s, eff("attach", { id: c.id, target: hosts[0]?.id }));
         break;
       }
       if (c.code === C(64)) {
@@ -4291,6 +4903,45 @@ function perform(s: GameState, e: Effect) {
           break;
         case "12006":
           break;
+        case "60160": {
+          const here = s.enemies.filter(
+            (en) => en.location === s.player.location,
+          );
+          if (here.length === 1)
+            front(s, eff("singTest", { target: here[0].id }));
+          else if (here.length > 1)
+            choice(
+              s,
+              "“Make ’em sing”",
+              "Choose an enemy at your location. Test combat against its remaining health.",
+              here.map((en) =>
+                option(
+                  en.id,
+                  `${card(en.code).name} · combat (${enemyHealth(s, en) - en.damage})`,
+                  [eff("singTest", { target: en.id })],
+                ),
+              ),
+            );
+          break;
+        }
+        case "60164":
+          front(s, eff("fitnessMove"));
+          break;
+        case "60166":
+          testStart(
+            s,
+            "investigate",
+            "intellect",
+            Math.max(
+              0,
+              (card(s.player.location).shroud || 0) - location(s).reduction,
+            ),
+            "Stakeout",
+            s.player.location,
+            "60166",
+            2,
+          );
+          break;
       }
       break;
     }
@@ -4301,6 +4952,30 @@ function perform(s: GameState, e: Effect) {
  * longer in the game, so a party of three that has lost one qualifies. */
 export const quadMoveAvailable = (s: GameState) =>
   survivors(s).length <= 2 && s.player.location === C(116) && !s.flags.quad;
+/** Every way Tommy Muldoon can pay for a Firearm in his hand: 1 resource, or
+ * a Firearm asset he controls, then the card's own cost. Copies of one card
+ * are interchangeable. */
+function tommyPlays(s: GameState) {
+  const inHand = [
+    ...new Map(
+      s.player.hand
+        .filter((c) => isFirearm(c.code))
+        .map((c) => [c.code, c]),
+    ).values(),
+  ];
+  const inPlay = s.player.assets.filter((a) => isFirearm(a.code));
+  return inHand.flatMap((c) => {
+    const cost = card(c.code).cost || 0;
+    return [
+      ...(s.player.resources >= cost + 1
+        ? [{ card: c, source: "resource", cost }]
+        : []),
+      ...(s.player.resources >= cost
+        ? inPlay.map((a) => ({ card: c, source: a.id, cost }))
+        : []),
+    ];
+  });
+}
 export function canAct(
   s: GameState,
   kind: string,
@@ -4320,7 +4995,14 @@ export function canAct(
   )
     return "Finish the current resolution first.";
   const fast =
-    ["clueDamage", "olivier", "jumpsuit", "wrench", "charm"].includes(kind) ||
+    [
+      "clueDamage",
+      "olivier",
+      "jumpsuit",
+      "wrench",
+      "charm",
+      "customGrip",
+    ].includes(kind) ||
     (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
   if (
@@ -4346,8 +5028,44 @@ export function canAct(
   }
   if (kind === "necronomicon" && !s.player.threats.includes(C(12)))
     return "The Necronomicon is not in your threat area.";
-  if (inWindow && ["olivier", "jumpsuit", "move"].includes(kind) && !ownTurn(s))
+  if (
+    inWindow &&
+    ["olivier", "jumpsuit", "move", "customGrip"].includes(kind) &&
+    !ownTurn(s)
+  )
     return "This ability is only available during your turn.";
+  if (kind === "customGrip") {
+    if (asset(s, target)?.code !== "60162")
+      return "Custom Grip is not attached to a Firearm you control.";
+    // "During your turn, except during an action."
+    if (s.window?.test) return "Custom Grip cannot be used during an action.";
+  }
+  if (kind === "ironSights") {
+    const sights = asset(s, target);
+    if (sights?.code !== "60163")
+      return "Iron Sights is not attached to a Firearm you control.";
+    if (sights.exhausted) return "Iron Sights is exhausted.";
+  }
+  if (kind === "tommy") {
+    if (s.player.code !== "60151")
+      return "Only Tommy Muldoon has this ability.";
+    if (!target) {
+      // The interface asks which Firearm and which cost afterwards.
+      if (!s.player.hand.some((c) => isFirearm(c.code)))
+        return "No Firearm asset in your hand.";
+      if (!tommyPlays(s).length)
+        return "Not enough resources for a Firearm in your hand.";
+    } else {
+      const c = handCard(s, target);
+      if (!c || !isFirearm(c.code))
+        return "Choose a Firearm asset in your hand.";
+      const byResource = source === "resource";
+      if (!byResource && !isFirearm(asset(s, source)?.code || ""))
+        return "Spend 1 resource or discard a Firearm asset you control.";
+      if (s.player.resources < (card(c.code).cost || 0) + (byResource ? 1 : 0))
+        return "Not enough resources.";
+    }
+  }
   const cost =
     kind === "library" || kind === "removeThreat"
       ? 2
@@ -4411,6 +5129,8 @@ export function canAct(
     if (kind === "fight" && source) {
       const a = asset(s, source);
       if (!a || !WEAPONS[a.code]) return "Choose a weapon.";
+      if (WEAPONS[a.code].reactionOnly)
+        return `${card(a.code).name} only fires after an enemy attacks you.`;
       if (WEAPONS[a.code].uses === "ammo" && a.uses <= 0)
         return `${card(a.code).name} is out of ammunition.`;
     }
@@ -4518,6 +5238,18 @@ export function canPlay(s: GameState, id: string): string | null {
   if ([C(37), C(79)].includes(c.code) && !engaged(s).length)
     return "No engaged enemy to evade.";
   if (
+    c.code === "60160" &&
+    !s.enemies.some((en) => en.location === s.player.location)
+  )
+    return "No enemy at your location.";
+  if (
+    FIREARM_UPGRADES.has(c.code) &&
+    !s.player.assets.some((a) => isFirearm(a.code))
+  )
+    return "Attach to a Firearm asset you control.";
+  if (c.code === "60164" && !availableConnections(s).length)
+    return "No connecting location to move to.";
+  if (
     def.is_unique &&
     survivors(s).some((p) => p.assets.some((a) => a.code === c.code))
   )
@@ -4554,9 +5286,24 @@ export function commitValue(s: GameState, id: string) {
     card(c.code).subtype_code
   )
     return 0;
+  // Adapt and Overcome: "Commit only to a skill test during an attack or
+  // evasion."
+  if (c.code === "60167" && !["fight", "evade"].includes(s.test.kind)) return 0;
+  // Armed to the Teeth gains two wild icons on a test that an Item asset of
+  // its own investigator started.
+  const source = s.test.source;
+  const armed =
+    c.code === "60168" &&
+    owner.assets.some(
+      (a) =>
+        a.id === source &&
+        card(a.code).type_code === "asset" &&
+        hasTrait(a.code, "Item"),
+    );
   return (
     (card(c.code)[`skill_${s.test.skill}`] || 0) +
-    (card(c.code).skill_wild || 0)
+    (card(c.code).skill_wild || 0) +
+    (armed ? 2 : 0)
   );
 }
 export function testValue(s: GameState) {
@@ -4626,6 +5373,8 @@ function reveal(s: GameState) {
   const tokenEffects: Effect[] = [];
   if (t.tokens.includes("elder_sign") && s.player.code === C(1))
     tokenEffects.push(eff("elderDamage"));
+  if (t.tokens.includes("elder_sign") && s.player.code === "60151")
+    tokenEffects.push(eff("tommySign"));
   const a = asset(s, t.source);
   if (
     a &&
@@ -4705,12 +5454,15 @@ function resolve(s: GameState) {
           effects.push(eff("secondSight", { id: a.id, target: t.target }));
         if (t.source === "breaking" && (t.margin || 0) >= 2)
           effects.push(eff("autoEvade"));
+        // Stakeout: "If you succeed, heal 1 horror."
+        if (t.source === "60166") effects.push(eff("heal", { horror: 1 }));
         break;
       }
       case "fight": {
         const a = asset(s, t.source);
         const damage =
-          attackDamage(s, t) + committed.filter((c) => c.code === C(25)).length;
+          attackDamage(s, t) +
+          committed.filter((c) => DAMAGE_SKILLS.has(c.code)).length;
         effects.push(
           eff("fightResult", {
             id: t.target,
@@ -4735,7 +5487,14 @@ function resolve(s: GameState) {
         break;
       }
       case "parley": {
-        effects.push(eff("testParley", { id: t.target }));
+        // “Make ’em sing”: "automatically evade that enemy and discover 1
+        // clue at your location."
+        if (t.source === "60160")
+          effects.push(
+            eff("evadeEnemy", { id: t.target }),
+            eff("discover", { amount: 1 }),
+          );
+        else effects.push(eff("testParley", { id: t.target }));
         break;
       }
       case "extinguish":
@@ -4770,8 +5529,18 @@ function resolve(s: GameState) {
         const damage = attackDamage(s, t);
         effects.push(eff("damage", { actor: en.engagedWith, damage }));
       }
-      if (en && !en.exhausted && card(en.code).text?.includes("Retaliate"))
-        retaliation = eff("attack", { id: en.id, source: "retaliate" });
+      // Becky's reaction and Adapt and Overcome ignore the keyword.
+      const ignored =
+        t.ignoreRetaliate || committed.some((c) => c.code === "60167");
+      if (en && !en.exhausted && card(en.code).text?.includes("Retaliate")) {
+        if (!ignored)
+          retaliation = eff("attack", { id: en.id, source: "retaliate" });
+        else
+          log(
+            s,
+            `${card(en.code).name} does not retaliate: this attack ignores the keyword.`,
+          );
+      }
     }
     const margin = Math.abs(t.margin || 0);
     if (t.kind === "necronomicon")
@@ -4832,6 +5601,15 @@ function resolve(s: GameState) {
     );
   if (!success && t.kind === "investigate" && Math.abs(t.margin || 0) <= 2)
     reactions.push(group("Look what I found!", [eff("lookFound")]));
+  // Overconfident: "Forced - After you fail a skill test: Take 1 damage."
+  if (!success && s.player.threats.includes("60154"))
+    reactions.push(
+      group(
+        "Overconfident · take 1 damage",
+        [eff("damage", { damage: 1, source: "60154" })],
+        1,
+      ),
+    );
   if (!success && t.source === "shove") s.player.flags.shove = true;
   if (success && (t.margin || 0) >= 2) {
     const a = has(s, C(44));
@@ -5099,6 +5877,16 @@ function reduceCore(state: GameState, action: Action): GameState {
             : []),
         );
       }
+    } else if (a.type === "act" && a.kind === "policeDog") {
+      const dog = asset(s, a.target);
+      if (dog && window.test) {
+        dog.exhausted = true;
+        window.test.bonus += 1;
+        log(
+          s,
+          `Police Dog: ${card(window.actor).name} gets +1 skill value for this test.`,
+        );
+      }
     } else if (a.type === "act") {
       if (a.kind === "move") s.flags.quad = true;
       front(
@@ -5308,7 +6096,8 @@ function reduceCore(state: GameState, action: Action): GameState {
     actionCost(
       s,
       fast || free ? 0 : 1,
-      fast || [C(11), C(24), C(37), C(50), C(51), C(79)].includes(c.code),
+      fast ||
+        [C(11), C(24), C(37), C(50), C(51), C(79), "60160"].includes(c.code),
       !fast,
     );
     enqueue(s, eff("perform", { title: "play", target: action.id }));
@@ -5337,6 +6126,9 @@ function reduceCore(state: GameState, action: Action): GameState {
         "wrench",
         "charm",
         "necronomicon",
+        "tommy",
+        "ironSights",
+        "customGrip",
       ].includes(action.kind)
     )
       return state;
@@ -5345,16 +6137,54 @@ function reduceCore(state: GameState, action: Action): GameState {
       s.error = reason;
       return s;
     }
+    if (action.kind === "tommy" && !action.target) {
+      // Nothing is spent until a Firearm and its cost are chosen.
+      choice(
+        s,
+        "Tommy Muldoon",
+        "Spend 1 resource, or discard a Firearm asset you control from play: play a Firearm asset from your hand, paying its cost. It enters play with 2 additional ammo. This action provokes attacks of opportunity.",
+        [
+          ...tommyPlays(s).map((play) =>
+            option(
+              `${play.card.id}:${play.source}`,
+              `${card(play.card.code).name} · ${
+                play.source === "resource"
+                  ? "spend 1 resource"
+                  : `discard ${card(asset(s, play.source)!.code).name}`
+              }`,
+              [eff("tommyBegin", { id: play.card.id, source: play.source })],
+              `Then pay ${play.cost} resource${play.cost === 1 ? "" : "s"} · enters play with ${printedUses(play.card.code) + 2} ammo`,
+            ),
+          ),
+          option("cancel", "Cancel", []),
+        ],
+      );
+      return s;
+    }
     const fast =
-      ["clueDamage", "olivier", "jumpsuit", "wrench", "charm"].includes(
-        action.kind,
-      ) ||
+      [
+        "clueDamage",
+        "olivier",
+        "jumpsuit",
+        "wrench",
+        "charm",
+        "customGrip",
+      ].includes(action.kind) ||
       (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;
+    // Iron Sights: "This action does not provoke attacks of opportunity."
     const safe =
       fast ||
-      ["fight", "evade", "parley", "resign"].includes(action.kind) ||
+      ["fight", "evade", "parley", "resign", "ironSights"].includes(
+        action.kind,
+      ) ||
       (action.kind === "engage" && s.player.location === C(113));
+    // Tommy Muldoon's cost is paid before any attack of opportunity: 1
+    // resource, or a Firearm asset he controls is discarded from play.
+    if (action.kind === "tommy") {
+      if (action.source === "resource") spend(s, 1);
+      else discardAsset(s, action.source!);
+    }
     const extraEvade =
       action.kind === "evade" &&
       s.player.code === C(7) &&
@@ -5394,6 +6224,8 @@ function reduceCore(state: GameState, action: Action): GameState {
     beginTurn(s);
     s.player.actions = 0;
     s.player.turnEnded = true;
+    for (const flag of Object.keys(s.player.flags))
+      if (flag.startsWith("sights_")) delete s.player.flags[flag];
     const returns: Effect[] = [];
     if (s.player.flags.prestidigitation) returns.push(eff("returnItem"));
     if (s.player.flags.shove) returns.push(eff("returnShove"));

@@ -22,7 +22,8 @@
       "12004",
       "12007",
       "12010",
-      "12013"
+      "12013",
+      "60151"
     ],
     "reachableScriptedCardCodes": [
       "12001",
@@ -30,6 +31,7 @@
       "12007",
       "12010",
       "12013",
+      "60151",
       "12002",
       "12016",
       "12017",
@@ -104,6 +106,24 @@
       "12014",
       "12015",
       "12102",
+      "60152",
+      "60153",
+      "60154",
+      "60155",
+      "60156",
+      "60157",
+      "60158",
+      "60159",
+      "60160",
+      "60161",
+      "60162",
+      "60163",
+      "60164",
+      "60165",
+      "60166",
+      "60167",
+      "60168",
+      "60169",
       "12105",
       "12113",
       "12117",
@@ -1358,11 +1378,11 @@
     },
     {
       "path": "src/game/data.ts",
-      "sha256": "74516328c8d03351a49a8436c23e56afeba5063f9f51ddf681b09079ae039af2"
+      "sha256": "f616c5ca6e1ae270db9b4435afa0bb8f2652f78400db414bd299721180cafd93"
     },
     {
       "path": "public/data/core-2026.json",
-      "sha256": "e0f985b5375ff5515eaa1ce6a683bb57fc47d4e8daad4eec687d85c03da049f7"
+      "sha256": "819202a025f98bea94d9f3804d6aa78a16a72e0e0cee40afea61eeb0232d98fb"
     },
     {
       "path": "scripts/build-companion-options.mjs",
@@ -1379,6 +1399,10 @@
     {
       "path": "output/native-api-acceptance/run-4/runtime/chronicle-native-qa.json",
       "sha256": "f9b798b65b1f9db467d6eb054447d2351a6b646d496b89296972738cbbac08f6"
+    },
+    {
+      "path": "public/data/investigator-decks.json",
+      "sha256": "9c437c44bc9b3178e9c5f4998169d241221f3ce7892b208195d55631c8ed075a"
     }
   ],
   "limitations": [

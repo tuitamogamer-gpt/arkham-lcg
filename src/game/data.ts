@@ -1,9 +1,12 @@
 import scans from "../../public/data/art-manifest.json";
 import raw from "../../public/data/core-2026.json";
+import deckCards from "../../public/data/investigator-decks.json";
 import { reverseCardPrinting } from "../../scripts/card-artwork.mjs";
 import type { Card, Difficulty } from "./types";
 import { SPREADING_FLAMES } from "./scenario";
-export const cards = raw as Card[];
+// The scripted pool: the 2026 core set, then the separately sold investigator
+// decks that have a script (scripts/build-investigator-decks.mjs).
+export const cards = [...(raw as Card[]), ...(deckCards as Card[])];
 // Null-prototype maps: a code such as "__proto__" or "constructor" from an
 // imported file must look up nothing, never an Object.prototype member.
 export const cardMap: Record<string, Card> = Object.assign(
@@ -41,6 +44,17 @@ export const ISABELLE_DECK = [
   14, 72, 73, 74, 75, 76, 77, 58, 59, 60, 61, 62, 63, 86, 86, 88, 88, 78, 79,
   64, 65, 66, 89, 89, 80, 81, 67, 94, 94, 90, 90, 15, 102,
 ].map(code);
+// Tommy Muldoon investigator deck: Becky, Loose Cannon and the supplied basic
+// weakness Overconfident, then two copies of each of the fifteen level 0 cards.
+export const TOMMY_DECK = [
+  "60152",
+  "60153",
+  "60154",
+  ...Array.from({ length: 15 }, (_, i) => String(60155 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -49,6 +63,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "12007": TRISH_DECK,
     "12010": DEXTER_DECK,
     "12013": ISABELLE_DECK,
+    "60151": TOMMY_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -57,6 +72,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "12007",
   "12010",
   "12013",
+  "60151",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

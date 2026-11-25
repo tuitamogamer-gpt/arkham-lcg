@@ -121,9 +121,13 @@ function InvestigatorArt({ investigator }: { investigator: Card }) {
   );
 }
 
+/** The suggested lists printed in the core rulebook, not a separate product. */
+const coreStarter = (investigator: Card) =>
+  investigator.pack_code === "core_2026"
+    ? STARTER_DECKS[investigator.code]
+    : undefined;
 function deckSummary(investigator: Card) {
-  if (STARTER_DECKS[investigator.code])
-    return "Core set · suggested starter deck";
+  if (coreStarter(investigator)) return "Core set · suggested starter deck";
   if (starterDeckForInvestigator(investigator.code))
     return "Starter deck · sold separately";
   return `${kindLabel(productForCard(investigator)?.kind || "")} · build your own deck`;
@@ -401,8 +405,9 @@ export function InvestigatorLibrary({
       {compact && details}
       <p className="library-scope-note">
         Public investigator printings are available to browse. The built-in
-        table supports the five 2026 core investigators in Spreading Flames.
-        Other investigators are available for browsing and deck reference.
+        table supports the five 2026 core investigators and Tommy Muldoon in
+        Spreading Flames. Other investigators are available for browsing and
+        deck reference.
       </p>
     </section>
   );
@@ -421,7 +426,7 @@ function InvestigatorDeck({
   onStart?: (code?: string) => void;
   onExpandedPlay?: (code: string) => void;
 }) {
-  const coreDeck = STARTER_DECKS[investigator.code];
+  const coreDeck = coreStarter(investigator);
   const starter = starterDeckForInvestigator(investigator.code);
   const product = productForCard(investigator);
   const sources = productsForCard(investigator);

@@ -641,10 +641,10 @@ select {
   transform: rotate(-2deg);
   transition: transform 0.6s var(--ease) !important;
 }
-.night-dossier:nth-child(2) {
+.night-dossier:nth-child(3n + 2) {
   transform: rotate(2deg) translateY(12px);
 }
-.night-dossier:nth-child(3) {
+.night-dossier:nth-child(3n) {
   transform: rotate(-1deg);
 }
 .night-dossier:hover {

@@ -455,13 +455,10 @@
   font-size: 12px;
   line-height: 1.4;
 }
+/* Six dossiers sit in two rows of three at every desktop width. */
 @media (min-width: 1100px) {
   .party-choices {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .night-dossiers {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
   }
 }
 @media (min-width: 701px) and (max-width: 1099px) {
@@ -516,4 +513,57 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+
+/* An upgrade attached to an asset, listed under the card it is attached to. */
+.asset-attachment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 6px;
+  border: 1px solid #baa16b80;
+  border-radius: 3px;
+  background: #24352b;
+  color: #ecdcae;
+  font: 600 12px/1.15 var(--font-reading);
+  text-align: center;
+}
+.asset-attachment.exhausted {
+  border-style: dashed;
+  color: #c9c3a4;
+}
+.asset-attachment small {
+  flex-basis: 100%;
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #c6aa77;
+}
+/* A player card attached to an enemy, such as Restrained. */
+.enemy-attachments {
+  margin-top: 14px;
+}
+.enemy-attachments > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 7px;
+}
+.enemy-attachments button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #8fae8455;
+  border-radius: 3px;
+  background: #3a5a4333;
+  color: #cfe0bd;
+  font-size: 10px;
+}
+.enemy-attachments button small {
+  color: #e7efd5;
 }

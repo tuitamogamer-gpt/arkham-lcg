@@ -1,6 +1,14 @@
 import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
 
-const cards = JSON.parse(await readFile("public/data/core-2026.json", "utf8"));
+// Every card the browser game scripts: the Core snapshot and the scripted
+// investigator decks.
+const cards = (
+  await Promise.all(
+    ["core-2026.json", "investigator-decks.json"].map(async (file) =>
+      JSON.parse(await readFile(`public/data/${file}`, "utf8")),
+    ),
+  )
+).flat();
 const manifest = JSON.parse(
   await readFile("public/data/art-manifest.json", "utf8").catch(() => "{}"),
 );
@@ -18,11 +26,16 @@ const targets = [
             "https://arkhamdb.com",
           ).href,
         },
-        ...(c.backimagesrc
+        // An investigator card always has a reverse face, even when the
+        // catalog records no image path for it; the mirror keeps those scans.
+        ...(c.backimagesrc || c.type_code === "investigator"
           ? [
               {
                 code: `${c.code}b`,
-                url: new URL(c.backimagesrc, "https://arkhamdb.com").href,
+                url: new URL(
+                  c.backimagesrc || `/bundles/cards/${c.code}b.jpg`,
+                  "https://arkhamdb.com",
+                ).href,
               },
             ]
           : []),
@@ -34,6 +47,7 @@ const previous = JSON.parse(
   await readFile("docs/card-image-sources.json", "utf8").catch(() => "{}"),
 );
 const sources = new Map((previous.images || []).map((c) => [c.code, c]));
+const now = new Date().toISOString();
 const failed = [];
 let cursor = 0;
 // Originals stay in art-source/; the served WebP faces come from
@@ -65,7 +79,14 @@ async function worker() {
         }
         manifest[c.code] = `/art/cards/${c.code}.webp`;
         if (downloadedFrom || !sources.has(c.code))
-          sources.set(c.code, { ...c, url: downloadedFrom || c.url });
+          sources.set(c.code, {
+            ...c,
+            url: downloadedFrom || c.url,
+            // Faces added after the first import carry their own date.
+            ...(downloadedFrom && previous.retrievedAt
+              ? { retrievedAt: now }
+              : {}),
+          });
         error = undefined;
         break;
       } catch (e) {
@@ -87,7 +108,7 @@ await writeFile(
   JSON.stringify(
     {
       source: "ArkhamDB original scans and assets.arkham.build mirror",
-      retrievedAt: new Date().toISOString(),
+      retrievedAt: previous.retrievedAt || now,
       images: [...sources.values()].sort((a, b) =>
         a.code.localeCompare(b.code),
       ),

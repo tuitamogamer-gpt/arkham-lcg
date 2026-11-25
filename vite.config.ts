@@ -63,7 +63,10 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: "card-data", test: /core-2026\.json/ },
+            {
+              name: "card-data",
+              test: /(?:core-2026|investigator-decks)\.json/,
+            },
             {
               name: "milestone-remotion",
               test: /node_modules\/(?:remotion|@remotion)\//,

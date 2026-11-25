@@ -163,7 +163,8 @@ await page
 await page
   .getByLabel("Filter investigators by deck availability")
   .selectOption("playable");
-assert.equal(await page.locator(".investigator-choice").count(), 5);
+// The five core investigators and Tommy Muldoon with his own deck.
+assert.equal(await page.locator(".investigator-choice").count(), 6);
 await page
   .getByRole("button", { name: "Select Daniela Reyes", exact: true })
   .click();

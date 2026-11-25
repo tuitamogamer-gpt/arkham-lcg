@@ -17,9 +17,14 @@ const codes = (playerClass: (typeof PLAYER_CLASSES)[number]) =>
 
 test("a class team is the class's own investigator, then the one who takes its cards", () => {
   // Core 2026 Deckbuilding Options: each class is one investigator's own
-  // class (level 0–5) and another's second class (level 0–2).
+  // class (level 0–5) and another's second class (level 0–2). Tommy Muldoon's
+  // own deck adds a second Guardian.
   assert.deepEqual(CLASS_TEAMS, {
-    guardian: [{ code: "12001" }, { code: "12004", guestLevel: 2 }],
+    guardian: [
+      { code: "12001" },
+      { code: "60151" },
+      { code: "12004", guestLevel: 2 },
+    ],
     seeker: [{ code: "12004" }, { code: "12007", guestLevel: 2 }],
     rogue: [{ code: "12007" }, { code: "12010", guestLevel: 2 }],
     mystic: [{ code: "12010" }, { code: "12013", guestLevel: 2 }],

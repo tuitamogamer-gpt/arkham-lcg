@@ -4,13 +4,14 @@ import { card, cards, chaosSymbolRule } from "../src/game/data";
 import { printedUses, usesKind } from "../src/game/cards";
 
 // The browser engine reads a few printed keywords and traits to decide what a
-// card does. A runtime Core refresh may correct wording, but it must never
-// change one of these lists without a deliberate rules change and its tests.
+// card does. A runtime data refresh may correct wording, and a newly scripted
+// investigator deck adds cards, but neither may change one of these lists
+// without a deliberate rules change and its tests.
 const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
-test("a Core data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 196);
+test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
+  assert.equal(cards.length, 215);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -61,6 +62,11 @@ test("a Core data refresh cannot silently change the printed keywords and traits
       "12065",
       "12078",
       "12082",
+      // Tommy Muldoon: Bounty, Custom Grip, Iron Sights, Restrained.
+      "60161",
+      "60162",
+      "60163",
+      "60165",
     ],
   );
   assert.deepEqual(
@@ -103,6 +109,10 @@ test("a Core data refresh cannot silently change the printed keywords and traits
       "12071": 4,
       "12073": 3,
       "12074": 3,
+      // Becky, M1911 and Service Revolver.
+      "60152": 2,
+      "60155": 4,
+      "60158": 3,
     },
   );
   for (const c of cards.filter((c) => printedUses(c.code)))
@@ -135,6 +145,9 @@ test("a Core data refresh cannot silently change the printed keywords and traits
       "12060",
       "12072",
       "12115",
+      // Police Dog and Rookie Cop.
+      "60156",
+      "60157",
     ],
   );
   assert.deepEqual(
@@ -158,16 +171,26 @@ test("a Core data refresh cannot silently change the printed keywords and traits
       "12077",
       "12085",
       "12086",
+      "60152",
+      "60155",
+      "60158",
     ],
   );
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 26);
+  // Iron Sights (60163) is an Item event, the only Item that is not an asset.
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 31);
+  assert.deepEqual(
+    cards
+      .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
+      .map((c) => c.code),
+    ["60163"],
+  );
 });
 
 test("the table shows the corrected printed wording from the refreshed Core data", () => {
   assert.match(card("12110").text || "", /Hint: Sometimes it's better to run/);
   assert.equal(card("12193").name, "Languor");
   // Every playable investigator still exposes an elder sign effect to the guide.
-  for (const code of ["12001", "12004", "12007", "12010", "12013"])
+  for (const code of ["12001", "12004", "12007", "12010", "12013", "60151"])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });
 

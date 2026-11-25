@@ -462,6 +462,15 @@ export function presentEffect(
     threatToDeck: "Shuffled into the deck",
     revealEncounter: "Revelation resolves",
     discardCanceled: "Revelation cancelled",
+    tommyBegin: "Tommy Muldoon",
+    looseCannon: "Loose Cannon",
+    addAmmo: "Tommy’s elder sign",
+    restrain: "Enemy restrained",
+    bountyShare: "Bounty paid",
+    vestFind: "Protective Vest",
+    takeSearch: "Card found",
+    attach: "Upgrade attached",
+    fitnessMove: "Physical Fitness",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
@@ -476,6 +485,9 @@ export function presentEffect(
     charm: "Lucky Charm",
     necronomicon: "The Necronomicon",
     isabelle: "Isabelle’s resolve",
+    tommy: "Firearm drawn",
+    ironSights: "Iron Sights",
+    customGrip: "Custom Grip",
   };
   let title =
     titles[e.kind] ||

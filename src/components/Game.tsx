@@ -74,6 +74,22 @@ import {
   HoverPreview,
   RulesText,
 } from "./Common";
+/** Choices asked by one of Tommy Muldoon's cards show that card beside them. */
+const DECISION_CARDS: Record<string, string> = {
+  "Tommy Muldoon": "60151",
+  "Tommy’s elder sign": "60151",
+  Becky: "60152",
+  "Loose Cannon": "60153",
+  "Rookie Cop": "60157",
+  "Service Revolver": "60158",
+  "Protective Vest": "60159",
+  "“Make ’em sing”": "60160",
+  Bounty: "60161",
+  "Custom Grip": "60162",
+  "Iron Sights": "60163",
+  "Physical Fitness": "60164",
+  Restrained: "60165",
+};
 export function Game({
   game: s,
   dispatch,
@@ -682,6 +698,65 @@ export function Game({
                     Wrench · provoke {card(e.code).name}
                   </Button>
                 ))}
+            {s.player.code === "60151" && (
+              <Button
+                secondary
+                disabled={!!canAct(s, "tommy")}
+                title={
+                  canAct(s, "tommy") ||
+                  "Spend 1 resource, or discard a Firearm asset you control: play a Firearm asset from your hand, paying its cost. It enters play with 2 additional ammo."
+                }
+                onClick={() => a("tommy")}
+              >
+                Tommy Muldoon · play a Firearm with 2 extra ammo · 1 action
+              </Button>
+            )}
+            {s.player.assets
+              .filter((x) => x.code === "60163")
+              .map((x) => (
+                <Button
+                  secondary
+                  key={`sights-${x.id}`}
+                  disabled={!!canAct(s, "ironSights", x.id)}
+                  title={
+                    canAct(s, "ironSights", x.id) ||
+                    "Exhaust Iron Sights: +3 skill value the next time you fight using the attached asset this turn. No attack of opportunity."
+                  }
+                  onClick={() => a("ironSights", x.id)}
+                >
+                  Iron Sights · +3 to the next attack with{" "}
+                  {
+                    card(
+                      s.player.assets.find((h) => h.id === x.attachedTo)
+                        ?.code || x.code,
+                    ).name
+                  }{" "}
+                  · 1 action
+                </Button>
+              ))}
+            {s.player.assets
+              .filter((x) => x.code === "60162")
+              .map((x) => (
+                <Button
+                  secondary
+                  key={`grip-${x.id}`}
+                  disabled={!!canAct(s, "customGrip", x.id)}
+                  title={
+                    canAct(s, "customGrip", x.id) ||
+                    "Discard Custom Grip: return the attached asset to your hand. You may play a Firearm asset from your hand."
+                  }
+                  onClick={() => a("customGrip", x.id)}
+                >
+                  Custom Grip · return{" "}
+                  {
+                    card(
+                      s.player.assets.find((h) => h.id === x.attachedTo)
+                        ?.code || x.code,
+                    ).name
+                  }{" "}
+                  to your hand
+                </Button>
+              ))}
             {roster
               .filter(
                 (p) =>
@@ -742,11 +817,18 @@ export function Game({
                         <span>
                           <b>{card(e.code).name}</b>
                           <small>
-                            {e.exhausted
-                              ? "Exhausted"
-                              : e.engaged
-                                ? `Engaged · ${card(e.engagedWith || s.player.code).name}`
-                                : card(e.location).name}{" "}
+                            {roster.some((p) =>
+                              p.assets.some(
+                                (x) =>
+                                  x.code === "60165" && x.attachedTo === e.id,
+                              ),
+                            )
+                              ? "Restrained · cannot ready"
+                              : e.exhausted
+                                ? "Exhausted"
+                                : e.engaged
+                                  ? `Engaged · ${card(e.engagedWith || s.player.code).name}`
+                                  : card(e.location).name}{" "}
                             · {Math.max(0, enemyHealth(s, e) - e.damage)} health
                           </small>
                         </span>
@@ -788,7 +870,7 @@ export function Game({
                                 {reason && !locked
                                   ? reason
                                   : w.code && WEAPONS[w.code]?.uses === "ammo"
-                                    ? `1 action + 1 ammo · ${w.uses} left · ${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
+                                    ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? "+3 Iron Sights, " : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
                                         WEAPONS[w.code].damage === "always" ||
                                         (WEAPONS[w.code].damage ===
                                           "targetExhausted" &&
@@ -1055,7 +1137,7 @@ export function Game({
           {s.test.kind === "fight" && (
             <p className="test-source-summary">
               {testWeapon
-                ? `Attacking with ${card(testWeapon.code).name}. ${["12019", "12045"].includes(testWeapon.code) ? "1 ammo already spent. " : ""}`
+                ? `Attacking with ${card(testWeapon.code).name}. ${WEAPONS[testWeapon.code]?.uses === "ammo" ? "1 ammo already spent. " : ""}`
                 : "Attacking with bare hands. "}
               Commit cards below for their skill icons; committing a weapon from
               hand does not use its attack ability.
@@ -1236,6 +1318,24 @@ export function Game({
                   Investigator reaction · once per round
                 </span>
                 <RulesText text={card("12001").text?.split("\n")[0]} />
+              </p>
+            </div>
+          )}
+          {DECISION_CARDS[s.decision.title] && (
+            <div className="reaction-source">
+              <HoverPreview code={DECISION_CARDS[s.decision.title]}>
+                <button
+                  onClick={() => inspect(DECISION_CARDS[s.decision!.title])}
+                  aria-label={`Inspect ${card(DECISION_CARDS[s.decision.title]).name}`}
+                >
+                  <TableCard code={DECISION_CARDS[s.decision.title]} />
+                </button>
+              </HoverPreview>
+              <p>
+                <span className="eyebrow">
+                  {card(DECISION_CARDS[s.decision.title]).name} · printed text
+                </span>
+                <RulesText text={card(DECISION_CARDS[s.decision.title]).text} />
               </p>
             </div>
           )}

@@ -137,6 +137,17 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
   for (const type of ["damage", "horror"])
     if (!canAct(s, "charm", type))
       acts.push({ type: "act", kind: "charm", target: type });
+  // Tommy Muldoon's deck: Iron Sights, Custom Grip and his Firearm action,
+  // paid with a resource or with a Firearm he controls.
+  for (const a of s.player.assets)
+    for (const kind of ["ironSights", "customGrip"])
+      if (!canAct(s, kind, a.id))
+        acts.push({ type: "act", kind, target: a.id });
+  if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
+  for (const c of s.player.hand)
+    for (const source of ["resource", ...s.player.assets.map((a) => a.id)])
+      if (!canAct(s, "tommy", c.id, source))
+        acts.push({ type: "act", kind: "tommy", target: c.id, source });
   for (const c of s.player.hand)
     if (!canPlay(s, c.id)) acts.push({ type: "play", id: c.id });
   for (const p of party(s))
@@ -359,6 +370,12 @@ const parties = [
   ["12010", "12013", "12004"],
   ["12007", "12013", "12001"],
   ["12013", "12010", "12007"],
+  // Tommy Muldoon alone, in pairs, and in the whole Guardian class team.
+  ["60151"],
+  ["60151", "12001"],
+  ["12013", "60151"],
+  ["12001", "60151", "12004"],
+  ["12007", "60151", "12010"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

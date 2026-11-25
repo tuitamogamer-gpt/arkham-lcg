@@ -1,0 +1,15 @@
+{
+  "source": "catalog.json",
+  "revision": "6ffcc6fe9ed6ed322efacbd0f0372b82e45415a1",
+  "asOf": "2026-11-21",
+  "investigators": [
+    {
+      "code": "60151",
+      "product": "tom",
+      "deck": "Tommy Muldoon Starter Deck"
+    }
+  ],
+  "count": 19,
+  "sha256": "9c437c44bc9b3178e9c5f4998169d241221f3ce7892b208195d55631c8ed075a",
+  "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
+}

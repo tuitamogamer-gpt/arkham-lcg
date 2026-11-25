@@ -62,14 +62,16 @@ function attempt(s: GameState, action: Action) {
   return settle(reduceGame(s, action));
 }
 
-test("196 complete 2026 definitions and exact 33-card Joe starter", () => {
-  assert.equal(cards.length, 196);
+test("196 complete 2026 definitions, 19 from Tommy Muldoon's deck, and exact 33-card Joe starter", () => {
+  assert.equal(cards.filter((c) => c.pack_code === "core_2026").length, 196);
+  assert.equal(cards.filter((c) => c.pack_code === "tom").length, 19);
+  assert.equal(cards.length, 215);
   assert.ok(cards.every((c) => c.name && c.type_code));
   assert.equal(JOE_DECK.length, 33);
   assert.equal(JOE_DECK.filter((c) => card(c).subtype_code).length, 2);
   assert.equal(card(C(20)).name, "Machete");
   assert.match(card(C(20)).text!, /exhaust Machete/);
-  assert.equal(cards.filter((c) => c.type_code === "investigator").length, 5);
+  assert.equal(cards.filter((c) => c.type_code === "investigator").length, 6);
 });
 test("deterministic setup, correct opening economy, no opening weaknesses, first mythos skipped", () => {
   const a = createGame("standard", 51),

@@ -22,8 +22,12 @@ async function convert(input, output, options, resize) {
   after += await size(output);
 }
 const name = (file) => file.replace(/\.(jpg|jpeg|png)$/i, "");
-const cards = (await readdir("art-source/cards")).filter((f) =>
-  /\.(jpg|jpeg|png)$/i.test(f),
+// CARD_CODES=60151,60151b converts only those faces, leaving the WebP files
+// of every other card untouched.
+const selected = process.env.CARD_CODES?.split(",");
+const cards = (await readdir("art-source/cards")).filter(
+  (f) =>
+    /\.(jpg|jpeg|png)$/i.test(f) && (!selected || selected.includes(name(f))),
 );
 let done = 0;
 async function worker() {
@@ -45,22 +49,26 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 6 }, worker));
-for (const back of ["player", "encounter"])
-  await convert(
-    `art-source/backs/${back}.png`,
-    `public/art/backs/${back}.webp`,
-    FULL,
-    { width: 708 },
-  );
-for (const [file, width, quality] of [
-  ["miskatonic.png", 1672, 76],
-  ["chaos-bag.jpg", 900, 80],
-  ["joe-card.png", undefined, 80],
-  ["intuition.png", undefined, 80],
-  ["fingerprint.png", undefined, 80],
-  ["magnifying.png", undefined, 80],
-  ["12020.jpg", undefined, 80],
-])
+const others = selected
+  ? []
+  : [
+      ["miskatonic.png", 1672, 76],
+      ["chaos-bag.jpg", 900, 80],
+      ["joe-card.png", undefined, 80],
+      ["intuition.png", undefined, 80],
+      ["fingerprint.png", undefined, 80],
+      ["magnifying.png", undefined, 80],
+      ["12020.jpg", undefined, 80],
+    ];
+if (!selected)
+  for (const back of ["player", "encounter"])
+    await convert(
+      `art-source/backs/${back}.png`,
+      `public/art/backs/${back}.webp`,
+      FULL,
+      { width: 708 },
+    );
+for (const [file, width, quality] of others)
   await convert(
     `art-source/${file}`,
     `public/art/${name(file)}.webp`,
@@ -78,5 +86,5 @@ await writeFile(
   JSON.stringify(manifest, null, 2) + "\n",
 );
 console.log(
-  `Converted ${cards.length} card faces and ${9} other images: ${(before / 1048576).toFixed(1)} MB of originals → ${(after / 1048576).toFixed(1)} MB of WebP.`,
+  `Converted ${cards.length} card faces and ${selected ? 0 : 9} other images: ${(before / 1048576).toFixed(1)} MB of originals → ${(after / 1048576).toFixed(1)} MB of WebP.`,
 );

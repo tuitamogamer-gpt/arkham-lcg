@@ -191,8 +191,95 @@ await doomPage.screenshot({
   path: "output/review/player-card-doom.png",
   fullPage: true,
 });
+// Tommy Muldoon's own action, a Fast upgrade and its attached ability, with
+// real clicks at the table.
+const tommyPage = await browser.newPage({
+  viewport: { width: 1440, height: 1000 },
+  reducedMotion: "reduce",
+});
+tommyPage.on("pageerror", (e) => errors.push(e.message));
+let tommy = createGame("easy", 60151, ["60151"]);
+while (tommy.status === "mulligan")
+  tommy = reduceGame(tommy, { type: "mulligan", ids: [] });
+const hold = (code) => {
+  for (const zone of [tommy.player.hand, tommy.player.deck]) {
+    const index = zone.findIndex((c) => c.code === code);
+    if (index >= 0) return zone.splice(index, 1)[0];
+  }
+  throw new Error(`Card ${code} is not in Tommy Muldoon's deck`);
+};
+const opening = [hold("60155"), hold("60163")];
+tommy.player.deck.push(...tommy.player.hand.splice(0));
+tommy.player.hand = opening;
+tommy.player.resources = 10;
+await tommyPage.addInitScript((game) => {
+  localStorage.setItem(
+    "arkham-chronicle:spreading-flames:v1",
+    JSON.stringify(game),
+  );
+  localStorage.setItem("arkham-chronicle:tutorial", "done");
+}, tommy);
+await tommyPage.goto(base);
+await tommyPage.getByRole("button", { name: "Current investigation" }).click();
+const seat = async () => {
+  for (let guard = 0; guard < 40; guard++) {
+    const t = JSON.parse(
+      await tommyPage.evaluate(() => window.render_game_to_text()),
+    );
+    if (t.event)
+      await tommyPage.getByRole("button", { name: "Continue game" }).click();
+    else if (t.window)
+      await tommyPage.getByRole("button", { name: "Pass Fast window" }).click();
+    else return t;
+  }
+  throw new Error("Checkpoint loop");
+};
+await tommyPage
+  .getByRole("button", {
+    name: "Tommy Muldoon · play a Firearm with 2 extra ammo · 1 action",
+  })
+  .click();
+await tommyPage
+  .getByRole("button", { name: /M1911 · spend 1 resource/ })
+  .click();
+let tommySeat = await seat();
+assert.equal(
+  tommySeat.player.resources,
+  6,
+  "1 for the ability, 3 for the M1911",
+);
+assert.equal(tommySeat.actions, 2);
+assert.equal(
+  tommySeat.player.assets.find((a) => a.name === "M1911").uses,
+  6,
+  "4 printed ammo and 2 additional",
+);
+// Iron Sights is Fast: it attaches to the only Firearm without an action.
+await tommyPage.getByRole("button", { name: "Play · 1 resources" }).click();
+tommySeat = await seat();
+assert.equal(tommySeat.actions, 2);
+await tommyPage
+  .getByRole("button", { name: "Iron Sights, attached to M1911", exact: true })
+  .waitFor();
+await tommyPage
+  .getByRole("button", {
+    name: /^Iron Sights · \+3 to the next attack with M1911/,
+  })
+  .click();
+tommySeat = await seat();
+assert.equal(tommySeat.actions, 1);
+await tommyPage
+  .getByRole("button", {
+    name: "Iron Sights, attached to M1911, exhausted",
+    exact: true,
+  })
+  .waitFor();
+await tommyPage.screenshot({
+  path: "output/review/tommy-muldoon.png",
+  fullPage: true,
+});
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
-  "Review browser regressions passed: tutorial, hidden draws, party limit, new seats, full-slot import.",
+  "Review browser regressions passed: tutorial, hidden draws, party limit, new seats, full-slot import, Tommy Muldoon's Firearm action and Iron Sights.",
 );

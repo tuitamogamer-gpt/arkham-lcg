@@ -8,6 +8,7 @@ import {
   Fire,
   HandFist,
   Heart,
+  LinkSimple,
   MagnifyingGlass,
   MapPin,
   Skull,
@@ -678,6 +679,13 @@ export function InvestigatorMat({
 }) {
   const p = s.player;
   const top = p.discard.at(-1);
+  // Attachments are shown with the card they are attached to: an upgrade
+  // under its Firearm, Restrained beside the enemy it holds.
+  const assets = p.assets.filter((a) => !a.attachedTo);
+  const onEnemies = p.assets.flatMap((a) => {
+    const enemy = s.enemies.find((e) => e.id === a.attachedTo);
+    return enemy ? [{ attachment: a, enemy }] : [];
+  });
   return (
     <section
       className={`investigator-panel investigator-mat ${card(p.code).faction_code}`}
@@ -765,7 +773,7 @@ export function InvestigatorMat({
         <section className="assets-section">
           <div className="zone-heading">
             <h3>
-              Assets in play <span>{p.assets.length}</span>
+              Assets in play <span>{assets.length}</span>
             </h3>
             <small className="exhaustion-note">
               <ArrowRight size={13} aria-hidden="true" /> Turn sideways when
@@ -773,7 +781,7 @@ export function InvestigatorMat({
             </small>
           </div>
           <div className="asset-row">
-            {p.assets.map((asset) => (
+            {assets.map((asset) => (
               <div
                 key={asset.id}
                 data-motion-target={`card-${asset.id}`}
@@ -834,9 +842,25 @@ export function InvestigatorMat({
                 {asset.exhausted && (
                   <span className="asset-exhausted-label">EXHAUSTED</span>
                 )}
+                {p.assets
+                  .filter((x) => x.attachedTo === asset.id)
+                  .map((x) => (
+                    <HoverPreview key={x.id} code={x.code}>
+                      <button
+                        className={`asset-attachment ${x.exhausted ? "exhausted" : ""}`}
+                        data-motion-target={`card-${x.id}`}
+                        aria-label={`${card(x.code).name}, attached to ${card(asset.code).name}${x.exhausted ? ", exhausted" : ""}`}
+                        onClick={() => inspect(x.code)}
+                      >
+                        <LinkSimple size={12} aria-hidden="true" />
+                        {card(x.code).name}
+                        {x.exhausted && <small>Exhausted</small>}
+                      </button>
+                    </HoverPreview>
+                  ))}
               </div>
             ))}
-            {!p.assets.length && (
+            {!assets.length && (
               <div className="empty-assets">
                 <div className="equipment-etching" aria-hidden="true">
                   <span>
@@ -857,6 +881,31 @@ export function InvestigatorMat({
             )}
           </div>
         </section>
+        {onEnemies.length > 0 && (
+          <section
+            className="enemy-attachments"
+            aria-label="Your cards attached to enemies"
+          >
+            <div className="table-zone-label">
+              <LinkSimple size={12} /> ATTACHED TO ENEMIES
+            </div>
+            <div>
+              {onEnemies.map(({ attachment, enemy }) => (
+                <HoverPreview key={attachment.id} code={attachment.code}>
+                  <button
+                    data-motion-target={`card-${attachment.id}`}
+                    onClick={() => inspect(attachment.code)}
+                  >
+                    <LinkSimple size={13} aria-hidden="true" />
+                    {card(attachment.code).name}
+                    <small>on {card(enemy.code).name}</small>
+                    <Eye size={12} />
+                  </button>
+                </HoverPreview>
+              ))}
+            </div>
+          </section>
+        )}
         {p.threats.length > 0 && (
           <section className="personal-threats" aria-label="Threat area">
             <div className="table-zone-label">
