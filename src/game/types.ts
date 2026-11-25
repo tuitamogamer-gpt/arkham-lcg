@@ -67,6 +67,9 @@ export interface Asset extends Instance {
   horror: number;
   /** Doom on this card; omitted by saves made before player-card doom support. */
   doom?: number;
+  /** Put into play by Mirror Form: shuffled into its owner's deck when the
+   * round ends. Leaves with the card. */
+  mirrored?: boolean;
   /** A chaos token sealed on the card (Premonition). */
   sealed?: string;
   /**

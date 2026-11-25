@@ -384,7 +384,11 @@ function timingEligible(s: GameState, g: TimingGroup) {
         a.uses > 0 &&
         !!(
           party(s).find(
-            (p) => p.code === e.target && p.status === "active" && p.damage > 0,
+            (p) =>
+              p.code === e.target &&
+              p.status === "active" &&
+              p.damage > 0 &&
+              canHealDamage(p),
           ) ||
           party(s)
             .flatMap((p) => p.assets)
@@ -587,6 +591,8 @@ function damageTargets(s: GameState) {
         })),
     ]);
 }
+/** Called to Guinée: "You cannot heal damage." */
+const canHealDamage = (p: Investigator) => !p.threats.includes("60453");
 /** Heal damage from an investigator or asset. */
 function healDamage(s: GameState, target: string, amount: number) {
   const investigator = party(s).find((p) => p.code === target);
@@ -2308,7 +2314,8 @@ function drain(s: GameState) {
           a.uses > 0 &&
           target &&
           target.damage > 0 &&
-          (!("status" in target) || target.status === "active")
+          (!("status" in target) ||
+            (target.status === "active" && canHealDamage(target)))
         )
           choice(
             s,
@@ -4279,12 +4286,7 @@ function drain(s: GameState) {
         // Mirror Form: "When the round ends, shuffle that asset into your deck
         // if it is still in play."
         for (const p of survivors(s))
-          for (const flag of Object.keys(p.flags).filter((f) =>
-            f.startsWith("mirror_"),
-          )) {
-            const a = p.assets.find((x) => x.id === flag.slice(7));
-            delete p.flags[flag];
-            if (!a) continue;
+          for (const a of p.assets.filter((x) => x.mirrored)) {
             p.assets = p.assets.filter((x) => x.id !== a.id);
             p.deck.push({ id: a.id, code: a.code });
             shuffle(s, p.deck);
@@ -4448,14 +4450,15 @@ function drain(s: GameState) {
         shuffle(s, s.player.deck);
         break;
       }
-      case "intuitionHeal":
-        if (s.player.damage || s.player.horror)
+      case "intuitionHeal": {
+        const damage = s.player.damage > 0 && canHealDamage(s.player);
+        if (damage || s.player.horror)
           choice(
             s,
             "Detective's Intuition",
             "Gain 2 resources and choose a kind of healing.",
             [
-              ...(s.player.damage
+              ...(damage
                 ? [
                     option("damage", "Heal 1 damage", [
                       eff("heal", { damage: 1 }),
@@ -4472,6 +4475,7 @@ function drain(s: GameState) {
             ],
           );
         break;
+      }
       case "victory":
         if (party(s).length > 1)
           choice(
@@ -4566,6 +4570,20 @@ function drain(s: GameState) {
         e.code = "60451";
         if (s.player.code !== "60451" || s.player.flags[`marie_${s.phase}`])
           break;
+        choice(
+          s,
+          "Marie Lambeau",
+          "Damage was placed on Marie Lambeau. Draw 2 cards and discard 1 of them? (Limit once per phase.)",
+          [
+            option("draw", "Draw 2 cards, discard 1", [eff("marieDraw")]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "marieDraw": {
+        e.code = "60451";
+        if (s.player.flags[`marie_${s.phase}`]) break;
         s.player.flags[`marie_${s.phase}`] = true;
         front(
           s,
@@ -5982,6 +6000,11 @@ function equip(s: GameState, id: string, extraUses = 0) {
   if (c.code === "60159") front(s, eff("vestSearch"));
   if (c.code === "60258") front(s, eff("studentHeal"));
   if (c.code === "60260") front(s, eff("archivistSearch"));
+  // Mirror Form marks the card it put into play; the mark leaves with it.
+  if (s.player.flags[`mirror_${c.id}`]) {
+    delete s.player.flags[`mirror_${c.id}`];
+    s.player.assets.at(-1)!.mirrored = true;
+  }
   // Arcane Initiate: "Forced - After Arcane Initiate enters play: Place 1
   // doom on it."
   if (c.code === "60455") {

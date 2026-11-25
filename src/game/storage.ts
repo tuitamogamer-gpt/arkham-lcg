@@ -296,6 +296,7 @@ export function validSave(x: unknown): x is GameState {
             integer(a.horror) &&
             typeof a.exhausted === "boolean" &&
             (a.doom === undefined || integer(a.doom)) &&
+            (a.mirrored === undefined || typeof a.mirrored === "boolean") &&
             (a.sealed === undefined ||
               (typeof a.sealed === "string" && a.sealed.length <= 20)) &&
             // An attachment names the asset or enemy it is attached to.
@@ -349,6 +350,7 @@ export function validSave(x: unknown): x is GameState {
           integer(a.horror) &&
           typeof a.exhausted === "boolean" &&
           (a.doom === undefined || integer(a.doom)) &&
+          (a.mirrored === undefined || typeof a.mirrored === "boolean") &&
           (a.sealed === undefined ||
             (typeof a.sealed === "string" && a.sealed.length <= 20)) &&
           (a.attachedTo === undefined || identifier(a.attachedTo)),

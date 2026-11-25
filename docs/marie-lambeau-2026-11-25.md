@@ -54,6 +54,23 @@ at setup is now a full table: Dexter Drake, Marie Lambeau and Isabelle Barnes.
 - **Once per phase.** Marie's limit is kept per phase of the round and reset
   with the other round limits.
 
+## Independent review
+
+A second reader compared every card with the engine. Its findings, each
+corrected with a test:
+
+- Marie's reaction ran by itself; it is now offered with a Decline, and
+  declining keeps the once-per-phase limit for a later damage.
+- Under Called to Guinée, Bandages and Detective's Intuition still offered to
+  heal damage that cannot be healed, spending a supply for nothing. Both now
+  ask whether the investigator may heal damage.
+- Mirror Form remembered the card by its id, so a copy that left play and was
+  played again normally in the same round would also have been shuffled
+  away. The mark now sits on the card in play and leaves with it.
+
+One reading is kept: when a tablet leads to an auto-fail, Sacrificial Doll is
+not offered, because the token that decides the test is the auto-fail.
+
 ## Verification
 
 `tests/marie-lambeau.test.ts` quotes each card and checks it against small

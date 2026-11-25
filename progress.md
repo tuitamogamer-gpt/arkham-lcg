@@ -438,3 +438,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - The bots found that an enemy stayed unengaged when its aloof ended; an independent review confirmed it and found two more defects (Out the Door below 0 resources, Becky against aloof enemies). All three are corrected with a test; every loss of resources now stops at 0.
 - Verification: **762/762** tests, TypeScript and the production build; all ten CI browser suites before the fixes and the three affected ones after; bots 3,710 games and 1,170,000 steps, with no finding after the fix.
 - Still open: Marie Lambeau (Mystic) and Miguel de la Cruz (Survivor), and the packs' upgrade cards.
+
+## Marie Lambeau, the ninth investigator — 25 November 2026
+
+- User said to continue. **Marie Lambeau** (60451) is playable with her released 33-card deck; the Mystic class team is now Dexter Drake, Marie Lambeau and Isabelle Barnes. Card by card: [Marie Lambeau](docs/marie-lambeau-2026-11-25.md).
+- New engine support: one healing helper for damage on investigators (Called to Guinée forbids it), a chaos token chain that Sacrificial Doll can cancel and draw again (`drawChain`/`finishReveal`), a hand slot that depends on remaining health, assets in play until the round ends, commitments that spend charges, offerings as uses.
+- An independent review found three defects, each corrected with a test: Marie's reaction could not be declined, Bandages and Detective's Intuition offered useless heals under Called to Guinée, and Mirror Form followed a card id instead of the card in play.
+- Verification: **785/785** tests, TypeScript and the production build; the eight CI browser suites that use the standard build; bots 2,000 games and about 670,000 steps with no finding.
+- Still open: Miguel de la Cruz (Survivor), and the packs' upgrade cards.

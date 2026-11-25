@@ -168,8 +168,13 @@ test("after damage is placed on Marie she draws 2 cards and discards 1 of them, 
   s = hurt(s, 1);
   assert.equal(s.player.damage, 1);
   // The reaction is offered, then she chooses which drawn card to discard.
-  for (let n = 0; s.decision?.title !== "Marie Lambeau" && n < 5; n++)
-    s = choose(s, s.decision!.choices[0].id);
+  // The reaction is optional.
+  assert.equal(s.decision?.title, "Marie Lambeau");
+  assert.deepEqual(
+    s.decision!.choices.map((c) => c.id),
+    ["draw", "skip"],
+  );
+  s = choose(s, "draw");
   assert.equal(s.decision?.title, "Marie Lambeau");
   assert.deepEqual(
     s.decision!.choices.map((c) => c.id),
@@ -186,6 +191,13 @@ test("after damage is placed on Marie she draws 2 cards and discards 1 of them, 
   s = hurt(s, 1);
   assert.equal(s.decision, null);
   assert.equal(s.player.hand.length, 1);
+  // Declining keeps the limit for a later damage in the same phase.
+  let d = ready();
+  d = hurt(d, 1);
+  d = choose(d, "skip");
+  assert.equal(d.player.hand.length, 0);
+  d = hurt(d, 1);
+  assert.equal(d.decision?.title, "Marie Lambeau");
   // Horror alone places no damage.
   let t = ready();
   t = resolve(t, { kind: "damage", horror: 1 } as Effect);
@@ -243,6 +255,15 @@ test("Called to Guinée stops damage healing and leaves for 3 discarded cards", 
   assert.deepEqual(s.player.threats, []);
   assert.ok(s.player.discard.some((c) => c.code === GUINEE));
   assert.equal(s.player.actions, 2);
+  // Bandages are not offered for damage that cannot be healed.
+  let b = ready();
+  b.player.threats = [GUINEE];
+  const bandages = equip(b, C(73));
+  b = hurt(b, 1);
+  assert.notEqual(b.decision?.title, "Bandages");
+  b = settle(b);
+  assert.equal(b.player.damage, 1);
+  assert.equal(inPlay(b, C(73))!.uses, bandages.uses);
 });
 
 test("Hemophobia costs 1 horror the first time each round an investigator at Marie's location takes damage", () => {
@@ -498,6 +519,23 @@ test("Mirror Form puts a Spell into play for free until the round ends", () => {
     party(s)
       .find((p) => p.code === MARIE)!
       .deck.some((c) => c.id === meld.id),
+  );
+  // The round end follows the card Mirror Form put into play, not its id: a
+  // copy discarded and played again normally stays.
+  let t = ready();
+  t.player.resources = 5;
+  const [mirror2, meld2] = give(t, MIRROR, MELD);
+  t = step(t, { type: "play", id: mirror2.id });
+  t = choose(t, meld2.id);
+  t.player.assets = t.player.assets.filter((a) => a.id !== meld2.id);
+  t.player.hand.push({ id: meld2.id, code: MELD });
+  t = step(t, { type: "play", id: meld2.id });
+  assert.ok(inPlay(t, MELD));
+  t = resolve(t, { kind: "roundEnd", actor: "scenario" } as Effect);
+  assert.ok(
+    party(t)
+      .find((p) => p.code === MARIE)!
+      .assets.some((a) => a.id === meld2.id),
   );
 });
 
