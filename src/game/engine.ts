@@ -363,10 +363,9 @@ function timingEligible(s: GameState, g: TimingGroup) {
       const en = activeEnemy(s, e.id);
       return !!en && !en.exhausted && !en.engaged;
     }
-    case "serviceRevolver": {
-      const en = activeEnemy(s, e.target);
-      return !!a && a.uses > 0 && !!en && en.location === p.location;
-    }
+    case "serviceRevolver":
+      // "This attack targets that enemy", wherever it is now (Grimoire FAQ).
+      return !!a && a.uses > 0 && !!activeEnemy(s, e.target);
     case "restrained": {
       const en = activeEnemy(s, e.id);
       return (
@@ -2026,6 +2025,8 @@ function drain(s: GameState) {
                 eff("payEvent", { id: c.id, amount: 2 }),
                 eff("discover", { amount: 2 }),
                 eff("finishLimbo", { data: { ids: [c.id] } }),
+                // A second copy may answer the same failed test.
+                eff("lookFound"),
               ]),
               option("skip", "Decline", []),
             ],
@@ -2599,6 +2600,8 @@ function drain(s: GameState) {
                 eff("payEvent", { id: c.id, amount: 1 }),
                 eff("discover"),
                 eff("finishLimbo", { data: { ids: [c.id] } }),
+                // A second copy may answer the same attack.
+                eff("lessonLearned"),
               ]),
               option("skip", "Decline", []),
             ],
@@ -2617,6 +2620,8 @@ function drain(s: GameState) {
                 eff("payEvent", { id: c.id, amount: 1 }),
                 eff("draw", { amount: 2 }),
                 eff("finishLimbo", { data: { ids: [c.id] } }),
+                // A second copy may answer the same arrival.
+                eff("gatherIntel"),
               ]),
               option("skip", "Decline", []),
             ],
@@ -4165,8 +4170,7 @@ function drain(s: GameState) {
       case "serviceRevolver": {
         const a = asset(s, e.id),
           en = activeEnemy(s, e.target);
-        if (!a || a.uses <= 0 || !en || en.location !== s.player.location)
-          break;
+        if (!a || a.uses <= 0 || !en) break;
         choice(
           s,
           "Service Revolver",
@@ -4252,6 +4256,8 @@ function drain(s: GameState) {
               eff("payEvent", { id: c.id, amount: 0 }),
               eff("bountyShare", { amount: x }),
               eff("finishLimbo", { data: { ids: [c.id] } }),
+              // A second copy may answer the same defeat.
+              eff("bounty", { code: e.code }),
             ]),
             option("skip", "Decline", []),
           ],
@@ -4526,11 +4532,15 @@ function startFight(
   const weapon = a && WEAPONS[a.code];
   let bonus = weapon?.bonus || 0;
   // Iron Sights: "+3 skill value the next time you fight using attached
-  // asset this turn."
-  if (a && s.player.flags[`sights_${a.id}`]) {
+  // asset this turn." Two copies on one Firearm each add their own +3.
+  const aimed = a ? Number(s.player.flags[`sights_${a.id}`] || 0) : 0;
+  if (a && aimed) {
     delete s.player.flags[`sights_${a.id}`];
-    bonus += 3;
-    log(s, `Iron Sights: +3 skill value for this attack with ${card(a.code).name}.`);
+    bonus += aimed;
+    log(
+      s,
+      `Iron Sights: +${aimed} skill value for this attack with ${card(a.code).name}.`,
+    );
   }
   const test = testStart(
     s,
@@ -4597,11 +4607,12 @@ function perform(s: GameState, e: Effect) {
       }
       // Becky: "When you trigger the above ability, exhaust Becky: This attack
       // ignores the aloof and retaliate keywords." Asked only when the target
-      // has retaliate; no enemy in this scenario is aloof.
+      // is ready and has retaliate; no enemy in this scenario is aloof.
       if (
         a &&
         weapon?.ability === "becky" &&
         !a.exhausted &&
+        !en.exhausted &&
         card(en.code).text?.includes("Retaliate")
       ) {
         front(s, eff("beckyAim", { id: a.id, target: en.id }));
@@ -4731,7 +4742,15 @@ function perform(s: GameState, e: Effect) {
       // Tommy Muldoon: "Play a Firearm asset from your hand, paying its cost.
       // It enters play with 2 additional ammo on it."
       const c = handCard(s, target);
-      if (!c || s.player.resources < (card(c.code).cost || 0)) break;
+      if (!c) break;
+      if (s.player.resources < (card(c.code).cost || 0)) {
+        log(
+          s,
+          `${card(s.player.code).name} can no longer pay for ${card(c.code).name}. It stays in hand.`,
+          "bad",
+        );
+        break;
+      }
       spend(s, card(c.code).cost || 0);
       equip(s, c.id, 2);
       break;
@@ -4741,7 +4760,8 @@ function perform(s: GameState, e: Effect) {
       const host = asset(s, sights?.attachedTo);
       if (!sights || !host) break;
       sights.exhausted = true;
-      s.player.flags[`sights_${host.id}`] = true;
+      s.player.flags[`sights_${host.id}`] =
+        Number(s.player.flags[`sights_${host.id}`] || 0) + 3;
       log(
         s,
         `Iron Sights: +3 skill value the next time you fight using ${card(host.code).name} this turn.`,
@@ -5489,10 +5509,13 @@ function resolve(s: GameState) {
       case "parley": {
         // “Make ’em sing”: "automatically evade that enemy and discover 1
         // clue at your location."
+        // The evasion and the clue are one effect. An ability that triggers
+        // after the evasion (Black Chamber Operative) waits for both, so the
+        // clue is taken first.
         if (t.source === "60160")
           effects.push(
-            eff("evadeEnemy", { id: t.target }),
             eff("discover", { amount: 1 }),
+            eff("evadeEnemy", { id: t.target }),
           );
         else effects.push(eff("testParley", { id: t.target }));
         break;

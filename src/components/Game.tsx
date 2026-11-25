@@ -870,7 +870,7 @@ export function Game({
                                 {reason && !locked
                                   ? reason
                                   : w.code && WEAPONS[w.code]?.uses === "ammo"
-                                    ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? "+3 Iron Sights, " : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
+                                    ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? `+${Number(s.player.flags[`sights_${w.id}`])} Iron Sights, ` : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
                                         WEAPONS[w.code].damage === "always" ||
                                         (WEAPONS[w.code].damage ===
                                           "targetExhausted" &&

@@ -908,7 +908,7 @@ test("Iron Sights gives +3 to the next attack with its Firearm this turn, withou
   const pistol = equip(t, M1911);
   const mounted = equip(t, SIGHTS, { attachedTo: pistol.id });
   t = step(t, { type: "act", kind: "ironSights", target: mounted.id });
-  assert.equal(t.player.flags[`sights_${pistol.id}`], true);
+  assert.equal(t.player.flags[`sights_${pistol.id}`], 3);
   t = step(t, { type: "endTurn" });
   const tommy = party(t).find((p) => p.code === TOMMY)!;
   assert.equal(tommy.flags[`sights_${pistol.id}`], undefined);
@@ -1065,4 +1065,138 @@ test("Armed to the Teeth gains two wild icons on a test started by Tommy's own I
   const [second] = give(t, ARMED);
   t = step(t, { type: "act", kind: "investigate" });
   assert.equal(commitValue(t, second.id), 0);
+});
+
+test("two Iron Sights on one Firearm each add their +3 to the next attack", () => {
+  let s = ready();
+  const gun = equip(s, M1911);
+  const first = equip(s, SIGHTS, { attachedTo: gun.id });
+  const second = equip(s, SIGHTS, { attachedTo: gun.id });
+  const hound = enemy(s, HELLHOUND, { exhausted: true, engaged: false });
+  s = step(s, { type: "act", kind: "ironSights", target: first.id });
+  s = step(s, { type: "act", kind: "ironSights", target: second.id });
+  assert.equal(s.player.actions, 1);
+  s = step(s, { type: "act", kind: "fight", target: hound.id, source: gun.id });
+  assert.equal(s.test!.bonus, 7, "+1 from the M1911 and +3 from each copy");
+  s = finishTest(s);
+  s = step(s, { type: "endTurn" });
+  assert.equal(
+    party(s).find((p) => p.code === TOMMY)!.flags[`sights_${gun.id}`],
+    undefined,
+  );
+});
+
+test("each copy of a reaction event may answer the same trigger", () => {
+  // Grimoire, "Triggering Condition": "If multiple instances of the same
+  // ability are eligible to initiate, each instance may be used once."
+  let s = ready();
+  give(s, BOUNTY, BOUNTY);
+  const hound = enemy(s, HELLHOUND, { damage: 2 });
+  s = resolve(s, { kind: "enemyDamage", id: hound.id, amount: 1 });
+  assert.equal(s.decision?.title, "Bounty");
+  s = choose(s, "play");
+  assert.equal(s.player.resources, 13);
+  assert.equal(s.decision?.title, "Bounty", "the second copy is offered too");
+  s = choose(s, "play");
+  assert.equal(s.player.resources, 16);
+  assert.equal(s.decision, null);
+  assert.equal(s.player.discard.filter((c) => c.code === BOUNTY).length, 2);
+
+  // Lesson Learned: "Play after an enemy attacks you. Discover 1 clue."
+  let d = ready([C(1)]);
+  give(d, C(22), C(22));
+  d.player.flags.daniela = true;
+  d = attackedBy(d, enemy(d, CANTOR));
+  assert.equal(d.decision?.title, "Lesson Learned");
+  d = choose(d, "play");
+  assert.equal(d.decision?.title, "Lesson Learned");
+  d = choose(d, "play");
+  assert.equal(d.player.clues, 2);
+  assert.equal(d.player.resources, 8);
+  assert.equal(d.decision, null);
+
+  // “Look what I found!”: "Play after you fail a skill test by 2 or less
+  // while investigating. Discover 2 clues at your location."
+  let l = ready([C(1)], ["-2"]);
+  give(l, C(78), C(78));
+  l.locations.find((x) => x.code === l.player.location)!.clues = 5;
+  l = step(l, { type: "act", kind: "investigate" });
+  l = finishTest(l);
+  assert.equal(l.decision?.title, "Look what I found!");
+  l = choose(l, "play");
+  assert.equal(l.decision?.title, "Look what I found!");
+  l = choose(l, "play");
+  assert.equal(l.player.clues, 4);
+  assert.equal(l.decision, null);
+
+  // Gather Intel: "Play when an enemy enters your location. Draw 2 cards."
+  let g = ready([C(4)]);
+  give(g, C(36), C(36));
+  g = resolve(g, { kind: "revelation", code: HELLHOUND });
+  assert.equal(g.decision?.title, "Gather Intel");
+  g = choose(g, "play");
+  assert.equal(g.decision?.title, "Gather Intel");
+  g = choose(g, "play");
+  assert.equal(g.player.hand.length, 4, "two cards for each copy");
+  assert.equal(g.player.resources, 8);
+});
+
+test("“Make ’em sing” finds its clue before the Black Chamber Operative reacts to the evasion", () => {
+  // The Operative: "Forced - After you evade Black Chamber Operative: Place 1
+  // of your clues on your location. If you cannot, this enemy readies, engages
+  // you, and makes an immediate attack." The evasion and the clue are one
+  // effect, so Tommy holds the clue when that ability resolves.
+  let s = ready([TOMMY, C(7)]);
+  const [sing] = give(s, SING);
+  const operative = enemy(s, C(9), { owner: C(7), engagedWith: C(7) });
+  const here = () => s.locations.find((l) => l.code === s.player.location)!;
+  const clues = here().clues;
+  assert.equal(s.player.clues, 0);
+  s = step(s, { type: "play", id: sing.id });
+  assert.equal(s.test!.difficulty, 2);
+  s = finishTest(s);
+  assert.equal(s.player.code, TOMMY);
+  assert.deepEqual(
+    [s.player.damage, s.player.horror],
+    [0, 0],
+    "the Operative does not attack",
+  );
+  assert.equal(s.player.clues, 0, "the clue he found is placed back");
+  assert.equal(here().clues, clues);
+  const evaded = foe(s, operative)!;
+  assert.equal(evaded.exhausted, true);
+  assert.equal(evaded.engaged, false);
+});
+
+test("Service Revolver follows the attacker to another location", () => {
+  // Grimoire FAQ: the reaction targets the enemy that attacked, "allowing
+  // them to attack even an enemy that is presently at a different location".
+  let s = ready();
+  equip(s, REVOLVER);
+  s.locations.find((l) => l.code === C(117))!.active = true;
+  const hound = enemy(s, HELLHOUND, {
+    location: C(117),
+    engaged: false,
+    engagedWith: undefined,
+  });
+  s = resolve(s, { kind: "attack", id: hound.id });
+  assert.equal(s.decision?.title, "Service Revolver");
+  s = choose(s, "fire");
+  s = finishTest(s);
+  assert.equal(foe(s, hound)!.damage, 2);
+  assert.equal(foe(s, hound)!.location, C(117));
+});
+
+test("Becky does not ask about retaliate when the target is exhausted", () => {
+  let s = ready();
+  const becky = equip(s, BECKY);
+  const cantor = enemy(s, CANTOR, { exhausted: true, engaged: false });
+  s = step(s, {
+    type: "act",
+    kind: "fight",
+    target: cantor.id,
+    source: becky.id,
+  });
+  assert.equal(s.decision, null);
+  assert.equal(s.test!.bonus, 2);
 });
