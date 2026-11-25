@@ -12,9 +12,14 @@
       "code": "60251",
       "product": "car",
       "deck": "Carolyn Fern Starter Deck"
+    },
+    {
+      "code": "60351",
+      "product": "and",
+      "deck": "André Patel Starter Deck"
     }
   ],
-  "count": 38,
-  "sha256": "df3161f27e39dfb5785275ffdd359422ac0f30eaf36a8acc9d4a0788ec2c5aeb",
+  "count": 59,
+  "sha256": "c0d9e47b7693382cffc9885e6688daf2c1c4be447cb80bf7c4e92dddbc97c74f",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

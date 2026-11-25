@@ -30,7 +30,11 @@ test("a class team is the class's own investigator, then the one who takes its c
       { code: "60251" },
       { code: "12007", guestLevel: 2 },
     ],
-    rogue: [{ code: "12007" }, { code: "12010", guestLevel: 2 }],
+    rogue: [
+      { code: "12007" },
+      { code: "60351" },
+      { code: "12010", guestLevel: 2 },
+    ],
     mystic: [{ code: "12010" }, { code: "12013", guestLevel: 2 }],
     survivor: [{ code: "12013" }, { code: "12001", guestLevel: 2 }],
   });

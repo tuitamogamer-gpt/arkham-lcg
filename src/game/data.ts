@@ -67,6 +67,20 @@ export const CAROLYN_DECK = [
     c,
   ]),
 ];
+// André Patel investigator deck: Know the Exit, Know the Line, Know the
+// Scene, Weight of the World and the supplied basic weakness Unaware, then two
+// copies of each of the fifteen level 0 cards. 35 cards.
+export const ANDRE_DECK = [
+  "60352",
+  "60353",
+  "60354",
+  "60355",
+  "60356",
+  ...Array.from({ length: 15 }, (_, i) => String(60357 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -77,6 +91,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "12013": ISABELLE_DECK,
     "60151": TOMMY_DECK,
     "60251": CAROLYN_DECK,
+    "60351": ANDRE_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -87,6 +102,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "12013",
   "60151",
   "60251",
+  "60351",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

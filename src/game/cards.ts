@@ -5,7 +5,8 @@ import type { Asset, Skill, Test } from "./types";
 // card effects still live in the engine; these tables describe the common
 // archetypes so that a new weapon, tool, boost or ally is data, not code.
 
-export type UsesKind = "ammo" | "charges" | "supplies" | "secrets";
+export type UsesKind =
+  "ammo" | "charges" | "supplies" | "secrets" | "renown" | "rumors";
 
 export interface WeaponScript {
   skill: Skill;
@@ -17,7 +18,13 @@ export interface WeaponScript {
   damage?: "always" | "attackedThisTurn" | "targetExhausted";
   /** Card-specific follow-up handled by the engine. */
   ability?:
-    "machete" | "bottle" | "cleaver" | "cosmicFlame" | "twin45" | "becky";
+    | "machete"
+    | "bottle"
+    | "cleaver"
+    | "cosmicFlame"
+    | "twin45"
+    | "becky"
+    | "cane";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
 }
@@ -63,6 +70,8 @@ export const WEAPONS: Record<string, WeaponScript> = {
     damage: "always",
     reactionOnly: true,
   },
+  // André Patel's Polished Cane adds agility to combat.
+  "60363": { skill: "combat", bonus: 0, ability: "cane" },
 };
 /** Weapons with a Fight action the investigator can take on their turn. */
 export const isWeapon = (code: string) =>
@@ -90,7 +99,8 @@ export interface ToolScript {
     | "thievesKit"
     | "flashlight"
     | "secondSight"
-    | "chronicle";
+    | "chronicle"
+    | "lockpicks";
   cost: string;
   effect: string;
   counter?: string;
@@ -160,6 +170,16 @@ TOOLS["60255"] = {
     "The first card you commit gains a wild icon. On success, you may take 1 horror to discover 1 additional clue.",
   counter: "secrets",
 };
+// André Patel's deck: Lockpicks adds agility to intellect.
+TOOLS["60361"] = {
+  skill: "intellect",
+  bonus: 0,
+  exhausts: true,
+  ability: "lockpicks",
+  cost: "1 action · exhaust this card",
+  effect:
+    "Add your agility to your intellect. If you do not succeed by at least 2, discard Lockpicks.",
+};
 export const isTool = (code: string) => code in TOOLS;
 
 export interface BoostScript {
@@ -218,12 +238,18 @@ export const REMOVABLE_THREATS = new Set([
   "60154",
 ]);
 /** Supply assets discarded when their last supply is spent. */
-export const DISCARD_WHEN_EMPTY = new Set([C(73), C(74)]);
+export const DISCARD_WHEN_EMPTY = new Set([
+  C(73),
+  C(74),
+  "60357",
+  "60358",
+  "60359",
+]);
 export const HAND_SIZE_BONUS: Record<string, number> = { [C(32)]: 2 };
 export const usesKind = (code: string): UsesKind | undefined =>
   WEAPONS[code]?.uses ||
   TOOLS[code]?.uses ||
-  (/Uses \(\d+ (ammo|charges|supplies|secrets)\)/.exec(
+  (/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors)\)/.exec(
     card(code)?.text || "",
   )?.[1] as UsesKind | undefined);
 export const printedUses = (code: string) =>
@@ -236,6 +262,7 @@ export const REACTION_EVENTS = new Set([
   C(65),
   "60161",
   "60165",
+  "60368",
 ]);
 /** Events that stay in play attached to a Firearm asset the player controls. */
 export const FIREARM_UPGRADES = new Set(["60162", "60163"]);

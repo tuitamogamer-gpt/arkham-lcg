@@ -57,13 +57,16 @@ export function ExpandedPlay({
   const [coverage, setCoverage] = useState(false);
   const [epic, setEpic] = useState(false);
   const [setupView, setSetupView] = useState<"new" | "saved" | null>(null);
-  const [companionSession, setCompanionSession] = useState<CompanionSession | null>(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const gameId = params.get("investigation");
-    const seatId = params.get("seat");
-    const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-    return gameId && uuid.test(gameId) && (!seatId || uuid.test(seatId)) ? { gameId, ...(seatId ? { seatId } : {}) } : null;
-  });
+  const [companionSession, setCompanionSession] =
+    useState<CompanionSession | null>(() => {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      const gameId = params.get("investigation");
+      const seatId = params.get("seat");
+      const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+      return gameId && uuid.test(gameId) && (!seatId || uuid.test(seatId))
+        ? { gameId, ...(seatId ? { seatId } : {}) }
+        : null;
+    });
   useEffect(() => {
     onTableOpen?.(!!companionSession);
     return () => onTableOpen?.(false);
@@ -195,12 +198,22 @@ export function ExpandedPlay({
     setFrameVersion((version) => version + 1);
   };
   const showSetup = (mode: "new" | "saved") => {
-    setFrame(null); setEpic(false); setCoverage(false); setSetupView(mode);
+    setFrame(null);
+    setEpic(false);
+    setCoverage(false);
+    setSetupView(mode);
   };
   const openInvestigation = (session: CompanionSession) => {
     setCompanionSession(session);
-    const hash = new URLSearchParams({ investigation: session.gameId, ...(session.seatId ? { seat: session.seatId } : {}) });
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${hash}`);
+    const hash = new URLSearchParams({
+      investigation: session.gameId,
+      ...(session.seatId ? { seat: session.seatId } : {}),
+    });
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}#${hash}`,
+    );
     window.scrollTo({ top: 0, behavior: "instant" });
   };
   const importDeck = async () => {
@@ -238,15 +251,22 @@ export function ExpandedPlay({
       );
     }
   };
-  if (companionSession) return <CompanionTable
-    session={companionSession}
-    inspect={inspect}
-    onHome={() => {
-      setCompanionSession(null);
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-      showSetup("saved");
-    }}
-  />;
+  if (companionSession)
+    return (
+      <CompanionTable
+        session={companionSession}
+        inspect={inspect}
+        onHome={() => {
+          setCompanionSession(null);
+          window.history.replaceState(
+            null,
+            "",
+            `${window.location.pathname}${window.location.search}`,
+          );
+          showSetup("saved");
+        }}
+      />
+    );
   return (
     <section
       className={`expanded-play ${frame && !coverage ? "table-open" : "page-content"}`}
@@ -354,7 +374,15 @@ export function ExpandedPlay({
                 does not certify every card interaction or guarantee that every
                 scenario in a product is implemented.
               </p>
-              <p><a href="/data/support-coverage.json" target="_blank" rel="noreferrer">View recorded content and test coverage</a></p>
+              <p>
+                <a
+                  href="/data/support-coverage.json"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View recorded content and test coverage
+                </a>
+              </p>
               <label>
                 Find a product
                 <input
@@ -389,13 +417,15 @@ export function ExpandedPlay({
                   })}
               </ul>
             </div>
-          ) : setupView ? <CompanionSetup mode={setupView} onOpen={openInvestigation} /> : epic ? (
-              <EpicLobby
-                status={status}
-                deck={deck}
-                deckValid={!!validation?.valid && unavailable.length === 0}
-                onOpen={openInvestigation}
-              />
+          ) : setupView ? (
+            <CompanionSetup mode={setupView} onOpen={openInvestigation} />
+          ) : epic ? (
+            <EpicLobby
+              status={status}
+              deck={deck}
+              deckValid={!!validation?.valid && unavailable.length === 0}
+              onOpen={openInvestigation}
+            />
           ) : frame ? (
             <iframe
               key={`${frame}:${frameVersion}`}

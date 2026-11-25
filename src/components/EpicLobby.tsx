@@ -32,7 +32,9 @@ export function EpicLobby({
   const [name, setName] = useState("The Labyrinths of Lunacy");
   const [counts, setCounts] = useState([1, 1, 1]);
   const [eraDifficulties, setEraDifficulties] = useState([
-    "Standard", "Standard", "Standard",
+    "Standard",
+    "Standard",
+    "Standard",
   ]);
   const [events, setEvents] = useState<{ id: string; name: string }[]>([]);
   const [event, setEvent] = useState<EpicEvent | null>(null);
@@ -184,9 +186,13 @@ export function EpicLobby({
                   <select
                     aria-label={`${label} difficulty`}
                     value={eraDifficulties[index]}
-                    onChange={(e) => setEraDifficulties((old) => old.map(
-                      (value, i) => i === index ? e.target.value : value,
-                    ))}
+                    onChange={(e) =>
+                      setEraDifficulties((old) =>
+                        old.map((value, i) =>
+                          i === index ? e.target.value : value,
+                        ),
+                      )
+                    }
                   >
                     {["Easy", "Standard", "Hard", "Expert"].map((value) => (
                       <option key={value}>{value}</option>
@@ -217,7 +223,9 @@ export function EpicLobby({
                   groups: labels.map((label, i) => ({
                     name: label,
                     playerCount: counts[i],
-                    ...(scenarioId === "87001" ? { groupDifficulty: eraDifficulties[i] } : {}),
+                    ...(scenarioId === "87001"
+                      ? { groupDifficulty: eraDifficulties[i] }
+                      : {}),
                   })),
                 });
                 setEvent(created);

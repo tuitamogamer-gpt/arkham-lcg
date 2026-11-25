@@ -84,6 +84,8 @@ export interface Enemy extends Instance {
   engagedWith?: string;
   skipReady?: boolean;
   owner?: string;
+  /** Pay Your Dues: aloof until the end of the round. */
+  aloof?: boolean;
 }
 export interface Location {
   code: string;
@@ -146,6 +148,8 @@ export interface Test {
   variant?: string;
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
   ignoreRetaliate?: boolean;
+  /** Resources spent on "Watch this!", by committed card id. */
+  wagers?: Record<string, number>;
 }
 export interface PlayerWindow {
   timing: "phase" | "turn" | "beforeCommit" | "beforeToken";

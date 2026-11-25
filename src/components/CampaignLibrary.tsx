@@ -52,7 +52,7 @@ export function CampaignLibrary({
           <span className="eyebrow">PLAYABLE IN YOUR BROWSER</span>
           <h2>Spreading Flames</h2>
           <p>
-            Lead 1–3 investigators with seven official starter decks. Your
+            Lead 1–3 investigators with eight official starter decks. Your
             progress saves on this device; export a backup from Settings &amp;
             saves to move it.
           </p>

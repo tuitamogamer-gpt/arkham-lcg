@@ -159,7 +159,7 @@ export function fastOptions(s: GameState): FastOption[] {
       if (!canPlay(view, c.id))
         add(
           c.id,
-          `Play ${card(c.code).name} · ${card(c.code).cost || 0} resource${card(c.code).cost === 1 ? "" : "s"}`,
+          `Play ${card(c.code).name} · ${playCost(c.code)} resource${playCost(c.code) === 1 ? "" : "s"}`,
           { type: "play", id: c.id },
         );
     for (const en of s.enemies)
@@ -205,6 +205,21 @@ export function fastOptions(s: GameState): FastOption[] {
           `Custom Grip · return ${card(p.assets.find((x) => x.id === a.attachedTo)?.code || a.code).name} to your hand`,
           { type: "act", kind: "customGrip", target: a.id },
         );
+    // Center Stage: "During a skill test, spend 1 renown and exhaust Center
+    // Stage: You get +1 skill value for each action you have spent this round."
+    if (t && s.window.actor === p.code)
+      for (const a of p.assets)
+        if (
+          a.code === "60357" &&
+          !a.exhausted &&
+          a.uses > 0 &&
+          Number(p.flags.spent || 0) > 0
+        )
+          add(
+            `stage:${a.id}`,
+            `Center Stage · +${Number(p.flags.spent)} skill value · 1 renown`,
+            { type: "act", kind: "centerStage", target: a.id },
+          );
     // Police Dog: "During an attack or investigation at your location,
     // exhaust Police Dog: The performing investigator gets +1 skill value."
     if (t && ["fight", "investigate"].includes(t.kind))
@@ -398,6 +413,10 @@ function timingEligible(s: GameState, g: TimingGroup) {
     case "privatePractice":
     case "psychBoost":
       return !!a && !a.exhausted;
+    case "andre":
+      return p.code === "60351" && !p.flags.andre;
+    case "noses":
+      return p.hand.some((c) => c.code === "60368") && p.resources >= 2;
     default:
       return true;
   }
@@ -533,6 +552,44 @@ const handCard = (s: GameState, id?: string) =>
   s.player.hand.find((c) => c.id === id);
 function asset(s: GameState, id?: string) {
   return s.player.assets.find((a) => a.id === id);
+}
+/** The elder sign's printed modifier for each investigator. */
+const elderValue = (code: string) =>
+  code === C(7) ? 0 : code === "60351" ? 2 : 1;
+/** A play cost; X costs (printed as -2) are paid when the card resolves. */
+export const playCost = (code: string) => Math.max(0, card(code).cost || 0);
+/** "A skill test on a scenario card": a location, an encounter card, an
+ * enemy from the encounter deck, an act or an agenda (Grimoire, "Card
+ * Types"). Player weaknesses are player cards. */
+function scenarioTest(s: GameState, t: Test) {
+  const target = activeEnemy(s, t.target);
+  if (target) return !!card(target.code).encounter_code;
+  if (t.target && card(t.target)?.type_code === "location") return true;
+  if (t.source === "agenda1" || t.source === "agenda2") return true;
+  return !!(t.source && card(t.source)?.encounter_code);
+}
+/** Pay Your Dues: non-Elite enemies here whose remaining health is payable. */
+const duesTargets = (s: GameState) =>
+  s.enemies.filter(
+    (en) =>
+      en.location === s.player.location &&
+      !card(en.code).traits?.includes("Elite") &&
+      enemyHealth(s, en) - en.damage <= s.player.resources,
+  );
+/** Each location of the shortest path from here to another location. */
+function pathTo(s: GameState, to: string) {
+  const steps: string[] = [];
+  let at = s.player.location;
+  for (let n = 0; at !== to && n < 10; n++) {
+    const left = distance(s, at, to);
+    const next = availableConnections(s, at).find(
+      (c) => distance(s, c, to) === left - 1,
+    );
+    if (!next) break;
+    steps.push(next);
+    at = next;
+  }
+  return steps;
 }
 /** Restrained: "Attached enemy cannot ready." */
 const restrained = (s: GameState, enemyId: string) =>
@@ -844,6 +901,8 @@ const REACTIONS = new Set([
   "psychBoost",
   "studentHeal",
   "archivistSearch",
+  "andre",
+  "noses",
 ]);
 function discardable(s: GameState) {
   return s.player.hand.filter((c) => !card(c.code).subtype_code);
@@ -2454,9 +2513,17 @@ function drain(s: GameState) {
         const c = handCard(s, e.id);
         if (!c) break;
         if (
-          [C(3), C(103), C(104), C(12), C(102), "60154", "60253"].includes(
-            c.code,
-          )
+          [
+            C(3),
+            C(103),
+            C(104),
+            C(12),
+            C(102),
+            "60154",
+            "60253",
+            "60355",
+            "60356",
+          ].includes(c.code)
         ) {
           removeHand(s, c.id, false);
           s.player.threats.push(c.code);
@@ -2826,7 +2893,7 @@ function drain(s: GameState) {
         break;
       case "engagement":
         for (const en of s.enemies) {
-          if (en.exhausted || en.engaged) continue;
+          if (en.exhausted || en.engaged || en.aloof) continue;
           let targets = survivors(s).filter((p) => p.location === en.location);
           if (en.code === C(9))
             targets = targets.filter((p) => p.code === C(7));
@@ -3995,7 +4062,14 @@ function drain(s: GameState) {
           s,
           eff("engagement"),
           ...survivors(s).map((p) => eff("draw", { actor: p.code })),
-          ...survivors(s).map((p) => eff("gain", { amount: 1, actor: p.code })),
+          ...survivors(s).map((p) =>
+            eff("gain", {
+              // Marcus Sengstacke: "You gain 1 additional resource during the
+              // upkeep phase."
+              amount: 1 + p.assets.filter((a) => a.code === "60362").length,
+              actor: p.code,
+            }),
+          ),
           ...survivors(s).map((p) => eff("handLimit", { actor: p.code })),
           eff("roundEnd", { actor: "scenario" }),
         );
@@ -4087,6 +4161,8 @@ function drain(s: GameState) {
           p.turnEnded = false;
           p.turnStarted = false;
         }
+        // Pay Your Dues: aloof "until the end of the round".
+        for (const en of s.enemies) delete en.aloof;
         s.locations.forEach((l) => (l.reduction = 0));
         s.phase = "mythos";
         focus(s, s.leadInvestigator);
@@ -4242,6 +4318,197 @@ function drain(s: GameState) {
           ],
         );
         break;
+      // ——— André Patel's deck ———
+      case "andre":
+        if (s.player.code === "60351" && !s.player.flags.andre)
+          choice(
+            s,
+            "André Patel",
+            "You succeeded by 2 or more during your turn. You may take an additional action this turn (once per round).",
+            [
+              option("action", "Take an additional action", [
+                eff("flag", { source: "andre" }),
+                eff("extraAction"),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      case "extraAction":
+        s.player.actions++;
+        log(
+          s,
+          `${card(s.player.code).name} may take an additional action.`,
+          "good",
+        );
+        break;
+      case "ringOffer": {
+        const ring = asset(s, e.id);
+        if (ring && !ring.exhausted && ring.uses > 0)
+          choice(
+            s,
+            "Extravagant Ring",
+            "You would succeed. Spend 1 renown and exhaust Extravagant Ring to get +2 skill value for this test.",
+            [
+              option("boost", "Spend 1 renown · +2 skill value", [
+                eff("ringBoost", { id: ring.id }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      }
+      case "ringBoost": {
+        e.code = "60360";
+        const ring = asset(s, e.id);
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!ring || !suspended) break;
+        ring.uses--;
+        ring.exhausted = true;
+        (suspended.data!.test as Test).bonus += 2;
+        log(s, "Extravagant Ring: +2 skill value for this test.");
+        break;
+      }
+      case "unaware": {
+        e.code = "60356";
+        s.player.flags.unaware = true;
+        resetEncounter(s);
+        const top = s.encounterDeck[0];
+        if (!top) break;
+        front(
+          s,
+          eff("encounter"),
+          ...(card(top).type_code === "enemy"
+            ? [eff("removeThreat", { code: "60356" })]
+            : []),
+        );
+        break;
+      }
+      case "marcus":
+        e.code = "60362";
+        if (asset(s, e.id))
+          front(
+            s,
+            eff("applyDamage", {
+              source: "60362",
+              data: { allocations: { [e.id!]: { damage: 0, horror: 1 } } },
+            }),
+          );
+        break;
+      case "caneEvade": {
+        const cane = asset(s, e.id),
+          en = activeEnemy(s, e.target);
+        if (
+          cane &&
+          !cane.exhausted &&
+          en &&
+          !card(en.code).traits?.includes("Elite")
+        )
+          choice(
+            s,
+            "Polished Cane",
+            `You succeeded by 2 or more. Exhaust Polished Cane to automatically evade ${card(en.code).name}?`,
+            [
+              option("evade", "Exhaust · evade", [
+                eff("exhaust", { id: cane.id }),
+                eff("evadeEnemy", { id: en.id }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      }
+      case "sweepMove":
+        if ((e.amount || 0) > 0 && location(s).clues === 0)
+          choice(
+            s,
+            "Clean Sweep",
+            "You discovered the last clue at your location. You may move to a connecting location.",
+            [
+              ...availableConnections(s).map((c) =>
+                option(c, `Move to ${card(c).name}`, [
+                  eff("move", { target: c }),
+                ]),
+              ),
+              option("stay", "Stay here", []),
+            ],
+          );
+        break;
+      case "noses": {
+        const c = s.player.hand.find((c) => c.code === "60368");
+        if (!c || s.player.resources < 2) break;
+        const play = (target: string) => [
+          eff("payEvent", { id: c.id, amount: 2 }),
+          eff("discover", { amount: 1, target }),
+          eff("finishLimbo", { data: { ids: [c.id] } }),
+          eff("noses", { amount: e.amount }),
+        ];
+        const nearby =
+          (e.amount || 0) >= 2
+            ? availableConnections(s).filter((l) => {
+                const at = s.locations.find((x) => x.code === l)!;
+                return at.revealed && at.clues > 0;
+              })
+            : [];
+        if (!location(s).clues && !nearby.length) break;
+        choice(
+          s,
+          "Right Under Their Noses",
+          "You evaded an enemy. Pay 2 resources to discover 1 clue at your location, or at a connecting location if you succeeded by 2 or more.",
+          [
+            ...(location(s).clues
+              ? [
+                  option(
+                    "here",
+                    "Play · discover 1 clue here",
+                    play(s.player.location),
+                  ),
+                ]
+              : []),
+            ...nearby.map((l) =>
+              option(l, `Play · discover 1 clue at ${card(l).name}`, play(l)),
+            ),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "dues": {
+        e.code = "60365";
+        const en = activeEnemy(s, e.target);
+        if (!en) break;
+        const x = enemyHealth(s, en) - en.damage;
+        spend(s, x);
+        en.engaged = false;
+        delete en.engagedWith;
+        en.aloof = true;
+        log(
+          s,
+          `Pay Your Dues: ${x} resource${x === 1 ? "" : "s"}. ${card(en.code).name} disengages and is aloof until the end of the round.`,
+        );
+        front(s, eff("discover", { amount: 1 }));
+        break;
+      }
+      case "grapevineMove": {
+        const en = activeEnemy(s, e.target);
+        if (!en) break;
+        front(
+          s,
+          ...pathTo(s, en.location).map((c) => eff("move", { target: c })),
+          eff("engageEnemy", { id: en.id }),
+        );
+        break;
+      }
+      case "engageEnemy": {
+        const en = activeEnemy(s, e.id);
+        if (en && en.location === s.player.location) {
+          en.engaged = true;
+          en.engagedWith = s.player.code;
+          log(s, `Engaged ${card(en.code).name}.`);
+          front(s, eff("hunterInstinct"));
+        }
+        break;
+      }
       // ——— Carolyn Fern's deck ———
       case "carolyn":
         if (s.player.code === "60251" && !s.player.flags.carolyn)
@@ -4579,7 +4846,8 @@ function drain(s: GameState) {
       }
       case "chooseFightTarget": {
         const here = s.enemies.filter(
-          (en) => en.location === s.player.location,
+          (en) =>
+            en.location === s.player.location && (!en.aloof || en.engaged),
         );
         const fight = (id: string) => [
           eff("eventFight", {
@@ -5252,6 +5520,8 @@ function startFight(
     bonus,
   );
   if (ignoreRetaliate) test.ignoreRetaliate = true;
+  // Polished Cane: "Add your agility to your combat for this attack."
+  if (weapon?.ability === "cane") test.addedSkill = "agility";
 }
 function perform(s: GameState, e: Effect) {
   const target = e.target,
@@ -5282,7 +5552,7 @@ function perform(s: GameState, e: Effect) {
         if (tool.spendOnUse && a.uses > 0) a.uses--;
         if (tool.exhausts) a.exhausted = true;
       }
-      testStart(
+      const test = testStart(
         s,
         "investigate",
         tool && tool.skill !== "choice" ? tool.skill : "intellect",
@@ -5292,6 +5562,8 @@ function perform(s: GameState, e: Effect) {
         source,
         tool?.bonus || 0,
       );
+      // Lockpicks: "Add your agility to your intellect for this test."
+      if (tool?.ability === "lockpicks") test.addedSkill = "agility";
       break;
     }
     case "fight": {
@@ -5333,7 +5605,7 @@ function perform(s: GameState, e: Effect) {
           source,
           source === "cracks"
             ? Math.min(3, s.player.clues)
-            : source === "60262"
+            : source === "60262" || source === "60366"
               ? 2
               : 0,
         );
@@ -5438,6 +5710,26 @@ function perform(s: GameState, e: Effect) {
           option(c.id, card(c.code).name, [eff("recover", { id: c.id })]),
         ),
       );
+      break;
+    }
+    case "fame": {
+      // Fame: "Spend 1 renown: Parley. Gain 2 resources."
+      const a = asset(s, target);
+      if (!a) break;
+      s.player.resources += 2;
+      log(s, "Fame: gain 2 resources.", "good");
+      useSupply(s, a);
+      break;
+    }
+    case "grapevine": {
+      // The Grapevine: "Spend 1 rumor and exhaust: Parley. Choose an enemy at a
+      // revealed location up to 2 connections away. Move (one location at a
+      // time) along the shortest path to that enemy's location and engage it."
+      const a = asset(s, target);
+      if (!a) break;
+      a.exhausted = true;
+      useSupply(s, a);
+      front(s, eff("grapevineMove", { target: source }));
       break;
     }
     case "psychology": {
@@ -5751,6 +6043,65 @@ function perform(s: GameState, e: Effect) {
         case "60266":
           front(s, eff("truthsCost", { data: { ids: [] } }));
           break;
+        case "60364":
+          testStart(
+            s,
+            "investigate",
+            "intellect",
+            Math.max(
+              0,
+              (card(s.player.location).shroud || 0) - location(s).reduction,
+            ),
+            "Clean Sweep",
+            s.player.location,
+            "60364",
+            2,
+          );
+          break;
+        case "60365": {
+          const fits = duesTargets(s);
+          const pay = (id: string) => [eff("dues", { target: id })];
+          if (fits.length === 1) front(s, ...pay(fits[0].id));
+          else
+            choice(
+              s,
+              "Pay Your Dues",
+              "Choose a non-Elite enemy at your location. X is its remaining health.",
+              fits.map((en) =>
+                option(
+                  en.id,
+                  `${card(en.code).name} · X = ${enemyHealth(s, en) - en.damage}`,
+                  pay(en.id),
+                ),
+              ),
+            );
+          break;
+        }
+        case "60366": {
+          const ens = engaged(s);
+          const evade = (id: string) => [
+            eff("perform", { title: "evade", target: id, source: "60366" }),
+          ];
+          if (ens.length === 1) front(s, ...evade(ens[0].id));
+          else
+            choice(
+              s,
+              "Quick Exit",
+              "Choose an engaged enemy to evade.",
+              ens.map((en) => option(en.id, card(en.code).name, evade(en.id))),
+            );
+          break;
+        }
+        case "60367":
+          front(
+            s,
+            eff("chooseFightTarget", {
+              source: "60367",
+              skill: "combat",
+              amount: 2,
+            }),
+          );
+          break;
         case "60166":
           testStart(
             s,
@@ -5865,6 +6216,25 @@ export function canAct(
     // "During your turn, except during an action."
     if (s.window?.test) return "Custom Grip cannot be used during an action.";
   }
+  if (kind === "fame") {
+    const a = asset(s, target);
+    if (!a || a.code !== "60358") return "Choose your Fame.";
+    if (a.uses <= 0) return "Fame has no renown left.";
+    if (!s.enemies.some((en) => en.location === s.player.location))
+      return "Fame needs an enemy at your location.";
+  }
+  if (kind === "grapevine") {
+    const a = asset(s, target);
+    if (!a || a.code !== "60359") return "Choose your Grapevine.";
+    if (a.exhausted) return "The Grapevine is exhausted.";
+    if (a.uses <= 0) return "The Grapevine has no rumors left.";
+    const en = activeEnemy(s, source);
+    if (!en) return "Choose an enemy.";
+    if (!s.locations.find((l) => l.code === en.location)?.revealed)
+      return "That enemy is not at a revealed location.";
+    if (distance(s, s.player.location, en.location) > 2)
+      return "That enemy is more than 2 connections away.";
+  }
   if (["psychology", "scroll", "occultRecords"].includes(kind)) {
     const a = asset(s, target);
     const code = {
@@ -5956,6 +6326,10 @@ export function canAct(
       )
     )
       return "That enemy is at another location.";
+    // Aloof: "An investigator cannot attack an aloof enemy while that enemy
+    // is not engaged."
+    if (kind === "fight" && en.aloof && !en.engaged)
+      return "This enemy is aloof: it cannot be attacked unless it is engaged.";
     if (
       kind === "evade" &&
       (!en.engaged || (en.engagedWith && en.engagedWith !== s.player.code))
@@ -5974,6 +6348,8 @@ export function canAct(
     if (kind === "fight" && source) {
       const a = asset(s, source);
       if (!a || !WEAPONS[a.code]) return "Choose a weapon.";
+      if (en.aloof && !en.engaged)
+        return "This enemy is aloof: it cannot be attacked unless it is engaged.";
       if (WEAPONS[a.code].reactionOnly)
         return `${card(a.code).name} only fires after an enemy attacks you.`;
       if (WEAPONS[a.code].uses === "ammo" && a.uses <= 0)
@@ -6036,7 +6412,7 @@ export function canAct(
   return null;
 }
 /** Events whose play is an Evade action. */
-const EVADE_EVENTS = new Set([C(37), C(79), "60262"]);
+const EVADE_EVENTS = new Set([C(37), C(79), "60262", "60366"]);
 /** Trish's additional action "can only be used to evade": the basic action or
  * a card with the bold Evade designator. It is spent on the first such action
  * of her turn. */
@@ -6070,7 +6446,7 @@ export function canPlay(s: GameState, id: string): string | null {
     return "This event will be offered automatically at its reaction window.";
   if (!["asset", "event"].includes(def.type_code))
     return "This card cannot be played.";
-  if (s.player.resources < (def.cost || 0)) return "Not enough resources.";
+  if (s.player.resources < playCost(c.code)) return "Not enough resources.";
   const fast = def.text?.startsWith("Fast.");
   if (inWindow && (!fast || (!ownTurn(s) && !ANY_WINDOW_EVENTS.has(c.code))))
     return "This Fast card may only be played during your turn.";
@@ -6110,6 +6486,17 @@ export function canPlay(s: GameState, id: string): string | null {
     return "No engaged enemy to evade.";
   if (c.code === "60263" && location(s).clues === 0)
     return "No clue on your location.";
+  if (c.code === "60365" && !duesTargets(s).length)
+    return "No non-Elite enemy here whose remaining health you can pay.";
+  if (c.code === "60366" && !engaged(s).length)
+    return "No engaged enemy to evade.";
+  if (
+    c.code === "60367" &&
+    !s.enemies.some(
+      (en) => en.location === s.player.location && (!en.aloof || en.engaged),
+    )
+  )
+    return "No enemy at your location to attack.";
   if (
     c.code === C(52) &&
     !s.player.hand.some(
@@ -6165,11 +6552,28 @@ export function commitValue(s: GameState, id: string) {
         card(a.code).type_code === "asset" &&
         hasTrait(a.code, "Item"),
     );
+  // "Commit only to a skill test you are performing."
+  if (["60369", "60371"].includes(c.code) && owner.code !== s.player.code)
+    return 0;
+  const kind = s.test.kind;
+  // André Patel's Know the Exit, Know the Line and Know the Scene.
+  const know =
+    (c.code === "60352" && ["fight", "evade"].includes(kind)) ||
+    (c.code === "60353" && scenarioTest(s, s.test)) ||
+    (c.code === "60354" && ["investigate", "parley"].includes(kind))
+      ? 2
+      : 0;
+  // Easy Street: "gains [wild] for every 3 resources you have (to a maximum
+  // of [wild] [wild] [wild])."
+  const street =
+    c.code === "60369" ? Math.min(3, Math.floor(owner.resources / 3)) : 0;
   return (
     (card(c.code)[`skill_${s.test.skill}`] || 0) +
     (card(c.code).skill_wild || 0) +
     (armed ? 2 : 0) +
-    (chronicle ? 1 : 0)
+    (chronicle ? 1 : 0) +
+    know +
+    street
   );
 }
 export function testValue(s: GameState) {
@@ -6212,7 +6616,7 @@ function reveal(s: GameState) {
     t.tokens.push(token);
     if (token === "auto_fail") break;
     if (token === "elder_sign") {
-      mod += s.player.code === C(7) ? 0 : 1;
+      mod += elderValue(s.player.code);
       break;
     }
     if (token === "skull") {
@@ -6243,6 +6647,17 @@ function reveal(s: GameState) {
     tokenEffects.push(eff("tommySign"));
   if (t.tokens.includes("elder_sign") && s.player.code === "60251")
     tokenEffects.push(eff("carolynSign"));
+  // André Patel: "+2. Gain 1 resource."
+  if (t.tokens.includes("elder_sign") && s.player.code === "60351")
+    tokenEffects.push(eff("gain", { amount: 1 }));
+  // Extravagant Ring: "When you would succeed at a skill test, spend 1 renown
+  // and exhaust Extravagant Ring: You get +2 skill value for this test."
+  if (t.success) {
+    const ring = s.player.assets.find(
+      (a) => a.code === "60360" && !a.exhausted && a.uses > 0,
+    );
+    if (ring) tokenEffects.push(eff("ringOffer", { id: ring.id }));
+  }
   const a = asset(s, t.source);
   if (
     a &&
@@ -6281,7 +6696,11 @@ function attackDamage(s: GameState, t: Test) {
   // Caustic Reaction: "If you control 2 or more clues, this attack deals +1
   // damage."
   const caustic = t.source === "60261" && s.player.clues >= 2 ? 1 : 0;
-  return 1 + (bonus ? 1 : 0) + caustic + (t.extraDamage || 0);
+  // A Sudden Fall: "If the targeted enemy is exhausted, this attack deals +1
+  // damage."
+  const fall =
+    t.source === "60367" && activeEnemy(s, t.target)?.exhausted ? 1 : 0;
+  return 1 + (bonus ? 1 : 0) + caustic + fall + (t.extraDamage || 0);
 }
 function resolve(s: GameState) {
   const t = s.test!;
@@ -6329,6 +6748,14 @@ function resolve(s: GameState) {
           effects.push(eff("autoEvade"));
         // Stakeout: "If you succeed, heal 1 horror."
         if (t.source === "60166") effects.push(eff("heal", { horror: 1 }));
+        // Clean Sweep: "If you discover the last clue at your location, you
+        // may move to a connecting location."
+        if (t.source === "60364")
+          effects.push(
+            eff("sweepMove", {
+              amount: s.locations.find((l) => l.code === t.target)?.clues || 0,
+            }),
+          );
         break;
       }
       case "fight": {
@@ -6345,16 +6772,34 @@ function resolve(s: GameState) {
         );
         if (a?.code === C(77))
           effects.push(eff("cleaverHeal", { id: t.target }));
+        // Polished Cane: "If this attack succeeds by 2 or more against a
+        // non-Elite enemy, you may exhaust Polished Cane to automatically
+        // evade that enemy."
+        if (a && WEAPONS[a.code]?.ability === "cane" && (t.margin || 0) >= 2)
+          effects.push(eff("caneEvade", { id: a.id, target: t.target }));
         break;
       }
       case "evade": {
         effects.push(
           eff("testEvade", {
             id: t.target,
-            data: { slippery: committed.some((c) => c.code === C(80)) },
+            data: {
+              slippery:
+                committed.some((c) => c.code === C(80)) ||
+                // Quick Exit: "If you succeed by 2 or more and the evaded
+                // enemy is non-Elite, that enemy does not ready during the
+                // next upkeep phase."
+                (t.source === "60366" && (t.margin || 0) >= 2),
+            },
           }),
         );
         if (t.source === "cracks") effects.push(eff("cracksMove"));
+        // Right Under Their Noses: "Play after you successfully evade an enemy."
+        reactions.push(
+          group("Right Under Their Noses", [
+            eff("noses", { amount: t.margin || 0 }),
+          ]),
+        );
         // Unflappable: "If you succeed and you control 2 or more clues, heal 1
         // horror."
         if (t.source === "60262" && s.player.clues >= 2)
@@ -6514,6 +6959,79 @@ function resolve(s: GameState) {
     );
   if (!success && t.kind === "investigate" && Math.abs(t.margin || 0) <= 2)
     reactions.push(group("Look what I found!", [eff("lookFound")]));
+  // André Patel: "After you succeed at a skill test by 2 or more during your
+  // turn: You may take an additional action this turn. (Limit once per round.)"
+  if (
+    success &&
+    (t.margin || 0) >= 2 &&
+    s.player.code === "60351" &&
+    ownTurn(s)
+  )
+    reactions.push(
+      group("André Patel · take an additional action", [eff("andre")]),
+    );
+  for (const c of committed) {
+    // "Watch this!": "If you succeed by 1 or more, gain twice that many
+    // resources."
+    const wager = t.wagers?.[c.id] || 0;
+    if (c.code === "60371" && success && (t.margin || 0) >= 1 && wager)
+      results.push(
+        group(`“Watch this!” · gain ${2 * wager} resources`, [
+          eff("gain", { amount: 2 * wager }),
+        ]),
+      );
+    // Out the Door: "If this skill test fails, that investigator loses 2
+    // resources."
+    if (c.code === "60370" && !success)
+      results.push(
+        group("Out the Door · lose 2 resources", [
+          eff("gain", { amount: -Math.min(2, s.player.resources) }),
+        ]),
+      );
+  }
+  // Lockpicks: "If you do not succeed by at least 2, discard Lockpicks."
+  const picks = asset(s, t.source);
+  if (
+    picks &&
+    TOOLS[picks.code]?.ability === "lockpicks" &&
+    !(success && (t.margin || 0) >= 2)
+  )
+    results.push(
+      group("Lockpicks · discarded", [eff("discardAsset", { id: picks.id })]),
+    );
+  if (!success) {
+    // Weight of the World: "Forced - When you fail a skill test while Weight
+    // of the World is in play, take 1 horror and shuffle it back into your
+    // deck."
+    if (s.player.threats.includes("60355"))
+      results.push(
+        group(
+          "Weight of the World · take 1 horror",
+          [
+            eff("damage", { horror: 1, source: "60355" }),
+            eff("threatToDeck", { code: "60355" }),
+          ],
+          1,
+        ),
+      );
+    // Unaware: "Forced - The first time you fail a skill test during your
+    // turn: Draw the top card of the encounter deck. If that card is an
+    // enemy, discard Unaware."
+    if (
+      s.player.threats.includes("60356") &&
+      ownTurn(s) &&
+      !s.player.flags.unaware
+    )
+      results.push(
+        group("Unaware · draw an encounter card", [eff("unaware")], 1),
+      );
+    // Marcus Sengstacke: "Forced - After you fail a skill test: Deal 1 horror
+    // to Marcus Sengstacke."
+    for (const m of s.player.assets.filter((a) => a.code === "60362"))
+      results.push(
+        group("Marcus Sengstacke · 1 horror", [eff("marcus", { id: m.id })], 1),
+      );
+  }
   // Overconfident: "Forced - After you fail a skill test: Take 1 damage."
   if (!success && s.player.threats.includes("60154"))
     reactions.push(
@@ -6565,7 +7083,7 @@ export function successChance(
   p = s.player,
 ): number {
   const hard = hardDifficulty(s);
-  const elder = p.code === C(7) ? 0 : 1;
+  const elder = elderValue(p.code);
   const passes = (mod: number) => Math.max(0, value + mod) >= difficulty;
   const modifier = (token: string) =>
     token === "elder_sign"
@@ -6675,6 +7193,7 @@ function actionCost(s: GameState, n: number, safe: boolean, isAction = n > 0) {
   const first = s.player.actionsTaken === 0;
   beginTurn(s);
   s.player.actions -= n;
+  if (n > 0) s.player.flags.spent = Number(s.player.flags.spent || 0) + n;
   if (isAction) s.player.actionsTaken++;
   if (n > 0 && !safe && !(has(s, C(115)) && first))
     enqueue(
@@ -6766,7 +7285,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       spend(s, 1);
     } else if (a.type === "play") {
       front(s, eff("perform", { title: "play", target: a.id }));
-      spend(s, card(handCard(s, a.id)!.code).cost || 0);
+      spend(s, playCost(handCard(s, a.id)!.code));
     } else if (a.type === "act" && a.kind === "isabelle") {
       const c = s.player.discard.find((x) => x.id === a.target);
       if (c && window.test) {
@@ -6789,6 +7308,15 @@ function reduceCore(state: GameState, action: Action): GameState {
             ? [eff("damage", { horror: 1, source: C(67) })]
             : []),
         );
+      }
+    } else if (a.type === "act" && a.kind === "centerStage") {
+      const stage = asset(s, a.target);
+      if (stage && window.test) {
+        const bonus = Number(s.player.flags.spent || 0);
+        stage.exhausted = true;
+        window.test.bonus += bonus;
+        log(s, `Center Stage: +${bonus} skill value for this test.`);
+        useSupply(s, stage);
       }
     } else if (a.type === "act" && a.kind === "policeDog") {
       const dog = asset(s, a.target);
@@ -6904,7 +7432,9 @@ function reduceCore(state: GameState, action: Action): GameState {
       // A card whose additional cost was paid cannot be taken back.
       if (
         s.limbo?.some((c) => c.id === action.id && c.returnToDeck) ||
-        committedCard(s, action.id)?.code === C(67)
+        [C(67), "60370", "60371"].includes(
+          committedCard(s, action.id)?.code || "",
+        )
       )
         return state;
       s.test.committed = s.test.committed.filter((id) => id !== action.id);
@@ -6944,6 +7474,33 @@ function reduceCore(state: GameState, action: Action): GameState {
         eff("resumeTest", { actor: s.player.code, data: { test } }),
       );
       drain(s);
+    }
+    // Out the Door: "After Out the Door is committed to a skill test, the
+    // performing investigator gains 2 resources."
+    if (c.code === "60370") {
+      s.player.resources += 2;
+      log(s, `Out the Door: ${card(s.player.code).name} gains 2 resources.`);
+    }
+    // "Watch this!": "As an additional cost to commit "Watch this!" spend up
+    // to 3 resources."
+    if (c.code === "60371" && s.test && s.player.resources > 0) {
+      const test = s.test;
+      s.test = null;
+      choice(
+        s,
+        "“Watch this!”",
+        "Spend up to 3 resources. If you succeed by 1 or more, gain twice that many.",
+        Array.from({ length: Math.min(3, s.player.resources) + 1 }, (_, n) =>
+          option(String(n), n ? `Spend ${n}` : "Spend nothing", [
+            eff("gain", { amount: -n }),
+            eff("resumeTest", {
+              data: {
+                test: { ...test, wagers: { ...test.wagers, [c.id]: n } },
+              },
+            }),
+          ]),
+        ),
+      );
     }
     if (late) refreshTest(s);
     return s;
@@ -7005,7 +7562,7 @@ function reduceCore(state: GameState, action: Action): GameState {
     const fast = !!d.text?.startsWith("Fast.");
     const free = !fast && bonusEvade(s, c.code);
     if (free) s.player.flags.extraEvade = true;
-    spend(s, d.cost || 0);
+    spend(s, playCost(c.code));
     actionCost(
       s,
       fast || free ? 0 : 1,
@@ -7022,6 +7579,9 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60262",
           "60265",
           "60266",
+          "60365",
+          "60366",
+          "60367",
         ].includes(c.code),
       !fast,
     );
@@ -7057,6 +7617,8 @@ function reduceCore(state: GameState, action: Action): GameState {
         "psychology",
         "scroll",
         "occultRecords",
+        "fame",
+        "grapevine",
       ].includes(action.kind)
     )
       return state;
@@ -7104,9 +7666,15 @@ function reduceCore(state: GameState, action: Action): GameState {
     // Iron Sights: "This action does not provoke attacks of opportunity."
     const safe =
       fast ||
-      ["fight", "evade", "parley", "resign", "ironSights"].includes(
-        action.kind,
-      ) ||
+      [
+        "fight",
+        "evade",
+        "parley",
+        "resign",
+        "ironSights",
+        "fame",
+        "grapevine",
+      ].includes(action.kind) ||
       (action.kind === "engage" && s.player.location === C(113));
     // Tommy Muldoon's cost is paid before any attack of opportunity: 1
     // resource, or a Firearm asset he controls is discarded from play.

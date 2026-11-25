@@ -104,6 +104,14 @@ const DECISION_CARDS: Record<string, string> = {
   "De-Escalate": "60265",
   "Insidious Truths": "60266",
   "Literary Analysis": "60269",
+  "André Patel": "60351",
+  "Extravagant Ring": "60360",
+  "Polished Cane": "60363",
+  "Clean Sweep": "60364",
+  "Pay Your Dues": "60365",
+  "Quick Exit": "60366",
+  "Right Under Their Noses": "60368",
+  "“Watch this!”": "60371",
 };
 export function Game({
   game: s,
@@ -727,6 +735,35 @@ export function Game({
               </Button>
             )}
             {s.player.assets
+              .filter((x) => x.code === "60358")
+              .map((x) => (
+                <Button
+                  secondary
+                  key={`fame-${x.id}`}
+                  disabled={!!canAct(s, "fame", x.id)}
+                  title={canAct(s, "fame", x.id) || "Parley. Gain 2 resources."}
+                  onClick={() => a("fame", x.id)}
+                >
+                  Fame · gain 2 resources · {x.uses} renown · 1 action
+                </Button>
+              ))}
+            {s.player.assets
+              .filter((x) => x.code === "60359")
+              .flatMap((x) =>
+                s.enemies
+                  .filter((e) => !canAct(s, "grapevine", x.id, e.id))
+                  .map((e) => (
+                    <Button
+                      secondary
+                      key={`vine-${x.id}-${e.id}`}
+                      onClick={() => a("grapevine", x.id, e.id)}
+                    >
+                      The Grapevine · go to {card(e.code).name} at{" "}
+                      {card(e.location).name} and engage · {x.uses} rumors
+                    </Button>
+                  )),
+              )}
+            {s.player.assets
               .filter((x) => ["60252", "60259", "60256"].includes(x.code))
               .map((x) => {
                 const kind = {
@@ -1002,7 +1039,7 @@ export function Game({
                         ? "Commit during a test"
                         : canPlay(s, c.id)?.includes("reaction")
                           ? "Reaction window"
-                          : `Play · ${card(c.code).cost || 0} resources`
+                          : `Play · ${(card(c.code).cost ?? 0) < 0 ? "X" : card(c.code).cost || 0} resources`
                     }
                     disabled={!!canPlay(s, c.id)}
                     title={canPlay(s, c.id) || `Play ${card(c.code).name}`}
@@ -1023,7 +1060,9 @@ export function Game({
                         </span>
                         <span className="play-cost">
                           <Coins size={13} aria-hidden="true" />
-                          {card(c.code).cost || 0}
+                          {(card(c.code).cost ?? 0) < 0
+                            ? "X"
+                            : card(c.code).cost || 0}
                         </span>
                       </>
                     )}

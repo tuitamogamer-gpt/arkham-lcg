@@ -437,14 +437,14 @@ export function Home({
           <div className="night-party-intro">
             <span className="eyebrow">YOU DON’T HAVE TO GO ALONE</span>
             <h2>
-              Seven investigators. <br />
+              Eight investigators. <br />
               One investigation.
             </h2>
             <p>
               Lead a lone investigator or control a party of two or three: the
-              five core-set investigators, Tommy Muldoon and Carolyn Fern with
-              their own decks. Switch seats, combine strengths, and face the
-              darkness together.
+              five core-set investigators, and Tommy Muldoon, Carolyn Fern and
+              André Patel with their own decks. Switch seats, combine strengths,
+              and face the darkness together.
             </p>
             <Button secondary onClick={onStart} arrow>
               {game ? "Start a new investigation" : "Assemble your party"}

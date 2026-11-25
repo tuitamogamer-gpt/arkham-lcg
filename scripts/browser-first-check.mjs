@@ -51,6 +51,10 @@ try {
     "Seeker class team: Joe Diamond, Carolyn Fern and Trish Scarborough",
   );
   assert.equal(
+    await classTeam("Rogue").getAttribute("aria-label"),
+    "Rogue class team: Trish Scarborough, André Patel and Dexter Drake",
+  );
+  assert.equal(
     await classTeams.getByRole("button", { pressed: true }).count(),
     0,
     "one investigator alone is not a class team",

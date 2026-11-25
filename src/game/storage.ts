@@ -274,7 +274,7 @@ export function validSave(x: unknown): x is GameState {
           member.physicalTrauma,
           member.mentalTrauma,
         ].every((n) => integer(n)) ||
-        !integer(member.actions, 0, 3) ||
+        !integer(member.actions, 0, 6) ||
         ![member.turnStarted, member.turnEnded, member.mulliganDone].every(
           (b) => typeof b === "boolean",
         )
@@ -324,7 +324,7 @@ export function validSave(x: unknown): x is GameState {
       !integer(s.act, 1, 4) ||
       !integer(s.agenda, 1, 4) ||
       !integer(s.doom) ||
-      !integer(p.actions, 0, 3) ||
+      !integer(p.actions, 0, 6) ||
       !integer(p.actionsTaken)
     )
       return false;

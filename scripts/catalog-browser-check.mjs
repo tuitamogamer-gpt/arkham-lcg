@@ -163,8 +163,8 @@ await page
 await page
   .getByLabel("Filter investigators by deck availability")
   .selectOption("playable");
-// The five core investigators, Tommy Muldoon and Carolyn Fern.
-assert.equal(await page.locator(".investigator-choice").count(), 7);
+// The five core investigators, Tommy Muldoon, Carolyn Fern and André Patel.
+assert.equal(await page.locator(".investigator-choice").count(), 8);
 await page
   .getByRole("button", { name: "Select Daniela Reyes", exact: true })
   .click();

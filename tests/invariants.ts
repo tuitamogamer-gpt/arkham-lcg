@@ -133,7 +133,8 @@ export function tableProblems(s: GameState): string[] {
         p.location === e.location &&
         (e.code !== C(9) || p.code === C(7)),
     );
-    if (!e.engaged && !e.exhausted && prey.length)
+    // An aloof enemy (Pay Your Dues) does not engage of its own accord.
+    if (!e.engaged && !e.exhausted && !e.aloof && prey.length)
       problems.push(
         `${card(e.code).name} is ready beside an investigator but unengaged`,
       );
