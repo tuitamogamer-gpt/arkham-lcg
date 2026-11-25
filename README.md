@@ -13,15 +13,15 @@ npm run dev
 
 Open http://localhost:5187. For a production build, run `npm run build`; serve the output with `npm run preview`.
 
-The published app needs no Mac companion, local server or account. **Expansions & campaigns** offers browser play and a searchable product library with direct links to the card archive. Imported content is not automatically playable: **Spreading Flames** is the browser scenario, with its existing saves, offline support and seven investigator decks.
+The published app needs no Mac companion, local server or account. **Expansions & campaigns** offers browser play and a searchable product library with direct links to the card archive. Imported content is not automatically playable: **Spreading Flames** is the browser scenario, with its existing saves, offline support and eight investigator decks.
 
 The native integration and scenario corrections remain available for development. Explicitly enable its UI with `VITE_ENABLE_LOCAL_RULES=true npm run dev` (or the same variable for `npm run build`), then run `npm run rules:server` separately. This is not enabled in the default or production build. Existing native saves remain under ignored `output/rules-server/`; they are not converted or deleted. See [developer installation and limitations](docs/rules-server.md). The macOS packaging workflow is manual-only and no longer runs for routine pushes or deployments.
 
 ## Playable now
 
-- **Spreading Flames** with **1–3 investigators controlled by one person**: Joe Diamond (12004), Daniela Reyes (12001), Trish Scarborough (12007), Dexter Drake (12010) and Isabelle Barnes (12013), each using their exact official **33-card starter deck**, and **Tommy Muldoon** (60151) with his released 33-card investigator deck: Becky, Loose Cannon, Overconfident and two copies of each of its fifteen level 0 cards, and **Carolyn Fern** (60251) with her released deck. What their cards do at the table: [Tommy Muldoon](docs/tommy-muldoon-2026-11-25.md), [Carolyn Fern](docs/carolyn-fern-2026-11-25.md).
+- **Spreading Flames** with **1–3 investigators controlled by one person**: Joe Diamond (12004), Daniela Reyes (12001), Trish Scarborough (12007), Dexter Drake (12010) and Isabelle Barnes (12013), each using their exact official **33-card starter deck**, and **Tommy Muldoon** (60151) with his released 33-card investigator deck: Becky, Loose Cannon, Overconfident and two copies of each of its fifteen level 0 cards, **Carolyn Fern** (60251) and **André Patel** (60351) with their released decks. What their cards do at the table: [Tommy Muldoon](docs/tommy-muldoon-2026-11-25.md), [Carolyn Fern](docs/carolyn-fern-2026-11-25.md), [André Patel](docs/andre-patel-2026-11-25.md).
 - Choose the party and lead investigator, mulligan each hand, then select a ready investigator to take a complete turn. Each seat keeps its own actions, hand, resources, assets, clues, injuries, weaknesses and once-per-round abilities.
-- **Play a whole class**: at setup, one choice seats every playable investigator who uses that class's cards, all controlled by you. The class's own investigators come first, then the investigator whose Deckbuilding Options take that class up to level 2: Guardian is Daniela Reyes, Tommy Muldoon and Joe Diamond, Seeker is Joe Diamond, Carolyn Fern and Trish Scarborough, Rogue is Trish Scarborough and Dexter Drake, Mystic is Dexter Drake and Isabelle Barnes, Survivor is Isabelle Barnes and Daniela Reyes. The lead and the party can still be changed by hand.
+- **Play a whole class**: at setup, one choice seats every playable investigator who uses that class's cards, all controlled by you. The class's own investigators come first, then the investigator whose Deckbuilding Options take that class up to level 2: Guardian is Daniela Reyes, Tommy Muldoon and Joe Diamond, Seeker is Joe Diamond, Carolyn Fern and Trish Scarborough, Rogue is Trish Scarborough, André Patel and Dexter Drake, Mystic is Dexter Drake and Isabelle Barnes, Survivor is Isabelle Barnes and Daniela Reyes. The lead and the party can still be changed by hand.
 - Shared rounds, one encounter per investigator, party-scaled clues and boss health, group clue contributions, nearby skill assistance, owned enemy engagements and friendly fire. Defeated or resigned investigators leave while the others continue.
 - One-time opening mulligan; three-action turns; resources, draw, movement, investigation, combat, evasion and parley.
 - Skill-card commitment; optional resource boosts; seeded chaos bag draws without replacement within a test; skull, tablet, elder thing, elder sign and auto-fail effects; all four difficulties.
@@ -60,9 +60,9 @@ The native integration and scenario corrections remain available for development
 
 The full collection is imported for browsing and deck reference. The native
 TypeScript table remains a **playable Spreading Flames implementation** with
-seven fixed decks and one-to-three investigator control. The other three
-Chapter Two investigator decks (André Patel, Marie Lambeau and Miguel de la
-Cruz) are imported and browsable; each needs its own script
+eight fixed decks and one-to-three investigator control. The other two
+Chapter Two investigator decks (Marie Lambeau and Miguel de la Cruz) are
+imported and browsable; each needs its own script
 before it can be played. The new companion
 mode enables broader scripted play using the separately installed
 [Arkham Horror engine](https://github.com/halogenandtoast/ArkhamHorror/releases/tag/v20260904.1)
@@ -101,7 +101,7 @@ without the companion.
 
 The engine scripts these five fixed starter decks. Fast windows offer legal abilities from that pool, including another investigator's Wrench during a test. Windows with no available abilities need no additional pass. Event checkpoints control presentation and do not introduce extra rules windows or undo effects. Intermediate windows, ordered effects, commitments and nested resolution boundaries survive saves. All 196 card definitions have local original artwork (233 faces including reverses and the hidden Elokoss face). Downloads use the arkham.build image mirror with ArkhamDB fallback. Broken images recover to a bounded text frame. Game attributes and rules text use the original Arkham symbol font.
 
-The [September rules audit](docs/rules-audit.md) records the Grimoire v1.1 baseline and errata reconciliation. The [30 September follow-up](docs/review-2026-09-30.md) documents corrections to multiplayer skill rewards, slots, spell timing, starter-card costs, player-card doom, undo and saves. The TypeScript suite now has **739 passing tests**, including a rules test for each card of Tommy Muldoon's and Carolyn Fern's decks, random legal play across all seven investigators under table invariants (card conservation, defeat, engagement, slots, attachments), class teams, catalog/deck validation and companion protocol regressions. Later Core scenarios and campaign upgrades use the companion; the independent TypeScript engine still covers Spreading Flames. Tests cover specified interactions; they do not certify every possible combination of cards or custom decks.
+The [September rules audit](docs/rules-audit.md) records the Grimoire v1.1 baseline and errata reconciliation. The [30 September follow-up](docs/review-2026-09-30.md) documents corrections to multiplayer skill rewards, slots, spell timing, starter-card costs, player-card doom, undo and saves. The TypeScript suite now has **760 passing tests**, including a rules test for each card of Tommy Muldoon's, Carolyn Fern's and André Patel's decks, random legal play across all eight investigators under table invariants (card conservation, defeat, engagement, slots, attachments), class teams, catalog/deck validation and companion protocol regressions. Later Core scenarios and campaign upgrades use the companion; the independent TypeScript engine still covers Spreading Flames. Tests cover specified interactions; they do not certify every possible combination of cards or custom decks.
 
 ## Data sources
 
@@ -150,7 +150,7 @@ Official references:
 - `src/game/knowledge.ts`: shared discovery policy for the archive, card inspection and story reverses; persisted independently of the bounded journal.
 - `src/game/motion.ts` and `src/components/Motion.tsx`: presentation cues from resolved public state and cancellable table animations, independent of the rules queue.
 - `src/game/milestones.ts` and `src/components/Milestones.tsx`: significant public act/agenda/end transitions, with finite video accents and a lazy Remotion player. Decoration failures leave the table usable.
-- `src/game/data.ts`: the scripted card pool (the Core snapshot and `public/data/investigator-decks.json`), seven exact starter lists, chaos bags and map connections.
+- `src/game/data.ts`: the scripted card pool (the Core snapshot and `public/data/investigator-decks.json`), eight exact starter lists, chaos bags and map connections.
 - `scripts/build-investigator-decks.mjs`: copies the definitions of each scripted investigator deck from the imported catalog into `public/data/investigator-decks.json` with its provenance. Like the Core snapshot it changes only when run on purpose.
 - `src/game/classTeam.ts`: the class teams offered at setup, read from the investigator cards.
 - `src/game/storage.ts`: guarded local storage, portable version 3 saves, migration of version 1 and 2 saves, per-investigation save slots with an index, and the record of closed cases.
