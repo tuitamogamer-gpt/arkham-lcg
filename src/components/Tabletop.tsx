@@ -919,6 +919,13 @@ export function InvestigatorMat({
                     {card(code).name}
                     {/* In Harm's Way is discarded at 3 damage; the count is
                         public and decides whether another attack is worth it. */}
+                    {code === "60253" && (
+                      <small
+                        aria-label={`${Number(p.flags.game_web || 0)} of 4 horror on this card`}
+                      >
+                        {Number(p.flags.game_web || 0)}/4 horror
+                      </small>
+                    )}
                     {code === "12003" && (
                       <small
                         aria-label={`${Number(p.flags.game_harmsWay || 0)} of 3 damage on this card`}

@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 215);
+  assert.equal(cards.length, 234);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -85,7 +85,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
   );
   assert.deepEqual(
     codes((text) => text.includes("Limit 1 per investigator")),
-    ["12048", "12054", "12074", "12125", "12193"],
+    ["12048", "12054", "12074", "12125", "12193", "60257"],
   );
   assert.deepEqual(
     Object.fromEntries(
@@ -113,6 +113,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60152": 2,
       "60155": 4,
       "60158": 3,
+      // Dreamer's Chronicle, Occult Records, Scroll of the Pharaohs.
+      "60255": 4,
+      "60256": 3,
+      "60259": 4,
     },
   );
   for (const c of cards.filter((c) => printedUses(c.code)))
@@ -148,6 +152,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Police Dog and Rookie Cop.
       "60156",
       "60157",
+      // Psychology Student and University Archivist.
+      "60258",
+      "60260",
     ],
   );
   assert.deepEqual(
@@ -177,7 +184,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 31);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 35);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -190,7 +197,15 @@ test("the table shows the corrected printed wording from the refreshed Core data
   assert.match(card("12110").text || "", /Hint: Sometimes it's better to run/);
   assert.equal(card("12193").name, "Languor");
   // Every playable investigator still exposes an elder sign effect to the guide.
-  for (const code of ["12001", "12004", "12007", "12010", "12013", "60151"])
+  for (const code of [
+    "12001",
+    "12004",
+    "12007",
+    "12010",
+    "12013",
+    "60151",
+    "60251",
+  ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });
 

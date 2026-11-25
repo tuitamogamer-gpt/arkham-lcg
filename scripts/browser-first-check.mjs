@@ -47,6 +47,10 @@ try {
   const teamNote = page.locator(".class-team-description");
   assert.equal(await classTeams.getByRole("button").count(), 5);
   assert.equal(
+    await classTeam("Seeker").getAttribute("aria-label"),
+    "Seeker class team: Joe Diamond, Carolyn Fern and Trish Scarborough",
+  );
+  assert.equal(
     await classTeams.getByRole("button", { pressed: true }).count(),
     0,
     "one investigator alone is not a class team",

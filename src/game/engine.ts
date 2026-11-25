@@ -1,4 +1,11 @@
-import { BAGS, CONNECTIONS, STARTER_DECKS, card, cards as nativeCards, code } from "./data";
+import {
+  BAGS,
+  CONNECTIONS,
+  STARTER_DECKS,
+  card,
+  cards as nativeCards,
+  code,
+} from "./data";
 import {
   ANY_WINDOW_EVENTS,
   BOOSTS,
@@ -45,7 +52,7 @@ import type {
 } from "./types";
 const SKILLS: Skill[] = ["willpower", "intellect", "combat", "agility"];
 const C = code;
-const nativeCardCodes = new Set(nativeCards.map(c => c.code));
+const nativeCardCodes = new Set(nativeCards.map((c) => c.code));
 const eff = (kind: string, extra: Omit<Effect, "kind"> = {}): Effect => ({
   kind,
   ...extra,
@@ -184,6 +191,13 @@ export function fastOptions(s: GameState): FastOption[] {
           target: type,
         });
     const t = s.window.test;
+    for (const a of p.assets)
+      if (!canAct(view, "occultRecords", a.id))
+        add(`occult:${a.id}`, "Occult Records · heal 2 horror · 1 secret", {
+          type: "act",
+          kind: "occultRecords",
+          target: a.id,
+        });
     for (const a of p.assets)
       if (!canAct(view, "customGrip", a.id))
         add(
@@ -379,6 +393,11 @@ function timingEligible(s: GameState, g: TimingGroup) {
       return p.hand.some((c) => c.code === "60161");
     case "rookieCop":
       return at.clues > 0;
+    case "carolyn":
+      return p.code === "60251" && !p.flags.carolyn && at.clues > 0;
+    case "privatePractice":
+    case "psychBoost":
+      return !!a && !a.exhausted;
     default:
       return true;
   }
@@ -438,7 +457,7 @@ function elimination(s: GameState, status: "defeated" | "resigned") {
   p.status = status;
   p.turnEnded = true;
   p.actions = 0;
-  if (p.hand.some((c) => c.code === C(6))) p.flags.game_xpPenalty = 2;
+  p.flags.game_xpPenalty = xpPenalty(p);
   if (p.threats.includes(C(3))) p.physicalTrauma++;
   location(s).clues += p.clues;
   p.clues = 0;
@@ -522,6 +541,107 @@ const restrained = (s: GameState, enemyId: string) =>
   );
 function readyEnemy(s: GameState, en: Enemy) {
   if (!restrained(s, en.id)) en.exhausted = false;
+}
+/** Investigators and Ally assets at the active investigator's location. */
+function horrorTargets(s: GameState, hurtOnly = true) {
+  return survivors(s)
+    .filter((p) => p.location === s.player.location)
+    .flatMap((p) => [
+      { id: p.code, label: card(p.code).name, horror: p.horror },
+      ...p.assets
+        .filter((a) => card(a.code).sanity && hasTrait(a.code, "Ally"))
+        .map((a) => ({
+          id: a.id,
+          label: `${card(a.code).name} (${card(p.code).name})`,
+          horror: a.horror,
+        })),
+    ])
+    .filter((t) => !hurtOnly || t.horror > 0);
+}
+/** Offer a choice of horror targets; a single eligible target needs no question. */
+function chooseHorrorTarget(
+  s: GameState,
+  title: string,
+  description: string,
+  effects: (target: string) => Effect[],
+  optional = false,
+  hurtOnly = true,
+) {
+  const targets = horrorTargets(s, hurtOnly);
+  if (!targets.length) return;
+  if (targets.length === 1 && !optional) {
+    front(s, ...effects(targets[0].id));
+    return;
+  }
+  choice(s, title, description, [
+    ...targets.map((t) =>
+      option(t.id, `${t.label} · ${t.horror} horror`, effects(t.id)),
+    ),
+    ...(optional ? [option("skip", "Decline", [])] : []),
+  ]);
+}
+/**
+ * Heal horror from an investigator or asset. The healer's "after you heal
+ * horror" reactions answer: Carolyn Fern, Private Practice and Experimental
+ * Psychology. Healing nothing triggers nothing (Grimoire, "Heal").
+ */
+function healHorror(
+  s: GameState,
+  target: string,
+  amount: number,
+  healer = s.player.code,
+) {
+  const investigator = party(s).find((p) => p.code === target);
+  const ally = party(s)
+    .flatMap((p) => p.assets)
+    .find((a) => a.id === target);
+  const ref = investigator || ally;
+  if (!ref || amount <= 0) return 0;
+  const healed = Math.min(ref.horror, amount);
+  if (!healed) return 0;
+  ref.horror -= healed;
+  log(
+    s,
+    `${card(healer).name} heals ${healed} horror from ${card(ref.code).name}.`,
+    "good",
+  );
+  const h = party(s).find((p) => p.code === healer);
+  if (!h || h.status !== "active") return healed;
+  const groups: TimingGroup[] = [];
+  // Carolyn: "After you heal 1 or more horror from an investigator or Ally
+  // asset: Discover 1 clue at your location. (Limit once per round.)"
+  if (
+    h.code === "60251" &&
+    (investigator || (ally && hasTrait(ally.code, "Ally")))
+  )
+    groups.push(
+      group("Carolyn Fern · discover 1 clue", [
+        eff("carolyn", { actor: h.code }),
+      ]),
+    );
+  for (const a of h.assets) {
+    if (a.code === "60257")
+      groups.push(
+        group("Private Practice · gain 1 resource", [
+          eff("privatePractice", { actor: h.code, id: a.id }),
+        ]),
+      );
+    if (a.code === "60252" && investigator)
+      groups.push(
+        group(
+          `Experimental Psychology · +2 for ${card(investigator.code).name}`,
+          [
+            eff("psychBoost", {
+              actor: h.code,
+              id: a.id,
+              target: investigator.code,
+            }),
+          ],
+        ),
+      );
+  }
+  ordered(s, "Choose healing reaction order", groups, h.code);
+  return healed;
 }
 /** An attachment is discarded when the card it is attached to leaves play. */
 function sweepAttachments(s: GameState) {
@@ -692,6 +812,8 @@ const ASSET_REACTIONS = new Set([
   "cloak",
   "twin45",
   "serviceRevolver",
+  "privatePractice",
+  "psychBoost",
 ]);
 const REACTIONS = new Set([
   "daniela",
@@ -717,6 +839,11 @@ const REACTIONS = new Set([
   "bounty",
   "rookieCop",
   "vestSearch",
+  "carolyn",
+  "privatePractice",
+  "psychBoost",
+  "studentHeal",
+  "archivistSearch",
 ]);
 function discardable(s: GameState) {
   return s.player.hand.filter((c) => !card(c.code).subtype_code);
@@ -841,6 +968,10 @@ export function createGame(
   recordDiscoveries(s);
   return s;
 }
+/** Dead Ends in hand and Unbroken Web in play each cost 2 experience. */
+const xpPenalty = (p: Investigator) =>
+  (p.hand.some((c) => c.code === C(6)) ? 2 : 0) +
+  (p.threats.includes("60253") ? 2 : 0);
 function checkDefeat(s: GameState) {
   if (s.player.status !== "active") return;
   if (s.player.damage >= health(s) || s.player.horror >= sanity(s)) {
@@ -896,8 +1027,7 @@ function finish(s: GameState, result: string) {
     party(s).find((p) => p.assets.some((a) => a.code === C(115))) ||
     s.player;
   for (const p of party(s)) {
-    const penalty =
-      p.flags.game_xpPenalty || (p.hand.some((c) => c.code === C(6)) ? 2 : 0);
+    const penalty = p.flags.game_xpPenalty ?? xpPenalty(p);
     p.xp = Math.max(0, earned - Number(penalty));
     // In Harm's Way: "When the game ends: Suffer 1 physical trauma." An
     // investigator eliminated earlier already resolved it and has an empty
@@ -1044,6 +1174,7 @@ function discardAsset(
     );
   }
   releaseSealed(s, a);
+  if (a.code === "60260") handSlotCheck(s, owner!);
   if (
     defeated &&
     a.code === C(16) &&
@@ -1073,6 +1204,13 @@ function testStart(
   source?: string,
   bonus = 0,
 ) {
+  // Experimental Psychology: "That investigator gets +2 skill value to their
+  // next skill test this round."
+  const boosted = Number(s.player.flags.psych || 0);
+  if (boosted) {
+    delete s.player.flags.psych;
+    log(s, `Experimental Psychology: +${boosted} skill value for this test.`);
+  }
   const test: Test = {
     kind,
     skill,
@@ -1081,7 +1219,7 @@ function testStart(
     target,
     source,
     base: stats(s, skill, kind),
-    bonus,
+    bonus: bonus + boosted,
     committed: [],
     stage: "commit",
     tokens: [],
@@ -1108,10 +1246,37 @@ function receiveDraw(s: GameState, cards: Instance[]) {
   for (const c of cards) log(s, `Drew ${card(c.code).name}.`);
   front(s, ...cards.map((c) => eff("drawnCard", { id: c.id, code: c.code })));
 }
-function discover(s: GameState, n: number, target = s.player.location) {
+function discover(
+  s: GameState,
+  n: number,
+  target = s.player.location,
+  web = true,
+) {
   const l = s.locations.find((x) => x.code === target)!;
   const found = Math.min(l.clues, n);
   if (!found) return;
+  // Unbroken Web: "[reaction] When you would discover any number of clues:
+  // Place that much horror on Unbroken Web, instead. Then, discard this card
+  // if there is 4 or more horror on it."
+  if (web && s.player.threats.includes("60253")) {
+    choice(
+      s,
+      "Unbroken Web",
+      `You would discover ${found} clue${found === 1 ? "" : "s"} at ${card(target).name}. You may place that much horror on Unbroken Web instead; it is discarded at 4 horror. While it stays in play you earn 2 fewer experience.`,
+      [
+        option(
+          "web",
+          `Place ${found} horror on Unbroken Web`,
+          [eff("webHorror", { amount: found })],
+          `${Number(s.player.flags.game_web || 0)} of 4 horror on it now · the clues stay`,
+        ),
+        option("discover", `Discover ${found} clue${found === 1 ? "" : "s"}`, [
+          eff("discover", { amount: n, target, data: { web: false } }),
+        ]),
+      ],
+    );
+    return;
+  }
   l.clues -= found;
   s.player.clues += found;
   log(
@@ -2200,6 +2365,7 @@ function drain(s: GameState) {
         if (owner && a) {
           owner.assets = owner.assets.filter((x) => x.id !== a.id);
           owner.hand.push({ id: a.id, code: a.code });
+          if (a.code === "60260") handSlotCheck(s, owner);
           log(
             s,
             `${card(a.code).name} returns to ${card(owner.code).name}’s hand.`,
@@ -2287,7 +2453,11 @@ function drain(s: GameState) {
       case "drawnCard": {
         const c = handCard(s, e.id);
         if (!c) break;
-        if ([C(3), C(103), C(104), C(12), C(102), "60154"].includes(c.code)) {
+        if (
+          [C(3), C(103), C(104), C(12), C(102), "60154", "60253"].includes(
+            c.code,
+          )
+        ) {
           removeHand(s, c.id, false);
           s.player.threats.push(c.code);
           log(s, `Revelation: ${card(c.code).name}.`, "bad");
@@ -2315,6 +2485,22 @@ function drain(s: GameState) {
         } else if (c.code === C(9)) {
           removeHand(s, c.id, false);
           spawn(s, c.code);
+        } else if (c.code === "60254") {
+          removeHand(s, c.id);
+          log(
+            s,
+            "Revelation: Lethal Curiosity. Test willpower (4); for each point you fail by, take 1 damage or place 1 of your clues on your location.",
+            "bad",
+          );
+          testStart(
+            s,
+            "treachery",
+            "willpower",
+            4,
+            "Lethal Curiosity",
+            undefined,
+            "60254",
+          );
         } else if (c.code === "60153") {
           removeHand(s, c.id);
           log(
@@ -2375,10 +2561,13 @@ function drain(s: GameState) {
         break;
       case "heal":
         s.player.damage = Math.max(0, s.player.damage - (e.damage || 0));
-        s.player.horror = Math.max(0, s.player.horror - (e.horror || 0));
+        healHorror(s, s.player.code, e.horror || 0);
+        break;
+      case "healTarget":
+        healHorror(s, e.target!, e.amount || 0);
         break;
       case "discover":
-        discover(s, e.amount || 1, e.target);
+        discover(s, e.amount || 1, e.target, e.data?.web !== false);
         break;
       case "damage":
         damageWindow(s, e);
@@ -4050,6 +4239,480 @@ function drain(s: GameState) {
           ],
         );
         break;
+      // ——— Carolyn Fern's deck ———
+      case "carolyn":
+        if (s.player.code === "60251" && !s.player.flags.carolyn)
+          choice(
+            s,
+            "Carolyn Fern",
+            "After you heal horror from an investigator or Ally asset, you may discover 1 clue at your location (once per round).",
+            [
+              option("discover", "Discover 1 clue", [
+                eff("flag", { source: "carolyn" }),
+                eff("discover", { amount: 1 }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      case "carolynSign": {
+        e.code = "60251";
+        // "Heal 1 horror from an investigator at your location."
+        const hurt = survivors(s).filter(
+          (p) => p.location === s.player.location && p.horror > 0,
+        );
+        if (hurt.length === 1)
+          front(s, eff("healTarget", { target: hurt[0].code, amount: 1 }));
+        else if (hurt.length > 1)
+          choice(
+            s,
+            "Carolyn’s elder sign",
+            "Heal 1 horror from an investigator at your location.",
+            hurt.map((p) =>
+              option(p.code, `${card(p.code).name} · ${p.horror} horror`, [
+                eff("healTarget", { target: p.code, amount: 1 }),
+              ]),
+            ),
+          );
+        break;
+      }
+      case "privatePractice": {
+        const a = asset(s, e.id);
+        if (a && !a.exhausted)
+          choice(
+            s,
+            "Private Practice",
+            "After you heal horror, exhaust Private Practice to gain 1 resource.",
+            [
+              option("gain", "Exhaust · gain 1 resource", [
+                eff("exhaust", { id: a.id }),
+                eff("gain", { amount: 1 }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      }
+      case "psychBoost": {
+        const a = asset(s, e.id),
+          who = party(s).find((p) => p.code === e.target);
+        if (a && !a.exhausted && who && who.status === "active")
+          choice(
+            s,
+            "Experimental Psychology",
+            `Exhaust Experimental Psychology: ${card(who.code).name} gets +2 skill value to their next skill test this round.`,
+            [
+              option("boost", `Exhaust · +2 for ${card(who.code).name}`, [
+                eff("exhaust", { id: a.id }),
+                eff("psychFlag", { target: who.code }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      }
+      case "psychFlag": {
+        const who = party(s).find((p) => p.code === e.target);
+        if (who) who.flags.psych = Number(who.flags.psych || 0) + 2;
+        break;
+      }
+      case "psychHeal":
+        e.code = "60252";
+        chooseHorrorTarget(
+          s,
+          "Experimental Psychology",
+          "Heal 1 horror from an investigator or Ally asset at your location.",
+          (target) => [eff("healTarget", { target, amount: 1 })],
+        );
+        break;
+      case "webHorror": {
+        e.code = "60253";
+        const total = Number(s.player.flags.game_web || 0) + (e.amount || 0);
+        log(
+          s,
+          `${e.amount} horror is placed on Unbroken Web (${Math.min(total, 4)} of 4). The clues stay where they are.`,
+        );
+        if (total >= 4) {
+          delete s.player.flags.game_web;
+          log(s, "Unbroken Web has 4 horror on it and is discarded.", "good");
+          front(s, eff("removeThreat", { code: "60253" }));
+        } else s.player.flags.game_web = total;
+        break;
+      }
+      case "curiosity":
+        if ((e.amount || 0) > 0)
+          choice(
+            s,
+            "Lethal Curiosity",
+            `${e.amount} point${e.amount === 1 ? "" : "s"} failed. Choose for each point.`,
+            [
+              option("damage", "Take 1 damage", [
+                eff("damage", { damage: 1, source: "60254" }),
+                eff("curiosity", { amount: e.amount! - 1 }),
+              ]),
+              ...(s.player.clues > 0
+                ? [
+                    option("clue", "Place 1 of your clues on your location", [
+                      eff("dropClue"),
+                      eff("curiosity", { amount: e.amount! - 1 }),
+                    ]),
+                  ]
+                : []),
+            ],
+          );
+        break;
+      case "chronicleClue":
+        if ((s.locations.find((l) => l.code === e.target)?.clues || 0) > 0)
+          choice(
+            s,
+            "Dreamer’s Chronicle",
+            "You succeeded. You may take 1 horror to discover 1 additional clue at your location.",
+            [
+              option("horror", "Take 1 horror · discover 1 more clue", [
+                eff("damage", { horror: 1, source: "60255" }),
+                eff("discover", { amount: 1, target: e.target }),
+              ]),
+              option("skip", "Decline", []),
+            ],
+          );
+        break;
+      case "occultTarget": {
+        const here = survivors(s).filter(
+          (p) => p.location === s.player.location,
+        );
+        const after = eff("occultTest");
+        if (here.length === 1)
+          front(
+            s,
+            eff("healTarget", { target: here[0].code, amount: 2 }),
+            after,
+          );
+        else
+          choice(
+            s,
+            "Occult Records",
+            "Heal 2 horror from an investigator at your location. Then test willpower (2); if you fail, discard 1 card at random from your hand.",
+            here.map((p) =>
+              option(p.code, `${card(p.code).name} · ${p.horror} horror`, [
+                eff("healTarget", { target: p.code, amount: 2 }),
+                after,
+              ]),
+            ),
+          );
+        break;
+      }
+      case "occultTest":
+        testStart(
+          s,
+          "ability",
+          "willpower",
+          2,
+          "Occult Records",
+          undefined,
+          "60256",
+        );
+        break;
+      case "studentHeal":
+        e.code = "60258";
+        chooseHorrorTarget(
+          s,
+          "Psychology Student",
+          "After you play Psychology Student, you may heal 2 horror from an investigator or Ally asset at your location.",
+          (target) => [eff("healTarget", { target, amount: 2 })],
+          true,
+        );
+        break;
+      case "scrollTarget": {
+        const targets = horrorTargets(s, false);
+        const end = eff("scrollEnd", { id: e.id });
+        const deal = (target: string) => [eff("scrollHorror", { target }), end];
+        if (targets.length === 1) front(s, ...deal(targets[0].id));
+        else
+          choice(
+            s,
+            "Scroll of the Pharaohs",
+            "Deal 1 horror to an investigator or Ally asset at your location.",
+            targets.map((t) =>
+              option(t.id, `${t.label} · ${t.horror} horror`, deal(t.id)),
+            ),
+          );
+        break;
+      }
+      case "scrollHorror":
+        e.code = "60259";
+        if (party(s).some((p) => p.code === e.target))
+          front(
+            s,
+            eff("damage", { actor: e.target, horror: 1, source: "60259" }),
+          );
+        else
+          front(
+            s,
+            eff("applyDamage", {
+              source: "60259",
+              data: { allocations: { [e.target!]: { damage: 0, horror: 1 } } },
+            }),
+          );
+        break;
+      case "scrollEnd": {
+        e.code = "60259";
+        const a = asset(s, e.id);
+        if (a && a.uses <= 0) {
+          discardAsset(s, a.id);
+          const note = "You have unearthed the secrets of the Pharaohs.";
+          if (!s.campaign.notes.includes(note)) s.campaign.notes.push(note);
+          log(s, `The last secret is spent. ${note}`, "story");
+          draw(s, 3);
+        }
+        break;
+      }
+      case "archivistSearch":
+        e.code = "60260";
+        choice(
+          s,
+          "University Archivist",
+          "After University Archivist enters play, you may search the top 6 cards of your deck for a Tome asset and add it to your hand. Your deck is then shuffled.",
+          [
+            option("search", "Search the top 6 cards", [
+              eff("searchFind", {
+                code: "60260",
+                data: { trait: "Tome", type: "asset" },
+              }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      case "searchFind": {
+        const trait = String(e.data?.trait),
+          type = e.data?.type as string | undefined,
+          drawn = !!e.data?.draw;
+        const found = s.player.deck
+          .slice(0, 6)
+          .filter(
+            (c) =>
+              hasTrait(c.code, trait) &&
+              (!type || card(c.code).type_code === type),
+          );
+        const label = `${trait} ${type || "card"}`;
+        if (found.length)
+          choice(
+            s,
+            card(e.code!).name,
+            `Choose a ${label} from the top 6 cards of your deck. Your deck is then shuffled.`,
+            [...new Map(found.map((c) => [c.code, c])).values()].map((c) =>
+              option(c.id, card(c.code).name, [
+                eff(drawn ? "searchDraw" : "takeSearch", { id: c.id }),
+              ]),
+            ),
+          );
+        else {
+          shuffle(s, s.player.deck);
+          log(s, `No ${label} in the top 6 cards. Shuffle the deck.`);
+        }
+        break;
+      }
+      case "searchDraw": {
+        const c = s.player.deck.find((c) => c.id === e.id);
+        s.player.deck = s.player.deck.filter((c) => c.id !== e.id);
+        shuffle(s, s.player.deck);
+        if (c) receiveDraw(s, [c]);
+        break;
+      }
+      case "replenishTome": {
+        const tomes = survivors(s)
+          .filter((p) => p.location === s.player.location)
+          .flatMap((p) => p.assets)
+          .filter(
+            (a) => hasTrait(a.code, "Tome") && a.uses < printedUses(a.code),
+          );
+        const fill = (id: string) => [eff("replenish", { id })];
+        if (tomes.length === 1) front(s, ...fill(tomes[0].id));
+        else if (tomes.length > 1)
+          choice(
+            s,
+            "Literary Analysis",
+            "Replenish 1 secret on a Tome asset at your location.",
+            tomes.map((a) =>
+              option(
+                a.id,
+                `${card(a.code).name} · ${a.uses} of ${printedUses(a.code)}`,
+                fill(a.id),
+              ),
+            ),
+          );
+        break;
+      }
+      case "replenish": {
+        const a = party(s)
+          .flatMap((p) => p.assets)
+          .find((a) => a.id === e.id);
+        if (a && a.uses < printedUses(a.code)) {
+          a.uses++;
+          log(
+            s,
+            `Literary Analysis replenishes 1 secret on ${card(a.code).name}.`,
+          );
+        }
+        break;
+      }
+      case "eventFight": {
+        const en = activeEnemy(s, e.target);
+        if (!en || en.location !== s.player.location) break;
+        const test = testStart(
+          s,
+          "fight",
+          e.skill || "combat",
+          card(en.code).enemy_fight || 0,
+          `Fight ${card(en.code).name}`,
+          en.id,
+          e.source,
+          e.amount || 0,
+        );
+        test.extraDamage = Number(e.data?.extra || 0);
+        break;
+      }
+      case "chooseFightTarget": {
+        const here = s.enemies.filter(
+          (en) => en.location === s.player.location,
+        );
+        const fight = (id: string) => [
+          eff("eventFight", {
+            target: id,
+            source: e.source,
+            skill: e.skill,
+            amount: e.amount,
+            data: e.data,
+          }),
+        ];
+        if (here.length === 1) front(s, ...fight(here[0].id));
+        else if (here.length > 1)
+          choice(
+            s,
+            card(e.source!).name,
+            "Choose an enemy at your location to attack.",
+            here.map((en) => option(en.id, card(en.code).name, fight(en.id))),
+          );
+        break;
+      }
+      case "truthsCost": {
+        e.code = "60266";
+        const paid = (e.data?.ids as string[]) || [];
+        const fight = eff("chooseFightTarget", {
+          source: "60266",
+          skill: "combat",
+          amount: 2 * paid.length,
+          data: { extra: paid.length },
+        });
+        const cards = discardable(s);
+        if (paid.length >= 2 || !cards.length) {
+          front(s, fight);
+          break;
+        }
+        choice(
+          s,
+          "Insidious Truths",
+          `As an additional cost you may discard up to 2 cards from your hand. ${paid.length} discarded: +${2 * paid.length} combat and +${paid.length} damage.`,
+          [
+            ...cards.map((c) =>
+              option(c.id, `Discard ${card(c.code).name}`, [
+                eff("discard", { id: c.id }),
+                eff("truthsCost", { data: { ids: [...paid, c.id] } }),
+              ]),
+            ),
+            option(
+              "done",
+              paid.length
+                ? `Attack with +${2 * paid.length} combat`
+                : "Attack without discarding",
+              [fight],
+            ),
+          ],
+        );
+        break;
+      }
+      case "deEscalate": {
+        const en = activeEnemy(s, e.target);
+        if (!en) break;
+        const amount = card(en.code).enemy_horror || 0;
+        if (amount)
+          front(s, eff("healTarget", { target: s.player.code, amount }));
+        else
+          log(s, `${card(en.code).name} has no horror value: nothing to heal.`);
+        break;
+      }
+      case "psychoReveal": {
+        const who = s.player;
+        const top = who.deck.slice(0, 3);
+        log(
+          s,
+          top.length
+            ? `Psychoanalysis reveals the top of ${card(who.code).name}’s deck: ${top.map((c) => card(c.code).name).join(", ")}.`
+            : `${card(who.code).name}’s deck is empty: nothing is revealed.`,
+        );
+        const ids = top.map((c) => c.id);
+        choice(
+          s,
+          "Psychoanalysis",
+          `${card(who.code).name} chooses: draw 1 revealed card and shuffle the rest into the deck, or heal 2 horror and return the revealed cards to the top of the deck in any order.`,
+          [
+            ...[...new Map(top.map((c) => [c.code, c])).values()].map((c) =>
+              option(c.id, `Draw ${card(c.code).name} · shuffle the rest`, [
+                eff("searchDraw", { id: c.id }),
+              ]),
+            ),
+            option(
+              "heal",
+              "Heal 2 horror · return the cards in any order",
+              [
+                eff("healTarget", {
+                  actor: String(e.source),
+                  target: who.code,
+                  amount: 2,
+                }),
+                eff("psychoOrder", {
+                  actor: who.code,
+                  data: { ids, placed: [] },
+                }),
+              ],
+              `${who.horror} horror now`,
+            ),
+          ],
+        );
+        break;
+      }
+      case "psychoOrder": {
+        const ids = (e.data?.ids as string[]).filter((id) =>
+          s.player.deck.some((c) => c.id === id),
+        );
+        const placed = (e.data?.placed as string[]) || [];
+        const left = ids.filter((id) => !placed.includes(id));
+        if (left.length <= 1) {
+          const order = [...placed, ...left];
+          const moved = order.map((id) =>
+            s.player.deck.find((c) => c.id === id)!,
+          );
+          s.player.deck = [
+            ...moved,
+            ...s.player.deck.filter((c) => !order.includes(c.id)),
+          ];
+          if (order.length)
+            log(s, "The revealed cards return to the top of the deck.");
+          break;
+        }
+        choice(
+          s,
+          "Psychoanalysis",
+          `Choose the card to place ${placed.length ? "next" : "on top of the deck"}.`,
+          left.map((id) => {
+            const c = s.player.deck.find((c) => c.id === id)!;
+            return option(id, card(c.code).name, [
+              eff("psychoOrder", { data: { ids, placed: [...placed, id] } }),
+            ]);
+          }),
+        );
+        break;
+      }
       // ——— Tommy Muldoon's deck ———
       case "looseCannon": {
         e.code = "60153";
@@ -4099,8 +4762,7 @@ function drain(s: GameState) {
           !isFirearm(c.code) ||
           s.player.actions < 1 ||
           (!byResource && !isFirearm(paid?.code || "")) ||
-          s.player.resources <
-            (card(c.code).cost || 0) + (byResource ? 1 : 0)
+          s.player.resources < (card(c.code).cost || 0) + (byResource ? 1 : 0)
         )
           break;
         if (paid) discardAsset(s, paid.id);
@@ -4114,8 +4776,7 @@ function drain(s: GameState) {
         const loaded = s.player.assets.filter(
           (a) => usesKind(a.code) === "ammo",
         );
-        if (loaded.length === 1)
-          front(s, eff("addAmmo", { id: loaded[0].id }));
+        if (loaded.length === 1) front(s, eff("addAmmo", { id: loaded[0].id }));
         else if (loaded.length > 1)
           choice(
             s,
@@ -4407,7 +5068,11 @@ function drain(s: GameState) {
         e.code = "60164";
         const exits = availableConnections(s);
         if (exits.length === 1)
-          front(s, eff("move", { target: exits[0] }), eff("heal", { damage: 2 }));
+          front(
+            s,
+            eff("move", { target: exits[0] }),
+            eff("heal", { damage: 2 }),
+          );
         else if (exits.length > 1)
           choice(
             s,
@@ -4455,6 +5120,13 @@ function drain(s: GameState) {
   )
     focus(s, s.turnInvestigator);
 }
+/** University Archivist left play: its extra hand slot may be over-full. */
+function handSlotCheck(s: GameState, owner: Investigator) {
+  const held = owner.assets.find(
+    (a) => card(a.code).slot?.replace(/ x\d+$/, "") === "Hand",
+  );
+  if (held) front(s, eff("checkSlots", { actor: owner.code, code: held.code }));
+}
 function makeRoom(
   s: GameState,
   code: string,
@@ -4473,7 +5145,18 @@ function makeRoom(
           a.code !== C(115),
       )
     : [];
-  const cap = slot === "Hand" || slot === "Arcane" ? 2 : 1;
+  // University Archivist: "You have 1 additional hand slot, which can only be
+  // used to hold a Tome asset."
+  const tomes = [...conflicts.map((a) => a.code), ...(incoming ? [code] : [])]
+    .filter((c) => hasTrait(c, "Tome"))
+    .reduce((n, c) => n + occupied(c), 0);
+  const archivists = s.player.assets.filter((a) => a.code === "60260").length;
+  const cap =
+    slot === "Hand"
+      ? 2 + Math.min(archivists, tomes)
+      : slot === "Arcane"
+        ? 2
+        : 1;
   const threatSlots = s.player.threats
     .filter((c) => card(c).slot?.replace(/ x\d+$/, "") === slot)
     .reduce((n, c) => n + occupied(c), 0);
@@ -4517,6 +5200,8 @@ function equip(s: GameState, id: string, extraUses = 0) {
   if (c.code === C(32))
     front(s, eff("optionalDraw", { title: "Laboratory Assistant", amount: 2 }));
   if (c.code === "60159") front(s, eff("vestSearch"));
+  if (c.code === "60258") front(s, eff("studentHeal"));
+  if (c.code === "60260") front(s, eff("archivistSearch"));
   if (s.player.code === C(10) && !s.player.flags.dexter)
     ordered(s, "Choose reaction order", [
       group("Dexter Drake · a magician’s trick", [eff("dexter", { id: c.id })]),
@@ -4632,7 +5317,11 @@ function perform(s: GameState, e: Effect) {
           `Evade ${card(en.code).name}`,
           en.id,
           source,
-          source === "cracks" ? Math.min(3, s.player.clues) : 0,
+          source === "cracks"
+            ? Math.min(3, s.player.clues)
+            : source === "60262"
+              ? 2
+              : 0,
         );
       break;
     }
@@ -4667,9 +5356,8 @@ function perform(s: GameState, e: Effect) {
       break;
     case "rest":
       s.player.flags.game_dormRest = true;
-      s.player.damage = Math.max(0, s.player.damage - 1);
-      s.player.horror = Math.max(0, s.player.horror - 1);
       log(s, "Rested in the dormitories: heal 1 damage and 1 horror.", "good");
+      front(s, eff("heal", { damage: 1, horror: 1 }));
       break;
     case "library":
       s.player.flags.game_library = true;
@@ -4738,6 +5426,38 @@ function perform(s: GameState, e: Effect) {
       );
       break;
     }
+    case "psychology": {
+      // Experimental Psychology: "[action]: Test intellect (2). If you
+      // succeed, heal 1 horror from an investigator or Ally asset."
+      const a = asset(s, target);
+      if (a)
+        testStart(
+          s,
+          "ability",
+          "intellect",
+          2,
+          "Experimental Psychology",
+          undefined,
+          a.id,
+        );
+      break;
+    }
+    case "scroll": {
+      const a = asset(s, target);
+      if (!a) break;
+      a.uses--;
+      a.exhausted = true;
+      front(s, eff("scrollTarget", { id: a.id }));
+      break;
+    }
+    case "occultRecords": {
+      const a = asset(s, target);
+      if (!a) break;
+      a.uses--;
+      a.exhausted = true;
+      front(s, eff("occultTarget"));
+      break;
+    }
     case "tommy": {
       // Tommy Muldoon: "Play a Firearm asset from your hand, paying its cost.
       // It enters play with 2 additional ammo on it."
@@ -4773,8 +5493,7 @@ function perform(s: GameState, e: Effect) {
       const host = asset(s, grip?.attachedTo);
       if (!grip) break;
       discardAsset(s, grip.id);
-      if (host)
-        front(s, eff("returnAsset", { id: host.id }), eff("gripPlay"));
+      if (host) front(s, eff("returnAsset", { id: host.id }), eff("gripPlay"));
       break;
     }
     case "play": {
@@ -4947,6 +5666,77 @@ function perform(s: GameState, e: Effect) {
         case "60164":
           front(s, eff("fitnessMove"));
           break;
+        case "60261":
+          front(
+            s,
+            eff("chooseFightTarget", {
+              source: "60261",
+              skill: "intellect",
+              amount: 1,
+            }),
+          );
+          break;
+        case "60262": {
+          const ens = engaged(s);
+          const evade = (id: string) => [
+            eff("perform", { title: "evade", target: id, source: "60262" }),
+          ];
+          if (ens.length === 1) front(s, ...evade(ens[0].id));
+          else
+            choice(
+              s,
+              "Unflappable",
+              "Choose an engaged enemy to evade.",
+              ens.map((en) => option(en.id, card(en.code).name, evade(en.id))),
+            );
+          break;
+        }
+        case "60263":
+          draw(s, 3);
+          break;
+        case "60264": {
+          const here = survivors(s).filter(
+            (p) => p.location === s.player.location,
+          );
+          const reveal = (code: string) => [
+            eff("psychoReveal", { actor: code, source: s.player.code }),
+          ];
+          if (here.length === 1) front(s, ...reveal(here[0].code));
+          else
+            choice(
+              s,
+              "Psychoanalysis",
+              "Choose an investigator at your location. Reveal the top 3 cards of their deck.",
+              here.map((p) =>
+                option(p.code, card(p.code).name, reveal(p.code)),
+              ),
+            );
+          break;
+        }
+        case "60265": {
+          const here = s.enemies.filter(
+            (en) => en.location === s.player.location,
+          );
+          const calm = (id: string) => [eff("deEscalate", { target: id })];
+          if (here.length === 1) front(s, ...calm(here[0].id));
+          else
+            choice(
+              s,
+              "De-Escalate",
+              "Choose an enemy at your location. Heal horror equal to its horror value.",
+              here.map((en) =>
+                option(
+                  en.id,
+                  `${card(en.code).name} · ${card(en.code).enemy_horror || 0} horror`,
+                  calm(en.id),
+                ),
+              ),
+            );
+          break;
+        }
+        case "60266":
+          front(s, eff("truthsCost", { data: { ids: [] } }));
+          break;
         case "60166":
           testStart(
             s,
@@ -4978,9 +5768,7 @@ export const quadMoveAvailable = (s: GameState) =>
 function tommyPlays(s: GameState) {
   const inHand = [
     ...new Map(
-      s.player.hand
-        .filter((c) => isFirearm(c.code))
-        .map((c) => [c.code, c]),
+      s.player.hand.filter((c) => isFirearm(c.code)).map((c) => [c.code, c]),
     ).values(),
   ];
   const inPlay = s.player.assets.filter((a) => isFirearm(a.code));
@@ -5022,6 +5810,7 @@ export function canAct(
       "wrench",
       "charm",
       "customGrip",
+      "occultRecords",
     ].includes(kind) ||
     (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
@@ -5050,7 +5839,9 @@ export function canAct(
     return "The Necronomicon is not in your threat area.";
   if (
     inWindow &&
-    ["olivier", "jumpsuit", "move", "customGrip"].includes(kind) &&
+    ["olivier", "jumpsuit", "move", "customGrip", "occultRecords"].includes(
+      kind,
+    ) &&
     !ownTurn(s)
   )
     return "This ability is only available during your turn.";
@@ -5059,6 +5850,19 @@ export function canAct(
       return "Custom Grip is not attached to a Firearm you control.";
     // "During your turn, except during an action."
     if (s.window?.test) return "Custom Grip cannot be used during an action.";
+  }
+  if (["psychology", "scroll", "occultRecords"].includes(kind)) {
+    const a = asset(s, target);
+    const code = {
+      psychology: "60252",
+      scroll: "60259",
+      occultRecords: "60256",
+    }[kind];
+    if (!a || a.code !== code) return "Choose the card you control.";
+    if (kind !== "psychology" && a.exhausted)
+      return `${card(a.code).name} is exhausted.`;
+    if (kind !== "psychology" && a.uses <= 0)
+      return `${card(a.code).name} has no secrets left.`;
   }
   if (kind === "ironSights") {
     const sights = asset(s, target);
@@ -5211,7 +6015,7 @@ export function canAct(
   return null;
 }
 /** Events whose play is an Evade action. */
-const EVADE_EVENTS = new Set([C(37), C(79)]);
+const EVADE_EVENTS = new Set([C(37), C(79), "60262"]);
 /** Trish's additional action "can only be used to evade": the basic action or
  * a card with the bold Evade designator. It is spent on the first such action
  * of her turn. */
@@ -5274,8 +6078,17 @@ export function canPlay(s: GameState, id: string): string | null {
     survivors(s).some((p) => p.assets.some((a) => a.code === c.code))
   )
     return "A unique copy is already in play.";
-  if ([C(48), C(74)].includes(c.code) && has(s, c.code))
+  if (def.text?.includes("Limit 1 per investigator") && has(s, c.code))
     return "Limit 1 per investigator.";
+  if (
+    ["60261", "60265", "60266"].includes(c.code) &&
+    !s.enemies.some((en) => en.location === s.player.location)
+  )
+    return "No enemy at your location.";
+  if (c.code === "60262" && !engaged(s).length)
+    return "No engaged enemy to evade.";
+  if (c.code === "60263" && location(s).clues === 0)
+    return "No clue on your location.";
   if (
     c.code === C(52) &&
     !s.player.hand.some(
@@ -5306,6 +6119,17 @@ export function commitValue(s: GameState, id: string) {
     card(c.code).subtype_code
   )
     return 0;
+  // Dreamer's Chronicle: "The first card you commit to this investigation
+  // gains [wild]." Cards committed by teammates are not yours.
+  const chronicle =
+    TOOLS[asset(s, s.test.source)?.code || ""]?.ability === "chronicle" &&
+    owner.code === s.player.code &&
+    (() => {
+      const own = s.test!.committed.filter(
+        (x) => commitOwner(s, x)?.code === s.player.code,
+      );
+      return own.length ? own[0] === id : !s.test!.committed.includes(id);
+    })();
   // Adapt and Overcome: "Commit only to a skill test during an attack or
   // evasion."
   if (c.code === "60167" && !["fight", "evade"].includes(s.test.kind)) return 0;
@@ -5323,7 +6147,8 @@ export function commitValue(s: GameState, id: string) {
   return (
     (card(c.code)[`skill_${s.test.skill}`] || 0) +
     (card(c.code).skill_wild || 0) +
-    (armed ? 2 : 0)
+    (armed ? 2 : 0) +
+    (chronicle ? 1 : 0)
   );
 }
 export function testValue(s: GameState) {
@@ -5395,6 +6220,8 @@ function reveal(s: GameState) {
     tokenEffects.push(eff("elderDamage"));
   if (t.tokens.includes("elder_sign") && s.player.code === "60151")
     tokenEffects.push(eff("tommySign"));
+  if (t.tokens.includes("elder_sign") && s.player.code === "60251")
+    tokenEffects.push(eff("carolynSign"));
   const a = asset(s, t.source);
   if (
     a &&
@@ -5430,7 +6257,10 @@ function attackDamage(s: GameState, t: Test) {
     rule === "always" ||
     (rule === "attackedThisTurn" && s.player.flags[`attacked_${t.target}`]) ||
     (rule === "targetExhausted" && activeEnemy(s, t.target)?.exhausted);
-  return 1 + (bonus ? 1 : 0) + (t.extraDamage || 0);
+  // Caustic Reaction: "If you control 2 or more clues, this attack deals +1
+  // damage."
+  const caustic = t.source === "60261" && s.player.clues >= 2 ? 1 : 0;
+  return 1 + (bonus ? 1 : 0) + caustic + (t.extraDamage || 0);
 }
 function resolve(s: GameState) {
   const t = s.test!;
@@ -5455,7 +6285,7 @@ function resolve(s: GameState) {
         const a = asset(s, t.source);
         const tool = a && TOOLS[a.code];
         const extra =
-          committed.filter((c) => c.code === C(39)).length +
+          committed.filter((c) => [C(39), "60267"].includes(c.code)).length +
           (tool?.ability === "fingerprint" ? 1 : 0);
         effects.push(eff("discover", { amount: 1 + extra, target: t.target }));
         reactions.push(group("Joe Diamond · draw a card", [eff("joe")]));
@@ -5470,6 +6300,8 @@ function resolve(s: GameState) {
           effects.push(eff("localMapMove", { id: a.id, target: t.target }));
         if (tool?.ability === "thievesKit")
           effects.push(eff("gain", { amount: 1 }));
+        if (tool?.ability === "chronicle")
+          effects.push(eff("chronicleClue", { target: t.target }));
         if (a && tool?.ability === "secondSight")
           effects.push(eff("secondSight", { id: a.id, target: t.target }));
         if (t.source === "breaking" && (t.margin || 0) >= 2)
@@ -5502,6 +6334,10 @@ function resolve(s: GameState) {
           }),
         );
         if (t.source === "cracks") effects.push(eff("cracksMove"));
+        // Unflappable: "If you succeed and you control 2 or more clues, heal 1
+        // horror."
+        if (t.source === "60262" && s.player.clues >= 2)
+          effects.push(eff("heal", { horror: 1 }));
         if (t.source === "shove")
           effects.push(eff("enemyDamage", { id: t.target, amount: 1 }));
         break;
@@ -5526,7 +6362,32 @@ function resolve(s: GameState) {
       case "necronomicon":
         effects.push(eff("removeThreat", { code: C(12) }));
         break;
+      case "ability":
+        if (asset(s, t.source)?.code === "60252")
+          effects.push(eff("psychHeal"));
+        break;
     }
+    // Establish Motive: "the performing investigator searches the top 6 cards
+    // of their deck for an Insight event, draws it, and shuffles their deck."
+    for (const c of committed)
+      if (c.code === "60268")
+        results.push(
+          group("Establish Motive · search for an Insight event", [
+            eff("searchFind", {
+              actor: s.player.code,
+              code: "60268",
+              data: { trait: "Insight", type: "event", draw: true },
+            }),
+          ]),
+        );
+    // Literary Analysis: "replenish 1 secret on a Tome asset at your location."
+    for (const c of committed)
+      if (c.code === "60269")
+        results.push(
+          group("Literary Analysis · replenish 1 secret", [
+            eff("replenishTome", { actor: s.player.code }),
+          ]),
+        );
     // "If this test is successful, the performing investigator draws 1
     // card." The reward goes to whoever takes the test, even when a teammate
     // committed the skill.
@@ -5580,6 +6441,12 @@ function resolve(s: GameState) {
         break;
       case "12126":
         effects.push(eff("forbidden", { amount: margin }));
+        break;
+      case "60254":
+        effects.push(eff("curiosity", { amount: margin }));
+        break;
+      case "60256":
+        effects.push(eff("discardRandom"));
         break;
       case "12127":
         effects.push(eff("damage", { damage: 1 }), eff("discardRandom"));
@@ -6120,7 +6987,19 @@ function reduceCore(state: GameState, action: Action): GameState {
       s,
       fast || free ? 0 : 1,
       fast ||
-        [C(11), C(24), C(37), C(50), C(51), C(79), "60160"].includes(c.code),
+        [
+          C(11),
+          C(24),
+          C(37),
+          C(50),
+          C(51),
+          C(79),
+          "60160",
+          "60261",
+          "60262",
+          "60265",
+          "60266",
+        ].includes(c.code),
       !fast,
     );
     enqueue(s, eff("perform", { title: "play", target: action.id }));
@@ -6152,6 +7031,9 @@ function reduceCore(state: GameState, action: Action): GameState {
         "tommy",
         "ironSights",
         "customGrip",
+        "psychology",
+        "scroll",
+        "occultRecords",
       ].includes(action.kind)
     )
       return state;
@@ -6192,6 +7074,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "wrench",
         "charm",
         "customGrip",
+        "occultRecords",
       ].includes(action.kind) ||
       (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;

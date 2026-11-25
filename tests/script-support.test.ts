@@ -23,10 +23,11 @@ const imported: Card[] = manifest.cardFiles.flatMap((path: string) =>
 const byCode = new Map(imported.map((c) => [c.code, c]));
 
 test("native coverage includes the reachable starter/scenario pool, not all imported Core content", () => {
-  // 107 from the core set and its first scenario, 19 in Tommy Muldoon's deck.
-  assert.equal(NATIVE_SUPPORT_COUNT, 126);
-  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 126);
-  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 6);
+  // 107 from the core set and its first scenario, 19 each in Tommy Muldoon's
+  // and Carolyn Fern's decks.
+  assert.equal(NATIVE_SUPPORT_COUNT, 145);
+  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 145);
+  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 7);
   for (const code of NATIVE_SCRIPT_CODES) {
     assert.equal(nativeScriptCode(card(code)), code);
     assert.equal(nativeScriptCode(byCode.get(code)!), code);

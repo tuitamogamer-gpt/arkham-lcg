@@ -89,6 +89,21 @@ const DECISION_CARDS: Record<string, string> = {
   "Iron Sights": "60163",
   "Physical Fitness": "60164",
   Restrained: "60165",
+  "Carolyn Fern": "60251",
+  "Carolyn’s elder sign": "60251",
+  "Experimental Psychology": "60252",
+  "Unbroken Web": "60253",
+  "Lethal Curiosity": "60254",
+  "Dreamer’s Chronicle": "60255",
+  "Occult Records": "60256",
+  "Private Practice": "60257",
+  "Psychology Student": "60258",
+  "Scroll of the Pharaohs": "60259",
+  "University Archivist": "60260",
+  Psychoanalysis: "60264",
+  "De-Escalate": "60265",
+  "Insidious Truths": "60266",
+  "Literary Analysis": "60269",
 };
 export function Game({
   game: s,
@@ -711,6 +726,33 @@ export function Game({
                 Tommy Muldoon · play a Firearm with 2 extra ammo · 1 action
               </Button>
             )}
+            {s.player.assets
+              .filter((x) => ["60252", "60259", "60256"].includes(x.code))
+              .map((x) => {
+                const kind = {
+                  "60252": "psychology",
+                  "60259": "scroll",
+                  "60256": "occultRecords",
+                }[x.code]!;
+                const label = {
+                  "60252":
+                    "Experimental Psychology · test intellect (2) to heal 1 horror · 1 action",
+                  "60259": `Scroll of the Pharaohs · deal 1 horror · ${x.uses} secrets · 1 action`,
+                  "60256": `Occult Records · heal 2 horror · ${x.uses} secrets · Fast`,
+                }[x.code]!;
+                const reason = canAct(s, kind, x.id);
+                return (
+                  <Button
+                    secondary
+                    key={`${kind}-${x.id}`}
+                    disabled={!!reason}
+                    title={reason || card(x.code).name}
+                    onClick={() => a(kind, x.id)}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
             {s.player.assets
               .filter((x) => x.code === "60163")
               .map((x) => (

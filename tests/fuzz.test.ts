@@ -70,7 +70,13 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
     if (!canPlay(s, c.id)) acts.push({ type: "play", id: c.id });
   // Tommy Muldoon's deck: Iron Sights, Custom Grip and his Firearm action.
   for (const a of s.player.assets)
-    for (const kind of ["ironSights", "customGrip"])
+    for (const kind of [
+      "ironSights",
+      "customGrip",
+      "psychology",
+      "scroll",
+      "occultRecords",
+    ])
       if (!canAct(s, kind, a.id)) acts.push({ type: "act", kind, target: a.id });
   if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
   for (const c of s.player.hand)
@@ -100,6 +106,9 @@ const parties = [
   ["60151", "12001"],
   ["12001", "60151", "12004"],
   ["12013", "60151", "12007"],
+  ["60251"],
+  ["12004", "60251", "12007"],
+  ["60251", "60151"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 

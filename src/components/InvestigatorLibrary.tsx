@@ -405,9 +405,9 @@ export function InvestigatorLibrary({
       {compact && details}
       <p className="library-scope-note">
         Public investigator printings are available to browse. The built-in
-        table supports the five 2026 core investigators and Tommy Muldoon in
-        Spreading Flames. Other investigators are available for browsing and
-        deck reference.
+        table supports the five 2026 core investigators, Tommy Muldoon and
+        Carolyn Fern in Spreading Flames. Other investigators are available for
+        browsing and deck reference.
       </p>
     </section>
   );

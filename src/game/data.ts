@@ -55,6 +55,18 @@ export const TOMMY_DECK = [
     c,
   ]),
 ];
+// Carolyn Fern investigator deck: Experimental Psychology, Unbroken Web and
+// the supplied basic weakness Lethal Curiosity, then two copies of each of the
+// fifteen level 0 cards.
+export const CAROLYN_DECK = [
+  "60252",
+  "60253",
+  "60254",
+  ...Array.from({ length: 15 }, (_, i) => String(60255 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -64,6 +76,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "12010": DEXTER_DECK,
     "12013": ISABELLE_DECK,
     "60151": TOMMY_DECK,
+    "60251": CAROLYN_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -73,6 +86,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "12010",
   "12013",
   "60151",
+  "60251",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

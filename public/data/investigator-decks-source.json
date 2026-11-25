@@ -7,9 +7,14 @@
       "code": "60151",
       "product": "tom",
       "deck": "Tommy Muldoon Starter Deck"
+    },
+    {
+      "code": "60251",
+      "product": "car",
+      "deck": "Carolyn Fern Starter Deck"
     }
   ],
-  "count": 19,
-  "sha256": "9c437c44bc9b3178e9c5f4998169d241221f3ce7892b208195d55631c8ed075a",
+  "count": 38,
+  "sha256": "df3161f27e39dfb5785275ffdd359422ac0f30eaf36a8acc9d4a0788ec2c5aeb",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

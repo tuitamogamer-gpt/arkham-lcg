@@ -65,8 +65,22 @@ export function tableProblems(s: GameState): string[] {
     ])
       if (slot(code))
         used[slot(code)!] = (used[slot(code)!] || 0) + slotSize(code);
+    // University Archivist adds a hand slot that only a Tome may use.
+    const tomeHands = p.assets
+      .filter(
+        (a) => slot(a.code) === "Hand" && card(a.code).traits?.includes("Tome"),
+      )
+      .reduce((n, a) => n + slotSize(a.code), 0);
+    const archivists = p.assets.filter((a) => a.code === "60260").length;
     for (const [name, n] of Object.entries(used))
-      if (n > (name === "Hand" || name === "Arcane" ? 2 : 1))
+      if (
+        n >
+        (name === "Hand"
+          ? 2 + Math.min(archivists, tomeHands)
+          : name === "Arcane"
+            ? 2
+            : 1)
+      )
         problems.push(`${p.code} uses ${n} ${name} slots`);
     for (const a of p.assets) {
       const d = card(a.code);

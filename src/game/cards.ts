@@ -85,7 +85,12 @@ export interface ToolScript {
   remote?: boolean;
   /** Engine follow-up on success. */
   ability?:
-    "fingerprint" | "localMap" | "thievesKit" | "flashlight" | "secondSight";
+    | "fingerprint"
+    | "localMap"
+    | "thievesKit"
+    | "flashlight"
+    | "secondSight"
+    | "chronicle";
   cost: string;
   effect: string;
   counter?: string;
@@ -142,6 +147,18 @@ export const TOOLS: Record<string, ToolScript> = {
       "Investigate with willpower. On success, you may spend 1 charge to discover 1 additional clue.",
     counter: "charges",
   },
+};
+// Carolyn Fern's deck: Dreamer's Chronicle.
+TOOLS["60255"] = {
+  skill: "intellect",
+  bonus: 0,
+  uses: "secrets",
+  spendOnUse: true,
+  ability: "chronicle",
+  cost: "1 action · 1 secret",
+  effect:
+    "The first card you commit gains a wild icon. On success, you may take 1 horror to discover 1 additional clue.",
+  counter: "secrets",
 };
 export const isTool = (code: string) => code in TOOLS;
 

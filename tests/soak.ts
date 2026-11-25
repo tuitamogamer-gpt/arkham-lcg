@@ -140,7 +140,13 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
   // Tommy Muldoon's deck: Iron Sights, Custom Grip and his Firearm action,
   // paid with a resource or with a Firearm he controls.
   for (const a of s.player.assets)
-    for (const kind of ["ironSights", "customGrip"])
+    for (const kind of [
+      "ironSights",
+      "customGrip",
+      "psychology",
+      "scroll",
+      "occultRecords",
+    ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
   if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
@@ -376,6 +382,11 @@ const parties = [
   ["12013", "60151"],
   ["12001", "60151", "12004"],
   ["12007", "60151", "12010"],
+  // Carolyn Fern alone, in pairs, and in the whole Seeker class team.
+  ["60251"],
+  ["60251", "12001"],
+  ["12004", "60251", "12007"],
+  ["60251", "60151", "12013"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>
