@@ -603,7 +603,23 @@ function timingEligible(s: GameState, g: TimingGroup) {
       );
     }
     case "fieldDressing":
-      return p.hand.some((c) => c.code === "60571") && p.resources >= 2;
+      return (
+        p.hand.some((c) => c.code === "60571") &&
+        p.resources >= 2 &&
+        survivors(s).some(
+          (x) =>
+            x.location === p.location &&
+            ((x.damage > 0 && !x.threats.includes("60453")) ||
+              x.assets.some((a) => a.damage > 0 && hasTrait(a.code, "Ally"))),
+        )
+      );
+    case "ropeOffer": {
+      const trap = attachmentAt(s, e.id)?.a;
+      const en = activeEnemy(s, e.target);
+      return !!trap && !trap.exhausted && !!en && !immune(en.code);
+    }
+    case "bombOffer":
+      return !!attachmentAt(s, e.id);
     case "noses":
       return (
         p.hand.some((c) => ["60368", "60382"].includes(c.code)) &&
@@ -1014,7 +1030,11 @@ function retestLegal(s: GameState, t: Test) {
   if (en.location !== s.player.location) return false;
   if (t.kind === "evade")
     return en.engaged && (!en.engagedWith || en.engagedWith === s.player.code);
-  return !en.aloof || en.engaged;
+  return (
+    !en.aloof ||
+    en.engaged ||
+    WEAPONS[asset(s, t.source)?.code || ""]?.ability === "longbow"
+  );
 }
 /** Lonnie Ritter: damaged Item assets at your location. */
 const lonnieItems = (s: GameState) =>
@@ -1042,7 +1062,7 @@ function bombGroups(s: GameState, l: GameState["locations"][number]) {
       ]),
     );
 }
-function trapsEntered(s: GameState, at: string, enemyId: string) {
+function trapsEntered(s: GameState, at: string, enemyId: string, bombs = true) {
   const l = s.locations.find((x) => x.code === at);
   if (!l?.attached) return;
   for (const a of [...l.attached])
@@ -1075,7 +1095,7 @@ function trapsEntered(s: GameState, at: string, enemyId: string) {
           }),
         ]),
       )
-      .concat(bombGroups(s, l)),
+      .concat(bombs ? bombGroups(s, l) : []),
     s.leadInvestigator,
   );
 }
@@ -1491,6 +1511,8 @@ const ASSET_REACTIONS = new Set([
 const REACTIONS = new Set([
   "daniela",
   "fieldDressing",
+  "ropeOffer",
+  "bombOffer",
   "autopsy",
   "dexter",
   "jim",
@@ -2287,7 +2309,8 @@ function move(s: GameState, target: string) {
       const enters = e.location !== target;
       e.location = target;
       e.engagedWith = s.player.code;
-      if (enters) trapsEntered(s, target, e.id);
+      // One Makeshift Bomb offer for the whole move, below.
+      if (enters) trapsEntered(s, target, e.id, false);
     });
   // Makeshift Bomb also answers an investigator entering.
   const bombs = bombGroups(
@@ -8789,16 +8812,35 @@ function drain(s: GameState) {
         if (!found) break;
         const at = found.l.code;
         discardAttachment(s, found.a.id);
+        // The 3 damage is dealt to everything at once; "after defeated"
+        // reactions wait until all of it is dealt.
+        const follow: TimingGroup[] = [];
+        for (const en of s.enemies.filter(
+          (x) => x.location === at && !immune(x.code),
+        )) {
+          // Tommy Malloy takes only 1 damage at a time.
+          const n = en.code === "60103" ? 1 : 3;
+          en.damage += n;
+          log(s, `Makeshift Bomb deals ${n} damage to ${card(en.code).name}.`);
+          if (en.damage >= enemyHealth(s, en))
+            discardEnemy(s, en, true, true, follow);
+        }
         front(
           s,
-          ...s.enemies
-            .filter((en) => en.location === at && !immune(en.code))
-            .map((en) => eff("enemyDamage", { id: en.id, amount: 3 })),
           ...survivors(s)
             .filter((p) => p.location === at)
             .map((p) =>
               eff("damage", { actor: p.code, damage: 3, source: "60581" }),
             ),
+          ...(follow.length
+            ? [
+                eff("orderEffects", {
+                  actor: "scenario",
+                  title: "Choose defeat effect order",
+                  data: { groups: follow },
+                }),
+              ]
+            : []),
         );
         break;
       }
@@ -8813,9 +8855,32 @@ function drain(s: GameState) {
           [
             option("play", "Play · heal up to 3 damage", [
               eff("payEvent", { id: c.id, amount: 2 }),
+              // Miguel's Knapsack: "When you play an event, exhaust Miguel's
+              // Knapsack: ... draw 1 card."
+              ...s.player.assets
+                .filter((a) => a.code === "60552" && !a.exhausted)
+                .slice(0, 1)
+                .map((a) => eff("knapsackDraw", { id: a.id })),
               eff("dressHeal", { amount: 3 }),
               ...daggerOffer(s, c.id),
               eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "knapsackDraw": {
+        const a = asset(s, e.id);
+        if (!a || a.exhausted) break;
+        choice(
+          s,
+          "Miguel’s Knapsack",
+          "You play an event. Exhaust Miguel’s Knapsack to draw 1 card?",
+          [
+            option("draw", "Draw 1 card", [
+              eff("exhaust", { id: a.id }),
+              eff("draw"),
             ]),
             option("skip", "Decline", []),
           ],

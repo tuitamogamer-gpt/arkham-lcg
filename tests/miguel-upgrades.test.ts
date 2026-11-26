@@ -348,3 +348,66 @@ test("Timely Intervention (3) may be committed after the chaos token is revealed
   void fastOptions;
   void party;
 });
+
+test("review: Makeshift Bomb deals all its damage before defeat reactions", () => {
+  let s = ready();
+  const [bomb] = give(s, BOMB);
+  give(s, DRESSING);
+  open(s, DORMS);
+  const start = s.player.location;
+  s = step(s, { type: "play", id: bomb.id });
+  s = step(s, { type: "act", kind: "move", target: DORMS });
+  s.player.damage = 2;
+  const hound = enemy(s, HELLHOUND, { location: start, ...loose });
+  s = step(s, { type: "act", kind: "move", target: start });
+  while (s.decision && s.decision.title !== "Makeshift Bomb")
+    s = choose(s, s.decision.choices[0].id);
+  s = choose(s, "use");
+  while (s.decision && s.decision.title !== "Field Dressing")
+    s = choose(s, s.decision.choices[0].id);
+  assert.equal(s.player.damage, 5, "the Bomb's 3 damage came first");
+  assert.equal(foe(s, hound), undefined);
+  s = choose(s, "play");
+  for (let n = 0; n < 3; n++) s = choose(s, MIGUEL);
+  assert.equal(s.player.damage, 2);
+});
+
+test("review: Field Dressing offers Miguel's Knapsack draw", () => {
+  let s = ready([MIGUEL], ["+1"]);
+  give(s, DRESSING);
+  equip(s, "60552");
+  s.player.damage = 2;
+  const hound = enemy(s, HELLHOUND, { damage: 2 });
+  s = step(s, { type: "act", kind: "fight", target: hound.id });
+  s = finishTest(s);
+  while (s.decision && s.decision.title !== "Field Dressing")
+    s = choose(s, s.decision.choices[0].id);
+  const hand = s.player.hand.length;
+  s = choose(s, "play");
+  assert.equal(s.decision?.title, "Miguel’s Knapsack");
+  s = choose(s, "draw");
+  assert.equal(
+    s.player.hand.length,
+    hand - 1 + 1,
+    "Field Dressing left, 1 drawn",
+  );
+});
+
+test("review: Makeshift Bomb is offered once when Miguel moves in with an engaged enemy", () => {
+  let s = ready();
+  const [bomb] = give(s, BOMB);
+  open(s, DORMS);
+  const start = s.player.location;
+  s = step(s, { type: "play", id: bomb.id });
+  s = step(s, { type: "act", kind: "move", target: DORMS });
+  enemy(s, CANTOR, { location: DORMS });
+  s = step(s, { type: "act", kind: "move", target: start });
+  let offers = 0;
+  for (let n = 0; s.decision && n < 10; n++) {
+    if (s.decision.title === "Makeshift Bomb") {
+      offers++;
+      s = choose(s, "skip");
+    } else s = choose(s, s.decision.choices.at(-1)!.id);
+  }
+  assert.equal(offers, 1);
+});

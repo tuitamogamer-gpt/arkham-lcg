@@ -497,3 +497,10 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review found nine errors, among them Exceptional cards costing single experience, Retribution canceling the attack, and Ultimate Sacrifice keeping phase limits; all corrected with tests.
 - Verification: **1004/1004** tests, TypeScript; bots 400 games, 250 more in the review.
 - Next: Miguel de la Cruz's upgrade cards.
+
+## Miguel de la Cruz's upgrade cards — 26 November 2026
+
+- User said to continue. Miguel de la Cruz's 13 upgrade cards are scripted, among them Winchester Model 52, Longbow, Rope Trap and Makeshift Bomb ([details](docs/experience-upgrades-2026-11-26.md)).
+- An independent review found Field Dressing without the Knapsack's draw and Makeshift Bomb's defeat reactions coming before its damage to investigators; both corrected with tests, with smaller fixes.
+- Verification: **1021/1021** tests, TypeScript; bots 400 games, 470 more in the review.
+- Next: Nathaniel Cho's upgrade cards.

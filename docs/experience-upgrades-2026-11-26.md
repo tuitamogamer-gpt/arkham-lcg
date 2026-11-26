@@ -210,6 +210,22 @@ with tests:
 | **Makeshift Bomb (3)**      | Attached Trap: after an enemy or investigator enters, discard it to deal 3 damage to each enemy and investigator there.                             |
 | **Timely Intervention (3)** | Three wild icons; may be committed after the tokens are revealed on his own test.                                                                   |
 
+### Independent review of Miguel's cards
+
+A second reader compared every card with the engine and played 470 bot games
+with fully upgraded Miguel decks, counting that every new card was used. It
+found, all corrected with tests:
+
+- Field Dressing, Miguel's first event played from a reaction window, did not
+  offer his Knapsack's draw.
+- Makeshift Bomb let "after defeated" reactions (Field Dressing, Bounty)
+  resolve before the investigators took its 3 damage. All of its damage now
+  comes first.
+- Smaller points: the Bomb was offered once per entering enemy and once for
+  the investigator in a single move (now once); a used Rope Trap or a
+  discarded Bomb could still be listed; a Longbow retest against an aloof
+  enemy was refused; the Timely Intervention button showed for a second copy.
+
 ## Verification
 
 `tests/carolyn-upgrades.test.ts`, `tests/andre-upgrades.test.ts`,

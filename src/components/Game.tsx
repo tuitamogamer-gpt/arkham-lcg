@@ -1584,6 +1584,18 @@ export function Game({
                   (c) =>
                     ["12081", "60582"].includes(c.code) &&
                     !s.test!.committed.includes(c.id) &&
+                    // Max 1 committed per skill test, either level.
+                    !s.test!.committed.some((id) =>
+                      party(s).some((p) =>
+                        (s.limbo || [])
+                          .concat(p.hand.map((x) => ({ ...x, owner: p.code })))
+                          .some(
+                            (x) =>
+                              x.id === id &&
+                              card(x.code).name === "Timely Intervention",
+                          ),
+                      ),
+                    ) &&
                     commitValue(s, c.id) > 0,
                 )
                 .map((c) => (
