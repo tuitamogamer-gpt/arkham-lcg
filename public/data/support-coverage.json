@@ -306,6 +306,19 @@
       "60567",
       "60568",
       "60569",
+      "60170",
+      "60171",
+      "60172",
+      "60173",
+      "60174",
+      "60175",
+      "60176",
+      "60177",
+      "60178",
+      "60179",
+      "60180",
+      "60181",
+      "60182",
       "12105",
       "12113",
       "12117",
@@ -1552,7 +1565,7 @@
     },
     {
       "path": "src/game/scriptSupport.ts",
-      "sha256": "fdf72a1dfef1a81b41c36b233d028cad4ed3ddda151f0e6584c1c06677877a50"
+      "sha256": "07d18648324af029283af0a54da6d08e6be12c54a5a34f597f726603ac413514"
     },
     {
       "path": "src/game/scenario.ts",
@@ -1560,7 +1573,7 @@
     },
     {
       "path": "src/game/data.ts",
-      "sha256": "81da5b76900f59d16510fe7d26eaa3bd76e8f78cf651b723ee4a0d4b1baa8892"
+      "sha256": "8631d79283e483dc90859db5643324d7c4b39f7b46f937200aeaa54ca405d7ac"
     },
     {
       "path": "public/data/core-2026.json",
@@ -1584,7 +1597,7 @@
     },
     {
       "path": "public/data/investigator-decks.json",
-      "sha256": "62fed58d9fb216a7179b4528b275b8982e10a7d2dc3de2d97eae43b959ca8a53"
+      "sha256": "d0a3fc07ef24ab084a0f38decbfba774fd31b37f6fa1ea235962a20711f36aa5"
     }
   ],
   "limitations": [

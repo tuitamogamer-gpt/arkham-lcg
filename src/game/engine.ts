@@ -1,3 +1,4 @@
+import { validCampaignDeck } from "./progression";
 import {
   BAGS,
   CONNECTIONS,
@@ -240,14 +241,14 @@ export function fastOptions(s: GameState): FastOption[] {
     if (t && ["fight", "investigate"].includes(t.kind))
       for (const a of p.assets)
         if (
-          a.code === "60156" &&
+          ["60156", "60170"].includes(a.code) &&
           !a.exhausted &&
           party(s).find((x) => x.code === s.window!.actor)?.location ===
             p.location
         )
           add(
             `dog:${a.id}`,
-            `Police Dog · +1 skill value for ${card(s.window.actor).name}`,
+            `${card(a.code).name} · +${a.code === "60170" ? 2 : 1} skill value for ${card(s.window.actor).name}`,
             { type: "act", kind: "policeDog", target: a.id },
           );
     if (t && s.window.actor === p.code && p.code === C(13) && !p.flags.isabelle)
@@ -527,6 +528,7 @@ function timingEligible(s: GameState, g: TimingGroup) {
     case "harvey":
       return p.code === "60201" && !p.flags.harvey;
     case "cigarette":
+    case "sherman":
       return !!a && !a.exhausted;
     case "stella":
       return p.code === "60501" && !p.flags.stella && !p.turnEnded;
@@ -1371,6 +1373,7 @@ const REACTIONS = new Set([
   "counterpunch",
   "harvey",
   "cigarette",
+  "sherman",
   "stella",
   "grimm",
   "grit",
@@ -1421,7 +1424,13 @@ export function createGame(
   difficulty: Difficulty = "standard",
   seed = Date.now() >>> 0 || 1,
   investigatorCodes: string[] = [C(4)],
+  decks: Record<string, string[]> = {},
 ): GameState {
+  for (const [code, deck] of Object.entries(decks))
+    if (!validCampaignDeck(code, deck))
+      throw new Error(
+        `The campaign deck for ${card(code)?.name || code} is not legal.`,
+      );
   if (
     investigatorCodes.length < 1 ||
     investigatorCodes.length > 3 ||
@@ -1507,10 +1516,18 @@ export function createGame(
     .slice(1)
     .map((c) => ({ ...structuredClone(s.player), code: c }));
   for (const p of party(s)) {
+    const list = decks[p.code];
+    if (list) p.deckList = [...list];
     p.deck = shuffle(
       s,
-      STARTER_DECKS[p.code].map((c) => instance(s, c)),
+      (list || STARTER_DECKS[p.code]).map((c) => instance(s, c)),
     );
+    // Endurance: "Starting. (You may begin the game with 1 copy of a
+    // starting card in your opening hand.)"
+    const starting = p.deck.findIndex((c) =>
+      card(c.code).text?.startsWith("Starting."),
+    );
+    if (starting >= 0) p.hand.push(...p.deck.splice(starting, 1));
     const setAside: Instance[] = [];
     while (p.hand.length < 5) {
       const c = p.deck.shift()!;
@@ -1782,7 +1799,7 @@ function discardAsset(
   }
   releaseSealed(s, a);
   // University Archivist and Arcane Enlightenment give a Tome hand slot.
-  if (["60260", "60205"].includes(a.code)) handSlotCheck(s, owner!);
+  if (["60260", "60205", "60181"].includes(a.code)) handSlotCheck(s, owner!);
   // Familiar Spirit leaving play: its Spell slot is gone.
   if (a.code === "60410") {
     const held = owner!.assets.find(
@@ -1823,6 +1840,10 @@ function testStart(
   // Called by the Mists: "Forced - After you initiate a skill test with a
   // difficulty of 4 or higher: Take 1 damage."
   const mists = difficulty >= 4 && s.player.threats.includes("60503");
+  // On the Beat: "Until the end of your turn, you get +3 skill value while
+  // investigating or parleying."
+  if (["investigate", "parley"].includes(kind) && s.player.flags.onTheBeat)
+    bonus += 3 * Number(s.player.flags.onTheBeat);
   // Experimental Psychology: "That investigator gets +2 skill value to their
   // next skill test this round."
   const boosted = Number(s.player.flags.psych || 0);
@@ -2432,8 +2453,10 @@ function damageWindow(s: GameState, e: Effect) {
             (a) =>
               p.code === s.player.code ||
               (type === "damage" && a.code === C(16)) ||
-              // Rookie Cop takes damage and horror dealt to other investigators.
-              a.code === "60157",
+              // Rookie Cop and Detective Sherman take damage and horror dealt
+              // to other investigators.
+              a.code === "60157" ||
+              a.code === "60177",
           ),
         )
         .filter(
@@ -3412,6 +3435,7 @@ function drain(s: GameState) {
         const defeated: string[] = [];
         const hurt: string[] = [];
         const damaged: Investigator[] = [];
+        const shermanGroups: TimingGroup[] = [];
         const reactions: Effect[] = [];
         for (const [id, n] of Object.entries(allocations)) {
           const p =
@@ -3433,6 +3457,15 @@ function drain(s: GameState) {
           } else if (a) {
             a.damage += n.damage;
             a.horror += n.horror;
+            // Detective Sherman: "After damage is placed on Detective
+            // Sherman, exhaust him: Discover 1 clue at your location."
+            const sherman = party(s).find((x) => x.assets.includes(a));
+            if (a.code === "60177" && n.damage > 0 && !a.exhausted && sherman)
+              shermanGroups.push(
+                group("Detective Sherman · discover 1 clue", [
+                  eff("sherman", { actor: sherman.code, id: a.id }),
+                ]),
+              );
             if (
               a.damage >= (card(a.code).health || Infinity) ||
               a.horror >= (card(a.code).sanity || Infinity)
@@ -3494,6 +3527,7 @@ function drain(s: GameState) {
             [r],
           ),
         );
+        triggers.push(...shermanGroups);
         for (const p of damaged) {
           // Marie Lambeau: "After damage is placed on Marie Lambeau: Draw 2
           // cards and discard 1 of them. (Limit once per phase.)"
@@ -3576,6 +3610,7 @@ function drain(s: GameState) {
           "bad",
         );
         s.player.flags[`attacked_${enemy.id}`] = true;
+        s.flags[`attackedAt_${s.player.location}`] = true;
         const daniela = survivors(s).find(
           (p) =>
             p.code === C(1) &&
@@ -7140,6 +7175,99 @@ function drain(s: GameState) {
         }
         break;
       }
+      case "reload": {
+        // Stock Ammo Reload: "Place 5 ammo, divided as you choose, among
+        // Firearm assets you control."
+        e.code = "60175";
+        const guns = s.player.assets.filter((a) => isFirearm(a.code));
+        const left = e.amount || 0;
+        if (!guns.length || left <= 0) break;
+        if (guns.length === 1) {
+          guns[0].uses += left;
+          log(
+            s,
+            `Stock Ammo Reload: ${card(guns[0].code).name} gains ${left} ammo.`,
+            "good",
+          );
+          break;
+        }
+        choice(
+          s,
+          "Stock Ammo Reload",
+          `Place 1 ammo (${left} left).`,
+          guns.map((g) =>
+            option(g.id, `${card(g.code).name} · ${g.uses} ammo`, [
+              eff("addAmmoTo", { id: g.id }),
+              eff("reload", { amount: left - 1 }),
+            ]),
+          ),
+        );
+        break;
+      }
+      case "addAmmoTo": {
+        const a = asset(s, e.id);
+        if (a) a.uses++;
+        break;
+      }
+      case "thompson": {
+        const gun = asset(s, e.id);
+        const targets = s.enemies.filter(
+          (en) =>
+            en.location === s.player.location && (!en.aloof || en.engaged),
+        );
+        if (!gun || gun.uses <= 0 || !targets.length) break;
+        choice(
+          s,
+          "Thompson Submachine Gun",
+          "Spend 1 ammo to fight again, +1 damage?",
+          [
+            ...targets.map((en) =>
+              option(
+                en.id,
+                `Fire at ${card(en.code).name} · ${gun.uses} ammo`,
+                [eff("thompsonShot", { id: gun.id, target: en.id })],
+              ),
+            ),
+            option("skip", "Hold fire", []),
+          ],
+        );
+        break;
+      }
+      case "thompsonShot": {
+        const gun = asset(s, e.id);
+        const en = activeEnemy(s, e.target);
+        if (!gun || gun.uses <= 0 || !en) break;
+        gun.uses--;
+        const test = testStart(
+          s,
+          "fight",
+          "combat",
+          card(en.code).enemy_fight || 0,
+          `Fight ${card(en.code).name} · again`,
+          en.id,
+          gun.id,
+          0,
+        );
+        test.variant = "thompson2";
+        break;
+      }
+      case "sherman": {
+        const a = asset(s, e.id);
+        if (!a || a.exhausted) break;
+        choice(
+          s,
+          "Detective Sherman",
+          "Exhaust Detective Sherman to discover 1 clue at your location?",
+          [
+            option("clue", "Exhaust · discover 1 clue", [
+              eff("exhaust", { id: a.id }),
+              eff("discover", { amount: 1 }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
       case "ringBoost": {
         e.code = "60360";
         const ring = asset(s, e.id);
@@ -8142,17 +8270,17 @@ function drain(s: GameState) {
           front(
             s,
             eff("move", { target: exits[0] }),
-            eff("heal", { damage: 2 }),
+            eff("heal", { damage: e.amount || 2 }),
           );
         else if (exits.length > 1)
           choice(
             s,
             "Physical Fitness",
-            "Move to a connecting location. After this move, heal 2 damage.",
+            `Move to a connecting location. After this move, heal ${e.amount || 2} damage.`,
             exits.map((c) =>
               option(c, `Move to ${card(c).name}`, [
                 eff("move", { target: c }),
-                eff("heal", { damage: 2 }),
+                eff("heal", { damage: e.amount || 2 }),
               ]),
             ),
           );
@@ -8241,9 +8369,18 @@ function makeRoom(
     .filter((c) => hasTrait(c, "Spell"))
     .reduce((n, c) => n + occupied(c), 0);
   const spirits = s.player.assets.filter((a) => a.code === "60410").length;
+  // Protective Vest (4): "You have 1 additional hand slot, which may only be
+  // used to hold a Firearm asset."
+  const firearms = [
+    ...conflicts.map((a) => a.code),
+    ...(incoming ? [code] : []),
+  ]
+    .filter((c) => isFirearm(c))
+    .reduce((n, c) => n + occupied(c), 0);
+  const vests = s.player.assets.filter((a) => a.code === "60181").length;
   const cap =
     slot === "Hand"
-      ? 2 + Math.min(archivists, tomes)
+      ? 2 + Math.min(archivists, tomes) + Math.min(vests, firearms)
       : slot === "Arcane"
         ? 2 + Math.min(spirits, spells)
         : 1;
@@ -8290,6 +8427,16 @@ function equip(s: GameState, id: string, extraUses = 0) {
   if (c.code === C(32) || c.code === "60212")
     front(s, eff("optionalDraw", { title: "Laboratory Assistant", amount: 2 }));
   if (c.code === "60159") front(s, eff("vestSearch"));
+  // Protective Vest (4): "Search the top 9 cards of your deck for a Firearm
+  // or Upgrade card and add it to your hand."
+  if (c.code === "60181")
+    front(
+      s,
+      eff("searchFind", {
+        code: "60181",
+        data: { trait: "Firearm|Upgrade", top: 9 },
+      }),
+    );
   if (c.code === "60258") front(s, eff("studentHeal"));
   if (c.code === "60260") front(s, eff("archivistSearch"));
   // Mirror Form marks the card it put into play; the mark leaves with it.
@@ -8320,6 +8467,12 @@ function startFight(
 ) {
   const weapon = a && WEAPONS[a.code];
   let bonus = weapon?.bonus || 0;
+  // Extended Barrel: "You get +1 skill value while attacking with attached
+  // asset."
+  if (a)
+    bonus += s.player.assets.filter(
+      (x) => x.code === "60172" && x.attachedTo === a.id,
+    ).length;
   // Iron Sights: "+3 skill value the next time you fight using attached
   // asset this turn." Two copies on one Firearm each add their own +3.
   const aimed = a ? Number(s.player.flags[`sights_${a.id}`] || 0) : 0;
@@ -8341,7 +8494,7 @@ function startFight(
     a?.id,
     bonus,
   );
-  if (ignoreRetaliate) test.ignoreRetaliate = true;
+  if (ignoreRetaliate || weapon?.ignoreRetaliate) test.ignoreRetaliate = true;
   // Polished Cane: "Add your agility to your combat for this attack."
   if (weapon?.ability === "cane") test.addedSkill = "agility";
 }
@@ -9045,6 +9198,36 @@ function perform(s: GameState, e: Effect) {
         }
         case "60164":
           front(s, eff("fitnessMove"));
+          break;
+        case "60174":
+          // Physical Fitness (2): "After this move, heal 3 damage."
+          front(s, eff("fitnessMove", { amount: 3 }));
+          break;
+        case "60173":
+          s.player.flags.onTheBeat = Number(s.player.flags.onTheBeat || 0) + 1;
+          log(
+            s,
+            "On the Beat: +3 skill value while investigating or parleying this turn.",
+            "good",
+          );
+          break;
+        case "60175":
+          front(s, eff("reload", { amount: 5 }));
+          break;
+        case "60179":
+          testStart(
+            s,
+            "investigate",
+            "intellect",
+            Math.max(
+              0,
+              (card(s.player.location).shroud || 0) - location(s).reduction,
+            ),
+            "Stakeout",
+            s.player.location,
+            "60179",
+            3,
+          );
           break;
         case "60261":
           front(
@@ -9986,6 +10169,12 @@ export function canPlay(s: GameState, id: string): string | null {
     !s.player.assets.some((a) => isFirearm(a.code))
   )
     return "Attach to a Firearm asset you control.";
+  if (c.code === "60173" && s.player.actionsTaken > 0)
+    return "Play On the Beat when your turn begins.";
+  if (c.code === "60175" && !s.player.assets.some((a) => isFirearm(a.code)))
+    return "No Firearm asset to reload.";
+  if (c.code === "60174" && !availableConnections(s).length)
+    return "No connecting location to move to.";
   if (c.code === "60164" && !availableConnections(s).length)
     return "No connecting location to move to.";
   if (
@@ -10144,6 +10333,10 @@ export function commitValue(s: GameState, id: string) {
   // of [wild] [wild] [wild])."
   const street =
     c.code === "60369" ? Math.min(3, Math.floor(owner.resources / 3)) : 0;
+  // Indomitable: "If an enemy has attacked an investigator at this location
+  // this round, Indomitable gains [wild] [wild] [wild]."
+  const indomitable =
+    c.code === "60180" && s.flags[`attackedAt_${s.player.location}`] ? 3 : 0;
   // Torrent of Power: "For each charge spent in this way, Torrent of Power
   // gains [willpower] [wild]."
   const torrent =
@@ -10157,7 +10350,8 @@ export function commitValue(s: GameState, id: string) {
     (chronicle ? 1 : 0) +
     know +
     street +
-    torrent
+    torrent +
+    indomitable
   );
 }
 export function testValue(s: GameState) {
@@ -10486,6 +10680,13 @@ function resolve(s: GameState) {
           effects.push(eff("autoEvade"));
         // Stakeout: "If you succeed, heal 1 horror."
         if (t.source === "60166") effects.push(eff("heal", { horror: 1 }));
+        // Stakeout (3): "discover 1 additional clue at your location and heal
+        // 2 horror."
+        if (t.source === "60179")
+          effects.push(
+            eff("discover", { amount: 1 }),
+            eff("heal", { horror: 2 }),
+          );
         // Clean Sweep: "If you discover the last clue at your location, you
         // may move to a connecting location."
         if (t.source === "60364")
@@ -10521,6 +10722,10 @@ function resolve(s: GameState) {
           ? 1
           : attackDamage(s, t) +
             committed.filter((c) => DAMAGE_SKILLS.has(c.code)).length +
+            // Vicious Blow (2): "+2 damage instead if it succeeds by 2 or more."
+            ((t.margin || 0) >= 2
+              ? committed.filter((c) => c.code === "60176").length
+              : 0) +
             (nathaniel ? 1 : 0);
         // Cheap Shot: "If you succeed by 2 or more, automatically evade the
         // attacked enemy."
@@ -11158,6 +11363,13 @@ function resolve(s: GameState) {
     );
   if (attacked && elusive(attacked.code) && !attacked.exhausted)
     after.unshift(eff("elusive", { id: attacked.id, actor: "scenario" }));
+  // Thompson Submachine Gun: "After you resolve the above ability, spend 1
+  // ammo: Fight. This attack deals +1 damage."
+  if (t.kind === "fight" && t.variant !== "thompson2") {
+    const gun = asset(s, t.source);
+    if (gun && WEAPONS[gun.code]?.ability === "thompson")
+      after.push(eff("thompson", { id: gun.id }));
+  }
   if (t.kind === "fight" && t.variant !== "twin45") {
     const a = asset(s, t.source);
     if (a && WEAPONS[a.code]?.ability === "twin45")
@@ -11508,7 +11720,8 @@ function reduceCore(state: GameState, action: Action): GameState {
       const dog = asset(s, a.target);
       if (dog && window.test) {
         dog.exhausted = true;
-        window.test.bonus += 1;
+        // Police Dog (1): "+2 skill value for this test."
+        window.test.bonus += dog.code === "60170" ? 2 : 1;
         log(
           s,
           `Police Dog: ${card(window.actor).name} gets +1 skill value for this test.`,
@@ -12105,6 +12318,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       returns.push(eff("reckless"));
     if (s.player.threats.includes("60403")) returns.push(eff("darkFuture"));
     delete s.player.flags.willToSurvive;
+    delete s.player.flags.onTheBeat;
     if (s.player.flags.prestidigitation) returns.push(eff("returnItem"));
     if (s.player.flags.shove) returns.push(eff("returnShove"));
     enqueue(s, ...returns, eff("nextTurn", { actor: "scenario" }));

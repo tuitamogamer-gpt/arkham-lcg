@@ -36,13 +36,16 @@ export interface WeaponScript {
     | "mauser"
     | "switchblade"
     | "azure"
-    | "derringer";
+    | "derringer"
+    | "thompson";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
   /** Exhausted to fight. */
   exhausts?: boolean;
   /** One use is spent when the attack is made. */
   spendOnUse?: boolean;
+  /** "Ignore the retaliate keyword for this attack." */
+  ignoreRetaliate?: boolean;
 }
 export const WEAPONS: Record<string, WeaponScript> = {
   [C(2)]: { skill: "combat", bonus: 2, damage: "attackedThisTurn" },
@@ -193,6 +196,21 @@ TOOLS["60255"] = {
 // Marie Lambeau's deck reprints the core Cosmic Flame and Second Sight.
 WEAPONS["60459"] = WEAPONS[C(59)];
 TOOLS["60460"] = TOOLS[C(62)];
+// Tommy Muldoon's upgrade cards: M1911 (2) and Thompson Submachine Gun (5).
+WEAPONS["60171"] = {
+  skill: "combat",
+  bonus: 2,
+  uses: "ammo",
+  damage: "always",
+  ignoreRetaliate: true,
+};
+WEAPONS["60182"] = {
+  skill: "combat",
+  bonus: 3,
+  uses: "ammo",
+  damage: "always",
+  ability: "thompson",
+};
 // Stella Clark's deck.
 WEAPONS["60505"] = {
   skill: "combat",
@@ -288,6 +306,11 @@ export const BOOSTS: Record<string, BoostScript> = {
   [C(63)]: { skills: ["willpower", "combat"], doubled: spellTest },
   // Nathaniel Cho's Physical Training.
   "60108": { skills: ["willpower", "combat"], doubled: () => false },
+  // Tommy Muldoon's Endurance (3): +2 while attacking or evading.
+  "60178": {
+    skills: ["combat", "agility"],
+    doubled: (t) => ["fight", "evade"].includes(t.kind),
+  },
   // Stella Clark's Scrapper.
   "60511": { skills: ["combat", "agility"], doubled: () => false },
 };
@@ -318,6 +341,8 @@ export const STATIC_BONUSES: Record<
   "60411": { willpower: 1 },
   // Granny Orne.
   "60508": { willpower: 1 },
+  // Detective Sherman.
+  "60177": { combat: 1 },
   // Boxing Gloves and Grete Wagner.
   "60105": { combat: 1, onlyWhile: "fight" },
   "60107": { combat: 1 },
@@ -394,9 +419,9 @@ export const REACTION_EVENTS = new Set([
   "60368",
 ]);
 /** Events that stay in play attached to a Firearm asset the player controls. */
-export const FIREARM_UPGRADES = new Set(["60162", "60163"]);
+export const FIREARM_UPGRADES = new Set(["60162", "60163", "60172"]);
 /** Skill cards that add 1 damage to a successful attack (Vicious Blow). */
-export const DAMAGE_SKILLS = new Set([C(25), "60169", "60119"]);
+export const DAMAGE_SKILLS = new Set([C(25), "60169", "60119", "60176"]);
 /** Fast cards that may be played in any window, even outside your turn. */
 // Fast events with no "during your turn" restriction: Premonition, and
 // Miguel de la Cruz's Decoy Trap, Glassing and Lie in Wait.

@@ -1,3 +1,4 @@
+import { UpgradePanel } from "./UpgradePanel";
 import { useEffect, useState } from "react";
 import {
   ArrowCounterClockwise,
@@ -195,7 +196,9 @@ export function Game({
   onUndo,
   saved = true,
   saving = false,
+  onPlayAgain,
 }: {
+  onPlayAgain?: (decks: Record<string, string[]>) => void;
   game: GameState;
   dispatch: (a: Action) => void;
   inspect: (c: string, assetId?: string) => void;
@@ -356,6 +359,7 @@ export function Game({
             </p>
             <p>Scenario II is not yet playable in this browser campaign.</p>
           </div>
+          {onPlayAgain && <UpgradePanel game={s} onPlay={onPlayAgain} />}
           <div className="resolution-buttons">
             <Button onClick={onHome} arrow>
               Return to the archive

@@ -594,6 +594,32 @@ export default function App() {
       setSetup(false);
       navigate("game");
     });
+  /** Spreading Flames again with campaign decks (experience spent). */
+  const startWith = (
+    party: string[],
+    decks: Record<string, string[]>,
+    level: typeof difficulty,
+  ) =>
+    transition(async () => {
+      if (!(await preserveBeforeSwitch())) return;
+      if (listSaves().length >= MAX_SLOTS) {
+        setNotice(
+          `You already keep ${MAX_SLOTS} investigations. Delete one in Settings & saves first.`,
+        );
+        return;
+      }
+      undoStack.current = [];
+      setUndoDepth(0);
+      const next = createGame(
+        level,
+        crypto.getRandomValues(new Uint32Array(1))[0] || 1,
+        party,
+        decks,
+      );
+      next.id = crypto.randomUUID();
+      commitGame(next);
+      navigate("game");
+    });
   const onStart = () => setSetup(true);
   // The last two entries name the tab in the phone's bottom bar, where the
   // full label would be cut off: one for ordinary phones, one for the
@@ -876,6 +902,9 @@ export default function App() {
               onUndo={undo}
               saved={saveStatus === "saved"}
               saving={saveStatus === "saving"}
+              onPlayAgain={(decks) =>
+                startWith(game.partyOrder, decks, game.difficulty)
+              }
             />
           )}
         </main>

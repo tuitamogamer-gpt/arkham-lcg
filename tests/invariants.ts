@@ -61,7 +61,10 @@ export function tableProblems(s: GameState): string[] {
         .filter((a) => a.owner === p.code)
         .map((a) => a.code),
     ].filter((code) => code !== C(115));
-    if (own.sort().join() !== [...STARTER_DECKS[p.code]].sort().join())
+    if (
+      own.sort().join() !==
+      [...(p.deckList || STARTER_DECKS[p.code])].sort().join()
+    )
       problems.push(`${p.code} no longer owns exactly the starter deck`);
     const used: Record<string, number> = {};
     // Sacrificial Doll takes no hand slot at 3 or fewer remaining health.
@@ -84,11 +87,19 @@ export function tableProblems(s: GameState): string[] {
     const archivists = p.assets.filter((a) =>
       ["60260", "60205"].includes(a.code),
     ).length;
+    // Protective Vest (4): one more hand slot for a Firearm.
+    const firearmHands = p.assets
+      .filter(
+        (a) =>
+          slot(a.code) === "Hand" && card(a.code).traits?.includes("Firearm"),
+      )
+      .reduce((n, a) => n + slotSize(a.code), 0);
+    const vests = p.assets.filter((a) => a.code === "60181").length;
     for (const [name, n] of Object.entries(used))
       if (
         n >
         (name === "Hand"
-          ? 2 + Math.min(archivists, tomeHands)
+          ? 2 + Math.min(archivists, tomeHands) + Math.min(vests, firearmHands)
           : name === "Arcane"
             ? // Familiar Spirit: one more arcane slot for a Spell.
               2 +

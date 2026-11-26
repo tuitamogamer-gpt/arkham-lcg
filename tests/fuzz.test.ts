@@ -1,3 +1,4 @@
+import { campaignDecks } from "./campaignDecks";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -228,7 +229,12 @@ test("random legal play conserves every card and never leaves an illegal table",
       return seed / 0x7fffffff;
     };
     const party = parties[g % parties.length];
-    let s = createGame(difficulties[g % 4], 770000 + g * 31, party);
+    let s = createGame(
+      difficulties[g % 4],
+      770000 + g * 31,
+      party,
+      campaignDecks(party, g),
+    );
     for (let n = 0; n < 1500; n++) {
       const acts = legalActions(s, rnd);
       if (!acts.length) break;

@@ -23,7 +23,15 @@ export const SCRIPTED_DECK_INVESTIGATORS = [
   "60501",
 ];
 
-export function investigatorDeckCards(manifest, definitions, investigators) {
+/** Investigators whose pack's upgrade cards are scripted too. */
+export const SCRIPTED_UPGRADES = ["60151"];
+
+export function investigatorDeckCards(
+  manifest,
+  definitions,
+  investigators,
+  upgrades = SCRIPTED_UPGRADES,
+) {
   const byCode = new Map(definitions.map((card) => [card.code, card]));
   const codes = new Set();
   for (const investigator of investigators) {
@@ -32,7 +40,14 @@ export function investigatorDeckCards(manifest, definitions, investigators) {
     );
     if (!deck)
       throw new Error(`No starter list for investigator ${investigator}.`);
-    for (const code of [investigator, ...deck.slots.map((slot) => slot.code)]) {
+    const extra = upgrades.includes(investigator)
+      ? (deck.upgrades || []).map((slot) => slot.code)
+      : [];
+    for (const code of [
+      investigator,
+      ...deck.slots.map((slot) => slot.code),
+      ...extra,
+    ]) {
       if (!byCode.has(code))
         throw new Error(`Card ${code} is not in the catalog.`);
       codes.add(code);

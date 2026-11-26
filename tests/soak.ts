@@ -27,6 +27,7 @@ import { card, code as C } from "../src/game/data";
 import { decodeSave, validSave } from "../src/game/storage";
 import type { Action, GameState } from "../src/game/types";
 import { tableProblems } from "./invariants";
+import { campaignDecks } from "./campaignDecks";
 
 const { values } = parseArgs({
   options: {
@@ -471,7 +472,12 @@ let steps = 0;
 for (let g = first; g < first + count; g++) {
   const rnd = generator(0x9e3779b9 ^ (g * 2654435761));
   const members = parties[g % parties.length];
-  let s = createGame(difficulties[g % 4], 900000 + g * 31, members);
+  let s = createGame(
+    difficulties[g % 4],
+    900000 + g * 31,
+    members,
+    campaignDecks(members, g),
+  );
   if (startAct >= 3) s = laterStart(s, rnd);
   const history: Action[] = [];
   const report = (message: string) => {

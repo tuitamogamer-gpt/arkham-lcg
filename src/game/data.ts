@@ -188,6 +188,17 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60501": STELLA_DECK,
   },
 );
+/** Upgrade cards of each released deck that the engine scripts, one entry
+ * per physical copy. Experience buys them between games. */
+export const UPGRADE_CARDS: Record<string, string[]> = Object.assign(
+  Object.create(null),
+  {
+    // Tommy Muldoon's 13 upgrade cards, two copies each.
+    "60151": Array.from({ length: 13 }, (_, i) => String(60170 + i)).flatMap(
+      (c) => [c, c],
+    ),
+  },
+);
 export const PLAYABLE_INVESTIGATORS = [
   "12004",
   "12001",

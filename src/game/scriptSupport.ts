@@ -1,4 +1,4 @@
-import { cards, code, STARTER_DECKS } from "./data";
+import { cards, code, STARTER_DECKS, UPGRADE_CARDS } from "./data";
 import { SPREADING_FLAMES } from "./scenario";
 import type { Card } from "./types";
 
@@ -15,6 +15,8 @@ export const NATIVE_SCRIPT_CODES = Object.freeze([
   ...new Set([
     ...NATIVE_INVESTIGATOR_CODES,
     ...Object.values(STARTER_DECKS).flat(),
+    // Upgrade cards bought with experience between games.
+    ...Object.values(UPGRADE_CARDS).flat(),
     SPREADING_FLAMES.reference,
     ...SPREADING_FLAMES.locations,
     ...SPREADING_FLAMES.agendas,

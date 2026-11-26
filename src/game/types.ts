@@ -208,6 +208,9 @@ export interface TimingGroup {
 }
 export interface Investigator {
   code: string;
+  /** The campaign deck this investigator brought, when it is not the
+   * starter deck (experience spent on upgrade cards). */
+  deckList?: string[];
   location: string;
   resources: number;
   clues: number;

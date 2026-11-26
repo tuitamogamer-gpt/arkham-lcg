@@ -1,5 +1,6 @@
 import type { Difficulty, GameState, VisibleEvent } from "./types";
 import { card, cards as nativeCards, STARTER_DECKS } from "./data";
+import { validCampaignDeck, type CampaignDecks } from "./progression";
 import { SPREADING_FLAMES } from "./scenario";
 import { recordDiscoveries } from "./knowledge";
 // Legacy single-slot key from the first builds; migrated into a slot on load.
@@ -52,7 +53,7 @@ const token = (x: unknown): x is string =>
   /^(?:[+-]?\d|skull|tablet|elder_thing|auto_fail|elder_sign)$/.test(x);
 // A catalog definition is not a native engine script. Expanded games are saved
 // by the companion engine and cannot be imported into the Core reducer.
-const nativeCardCodes = new Set(nativeCards.map(c => c.code));
+const nativeCardCodes = new Set(nativeCards.map((c) => c.code));
 const instances = (xs: unknown): boolean =>
   Array.isArray(xs) &&
   xs.every(
@@ -63,7 +64,8 @@ const instances = (xs: unknown): boolean =>
       nativeCardCodes.has(c.code),
   );
 const codes = (xs: unknown): boolean =>
-  Array.isArray(xs) && xs.every((c) => typeof c === "string" && nativeCardCodes.has(c));
+  Array.isArray(xs) &&
+  xs.every((c) => typeof c === "string" && nativeCardCodes.has(c));
 const effects = (xs: unknown): boolean =>
   Array.isArray(xs) &&
   xs.length < 500 &&
@@ -261,6 +263,8 @@ export function validSave(x: unknown): x is GameState {
       if (
         !record(member) ||
         !STARTER_DECKS[member.code] ||
+        (member.deckList !== undefined &&
+          !validCampaignDeck(member.code, member.deckList)) ||
         !["active", "defeated", "resigned"].includes(member.status) ||
         !flags(member.flags) ||
         (member.doom !== undefined && !integer(member.doom)) ||
@@ -393,8 +397,7 @@ export function validSave(x: unknown): x is GameState {
                   typeof a.exhausted === "boolean",
               ))) &&
           // Extra copies of Fire! exist only on a location that is burning.
-          (l.extraFire === undefined ||
-            (integer(l.extraFire, 1, 4) && l.fire)),
+          (l.extraFire === undefined || (integer(l.extraFire, 1, 4) && l.fire)),
       )
     )
       return false;
@@ -652,7 +655,10 @@ function readIndex(): { active: string | null; slots: SaveSummary[] } {
       // loadSave also checks that the payload belongs to this exact slot.
       const saved = loadSave(id);
       if (saved)
-        slots.push({ ...summarize(saved), updatedAt: new Date(0).toISOString() });
+        slots.push({
+          ...summarize(saved),
+          updatedAt: new Date(0).toISOString(),
+        });
     }
   } catch {
     /* Storage can be unavailable; retain any investigations already recovered. */
@@ -660,7 +666,9 @@ function readIndex(): { active: string | null; slots: SaveSummary[] } {
   // Payloads have no timestamp or active marker. Keep them available to open
   // without inventing recency or writing anything during recovery.
   return {
-    active: slots.some((slot) => slot.id === active) ? (active as string) : null,
+    active: slots.some((slot) => slot.id === active)
+      ? (active as string)
+      : null,
     slots,
   };
 }
@@ -851,4 +859,48 @@ export function exportSave(s: GameState) {
   a.download = `arkham-${s.id}-round-${s.round}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Campaign decks kept on this device between replays: each investigator's
+ * deck after spending experience, the experience left, and the last game
+ * whose experience was added. */
+export const CAMPAIGN_DECKS_KEY = "arkham-chronicle:campaign-decks:v1";
+export type StoredCampaignDecks = Record<
+  string,
+  CampaignDecks[string] & { lastGame?: string }
+>;
+export function readCampaignDecks(): StoredCampaignDecks {
+  try {
+    const x: unknown = JSON.parse(
+      localStorage.getItem(CAMPAIGN_DECKS_KEY) || "{}",
+    );
+    if (!x || typeof x !== "object") return {};
+    const out: StoredCampaignDecks = {};
+    for (const [code, v] of Object.entries(x as Record<string, unknown>)) {
+      const entry = v as StoredCampaignDecks[string];
+      if (
+        entry &&
+        validCampaignDeck(code, entry.deck) &&
+        Number.isInteger(entry.xp) &&
+        entry.xp >= 0
+      )
+        out[code] = {
+          deck: entry.deck,
+          xp: entry.xp,
+          lastGame:
+            typeof entry.lastGame === "string" ? entry.lastGame : undefined,
+        };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+export function writeCampaignDecks(decks: StoredCampaignDecks) {
+  try {
+    localStorage.setItem(CAMPAIGN_DECKS_KEY, JSON.stringify(decks));
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -3989,3 +3989,43 @@ body:after {
   color: #657756;
   font-weight: 500;
 }
+
+/* Spending experience on upgrade cards after Spreading Flames. */
+.upgrade-panel {
+  display: grid;
+  gap: 14px;
+  margin: 24px 0;
+  padding: 18px;
+  border: 1px solid var(--line, #6b5a3e66);
+  border-radius: 8px;
+}
+.upgrade-panel h3,
+.upgrade-panel h4 {
+  margin: 0;
+}
+.upgrade-investigator {
+  display: grid;
+  gap: 8px;
+}
+.upgrade-investigator ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.upgrade-investigator li button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.upgrade-empty {
+  margin: 0;
+  opacity: 0.75;
+}

@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 388);
+  assert.equal(cards.length, 401);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -71,11 +71,14 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60112",
       "60113",
       "60115",
-      // Tommy Muldoon: Bounty, Custom Grip, Iron Sights, Restrained.
+      // Tommy Muldoon: Bounty, Custom Grip, Iron Sights, Restrained, and the
+      // upgrades Extended Barrel and On the Beat.
       "60161",
       "60162",
       "60163",
       "60165",
+      "60172",
+      "60173",
       // Switchblade, Leather Jacket, Daring Maneuver.
       "60307",
       "60310",
@@ -165,6 +168,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60152": 2,
       "60155": 4,
       "60158": 3,
+      // M1911 (2) and Thompson Submachine Gun (5).
+      "60171": 4,
+      "60182": 6,
       // Dreamer's Chronicle, Occult Records, Scroll of the Pharaohs.
       "60255": 4,
       "60256": 3,
@@ -236,9 +242,11 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Randall Cho and Grete Wagner.
       "60102",
       "60107",
-      // Police Dog and Rookie Cop.
+      // Police Dog and Rookie Cop, Police Dog (1) and Detective Sherman.
       "60156",
       "60157",
+      "60170",
+      "60177",
       // Laboratory Assistant and Whitton Greene.
       "60212",
       "60213",
@@ -327,6 +335,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60152",
       "60155",
       "60158",
+      "60171",
+      "60182",
       "60306",
       "60307",
       "60363",
@@ -335,12 +345,12 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 64);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 68);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
       .map((c) => c.code),
-    ["60163"],
+    ["60163", "60172"],
   );
 });
 
