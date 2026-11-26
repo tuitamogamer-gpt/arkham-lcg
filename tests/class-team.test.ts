@@ -22,11 +22,7 @@ test("a class team is the class's own investigator, then the one who takes its c
   assert.deepEqual(CLASS_TEAMS, {
     guardian: [{ code: "12001" }, { code: "60151" }, { code: "60101" }],
     seeker: [{ code: "12004" }, { code: "60251" }, { code: "60201" }],
-    rogue: [
-      { code: "12007" },
-      { code: "60351" },
-      { code: "12010", guestLevel: 2 },
-    ],
+    rogue: [{ code: "12007" }, { code: "60351" }, { code: "60301" }],
     mystic: [
       { code: "12010" },
       { code: "60451" },

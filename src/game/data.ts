@@ -129,6 +129,18 @@ export const HARVEY_DECK = [
     c,
   ]),
 ];
+// Winifred Habbamock's released starter deck: Anything You Can Do, Better,
+// her signature weakness Arrogance, the supplied basic weakness Reckless,
+// then two copies of each of the fifteen level 0 cards.
+export const WINIFRED_DECK = [
+  "60302",
+  "60303",
+  "60304",
+  ...Array.from({ length: 15 }, (_, i) => String(60305 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -144,6 +156,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60551": MIGUEL_DECK,
     "60101": NATHANIEL_DECK,
     "60201": HARVEY_DECK,
+    "60301": WINIFRED_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -159,6 +172,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "60551",
   "60101",
   "60201",
+  "60301",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

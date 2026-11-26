@@ -52,7 +52,7 @@ try {
   );
   assert.equal(
     await classTeam("Rogue").getAttribute("aria-label"),
-    "Rogue class team: Trish Scarborough, André Patel and Dexter Drake",
+    "Rogue class team: Trish Scarborough, André Patel and Winifred Habbamock",
   );
   assert.equal(
     await classTeams.getByRole("button", { pressed: true }).count(),

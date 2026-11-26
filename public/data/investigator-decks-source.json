@@ -37,9 +37,14 @@
       "code": "60201",
       "product": "har",
       "deck": "Harvey Walters Starter Deck"
+    },
+    {
+      "code": "60301",
+      "product": "win",
+      "deck": "Winifred Habbamock Starter Deck"
     }
   ],
-  "count": 135,
-  "sha256": "967d15d8a6b4e960124ae27e01feab7c37eb386486a394659915366cbb1ce091",
+  "count": 154,
+  "sha256": "a8f50402cd7c1398c387b52156a722ff5659edd8d94915692f8f9f48b15a1553",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

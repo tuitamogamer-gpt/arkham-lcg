@@ -31,9 +31,13 @@ export interface WeaponScript {
     | "twin45"
     | "becky"
     | "cane"
-    | "pocketknife";
+    | "pocketknife"
+    | "mauser"
+    | "switchblade";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
+  /** Exhausted to fight. */
+  exhausts?: boolean;
 }
 export const WEAPONS: Record<string, WeaponScript> = {
   [C(2)]: { skill: "combat", bonus: 2, damage: "attackedThisTurn" },
@@ -182,6 +186,16 @@ TOOLS["60255"] = {
 // Marie Lambeau's deck reprints the core Cosmic Flame and Second Sight.
 WEAPONS["60459"] = WEAPONS[C(59)];
 TOOLS["60460"] = TOOLS[C(62)];
+// Winifred Habbamock's deck. Lockpicks is André Patel's card again.
+WEAPONS["60306"] = {
+  skill: "combat",
+  bonus: 1,
+  uses: "ammo",
+  damage: "always",
+  ability: "mauser",
+  exhausts: true,
+};
+WEAPONS["60307"] = { skill: "combat", bonus: 0, ability: "switchblade" };
 // Miguel de la Cruz's deck.
 WEAPONS["60559"] = { skill: "combat", bonus: 1, ability: "pocketknife" };
 TOOLS["60558"] = {
@@ -192,7 +206,7 @@ TOOLS["60558"] = {
   effect:
     "Your location gets -1 shroud. If you fail, you may exhaust Old Compass to attempt the test again.",
 };
-TOOLS["60361"] = {
+TOOLS["60361"] = TOOLS["60305"] = {
   skill: "intellect",
   bonus: 0,
   exhausts: true,
@@ -252,6 +266,8 @@ export const STATIC_BONUSES: Record<
   "60457": { willpower: 1 },
   // Daniel Jameson.
   "60555": { agility: 1 },
+  // Lonnie Ritter.
+  "60309": { combat: 1 },
   // Boxing Gloves and Grete Wagner.
   "60105": { combat: 1, onlyWhile: "fight" },
   "60107": { combat: 1 },
@@ -298,6 +314,8 @@ export const printedUses = (code: string) =>
   Number(/Uses \((\d+)/.exec(card(code)?.text || "")?.[1] || 0);
 /** Events offered automatically at their reaction window, never by hand. */
 export const REACTION_EVENTS = new Set([
+  // Daring Maneuver.
+  "60313",
   // Counterpunch, Dodge and Glory.
   "60112",
   "60113",

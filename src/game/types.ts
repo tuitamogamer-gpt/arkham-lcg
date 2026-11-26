@@ -158,6 +158,8 @@ export interface Test {
   commitClosed?: boolean;
   /** Card-specific variant of a test, such as a weapon's follow-up attack. */
   variant?: string;
+  /** Winifred Habbamock's draw was used on this test. */
+  winifred?: boolean;
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
   ignoreRetaliate?: boolean;
   /** The printed and paid bonus the test started with, for "attempt that

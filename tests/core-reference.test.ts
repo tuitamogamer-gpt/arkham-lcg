@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 331);
+  assert.equal(cards.length, 350);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -76,6 +76,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60162",
       "60163",
       "60165",
+      // Switchblade, Leather Jacket, Daring Maneuver.
+      "60307",
+      "60310",
+      "60313",
       // Right Under Their Noses.
       "60368",
       // Mirror Form.
@@ -164,6 +168,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60561": 5,
       // Flesh Ward.
       "60106": 4,
+      // Mauser C96.
+      "60306": 5,
       // Encyclopedia, Feed the Mind, Forbidden Tome.
       "60208": 5,
       "60209": 3,
@@ -215,6 +221,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Psychology Student and University Archivist.
       "60258",
       "60260",
+      // Lonnie Ritter.
+      "60309",
       // Marcus Sengstacke.
       "60362",
       // Arcane Initiate.
@@ -258,6 +266,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12049",
       "12083",
       "12088",
+      "60305",
       "60361",
       // Old Compass and Pocketknife.
       "60558",
@@ -281,12 +290,14 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60152",
       "60155",
       "60158",
+      "60306",
+      "60307",
       "60363",
       "60559",
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 51);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 56);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -312,6 +323,7 @@ test("the table shows the corrected printed wording from the refreshed Core data
     "60551",
     "60101",
     "60201",
+    "60301",
   ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });

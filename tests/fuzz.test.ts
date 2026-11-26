@@ -93,6 +93,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "encyclopedia",
       "feedMind",
       "forbiddenTome",
+      "lonnie",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -151,6 +152,8 @@ const parties = [
   ["12001", "60151", "60101"],
   ["60201"],
   ["12004", "60251", "60201"],
+  ["60301"],
+  ["12007", "60351", "60301"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 

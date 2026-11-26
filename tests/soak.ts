@@ -155,6 +155,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "encyclopedia",
       "feedMind",
       "forbiddenTome",
+      "lonnie",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -436,6 +437,11 @@ const parties = [
   ["60201", "12001"],
   ["12004", "60251", "60201"],
   ["60201", "60101", "60451"],
+  // Winifred Habbamock alone, in pairs, and in the whole Rogue class team.
+  ["60301"],
+  ["60301", "12013"],
+  ["12007", "60351", "60301"],
+  ["60301", "60201", "60551"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

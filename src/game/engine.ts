@@ -208,6 +208,7 @@ export function fastOptions(s: GameState): FastOption[] {
         ["bowl", "Offering Bowl · take 1 damage, gain 2 resources"],
         ["loner", "Loner · move to an empty connecting location"],
         ["relentless", "Relentless · discard it for its damage in resources"],
+        ["lonnie", "Lonnie Ritter · heal 1 damage from an Item · 1 resource"],
       ])
         if (!canAct(view, kind, a.id))
           add(`${kind}:${a.id}`, label, { type: "act", kind, target: a.id });
@@ -265,19 +266,43 @@ export function fastOptions(s: GameState): FastOption[] {
             `Isabelle · commit ${card(c.code).name} from the discard pile · 1 horror`,
             { type: "act", kind: "isabelle", target: c.id },
           );
+    // Winifred Habbamock: "If 2 different non-weakness cards you control are
+    // committed to this skill test: Draw 1 card. (Limit once per test.)"
+    if (
+      t &&
+      p.code === "60301" &&
+      !t.winifred &&
+      new Set(
+        t.committed
+          .filter((id) => commitOwner(s, id)?.code === p.code)
+          .map((id) => committedCard(s, id)?.code)
+          .filter((c) => c && !card(c).subtype_code),
+      ).size >= 2
+    )
+      add("winifred", "Winifred Habbamock · draw 1 card", {
+        type: "act",
+        kind: "winifred",
+      });
     if (t && s.window.actor === p.code && p.resources > 0)
       for (const a of p.assets)
         if (boostAmount(view, a, t))
           add(
             `boost:${a.id}`,
-            `${card(a.code).name} · +${boostAmount(view, a, t)} ${t.skill} · 1 resource`,
+            `${card(a.code).name} · +${boostAmount(view, a, t)} ${t.skill} · ${boostCost(a.code)} resource${boostCost(a.code) === 1 ? "" : "s"}`,
             { type: "boost", id: a.id },
           );
   }
   return options;
 }
+/** Streetwise costs 2 resources; every other boost asset costs 1. */
+const boostCost = (code: string) => (code === "60311" ? 2 : 1);
 function boostAmount(s: GameState, a: Asset, t: Test): number {
   if (necronomicon(s.player)) return 0;
+  if (s.player.resources < boostCost(a.code)) return 0;
+  // Streetwise: "Spend 2 resources: You get +2 [intellect] (or [agility])
+  // for this skill test."
+  if (a.code === "60311")
+    return ["intellect", "agility"].includes(t.skill) ? 2 : 0;
   // Higher Education: with 5 or more cards in hand, 1 resource for +1
   // willpower or +1 intellect.
   if (a.code === "60211")
@@ -470,6 +495,8 @@ function timingEligible(s: GameState, g: TimingGroup) {
       return p.hand.some((c) => c.code === "60115") && p.resources >= 1;
     case "harvey":
       return p.code === "60201" && !p.flags.harvey;
+    case "cigarette":
+      return !!a && !a.exhausted;
     case "vault":
     case "whitton":
       return !!a && !a.exhausted;
@@ -780,6 +807,12 @@ function retestLegal(s: GameState, t: Test) {
     return en.engaged && (!en.engagedWith || en.engagedWith === s.player.code);
   return !en.aloof || en.engaged;
 }
+/** Lonnie Ritter: damaged Item assets at your location. */
+const lonnieItems = (s: GameState) =>
+  survivors(s)
+    .filter((p) => p.location === s.player.location)
+    .flatMap((p) => p.assets)
+    .filter((a) => a.damage > 0 && hasTrait(a.code, "Item"));
 /** Loner: "Move to an empty connecting location." */
 const emptyConnections = (s: GameState) =>
   availableConnections(s).filter(
@@ -1264,6 +1297,7 @@ const REACTIONS = new Set([
   "glory",
   "counterpunch",
   "harvey",
+  "cigarette",
   "vault",
   "whitton",
   "disc",
@@ -1714,11 +1748,19 @@ function testStart(
     base: stats(s, skill, kind),
     bonus: bonus + boosted,
     initial: bonus,
-    committed: [],
+    committed: [] as string[],
     stage: "commit",
     tokens: [],
     modifier: 0,
   };
+  // Arrogance: "You must commit Arrogance to each eligible skill test you
+  // perform."
+  const arrogance = s.player.hand.find((c) => c.code === "60303");
+  if (arrogance) {
+    enterLimbo(s, arrogance.id);
+    test.committed.push(arrogance.id);
+    log(s, `${card(s.player.code).name} must commit Arrogance.`, "bad");
+  }
   if (s.testInProgress)
     (s.queuedTests ||= []).push({ actor: s.player.code, test });
   else {
@@ -6262,6 +6304,129 @@ function drain(s: GameState) {
         );
         break;
       }
+      case "cigarette": {
+        const a = asset(s, e.id);
+        if (!a || a.exhausted) break;
+        choice(
+          s,
+          "Lucky Cigarette Case",
+          "You succeeded by 2 or more. Exhaust Lucky Cigarette Case to draw 1 card?",
+          [
+            option("draw", "Exhaust · draw 1 card", [
+              eff("exhaust", { id: a.id }),
+              eff("draw"),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "mauserChoice": {
+        const a = asset(s, e.id);
+        if (!a) break;
+        choice(
+          s,
+          "Mauser C96",
+          "You succeeded by 2 or more: ready Mauser C96 or gain 1 resource.",
+          [
+            option("ready", "Ready Mauser C96", [
+              eff("readyAsset", { id: a.id }),
+            ]),
+            option("gain", "Gain 1 resource", [eff("gain", { amount: 1 })]),
+          ],
+        );
+        break;
+      }
+      case "readyAsset": {
+        const a = asset(s, e.id);
+        if (a) a.exhausted = false;
+        break;
+      }
+      case "nimble": {
+        const left = e.amount || 0;
+        if (left <= 0 || !availableConnections(s).length) break;
+        choice(
+          s,
+          "Nimble",
+          `You may move to a connecting location (${left} left).`,
+          [
+            ...availableConnections(s).map((c) =>
+              option(c, `Move to ${card(c).name}`, [
+                eff("move", { target: c }),
+                eff("nimble", { amount: left - 1 }),
+              ]),
+            ),
+            option("stay", "Stay here", []),
+          ],
+        );
+        break;
+      }
+      case "returnCommitted":
+        leaveLimbo(s, (e.data?.ids as string[]) || [], false);
+        break;
+      case "winifredSign": {
+        const ids = ((e.data?.ids as string[]) || []).filter((id) =>
+          s.limbo?.some((c) => c.id === id),
+        );
+        const left = e.amount || 0;
+        if (left <= 0 || !ids.length) break;
+        choice(
+          s,
+          "Winifred’s elder sign",
+          `Return a committed card to your hand (${left} left).`,
+          [
+            ...ids.map((id) =>
+              option(id, card(s.limbo!.find((c) => c.id === id)!.code).name, [
+                eff("returnCommitted", { data: { ids: [id] } }),
+                eff("winifredSign", {
+                  amount: left - 1,
+                  data: { ids: ids.filter((x) => x !== id) },
+                }),
+              ]),
+            ),
+            option("skip", "Stop", []),
+          ],
+        );
+        break;
+      }
+      case "daringOffer": {
+        const c = s.player.hand.find((x) => x.code === "60313");
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!c || !suspended) break;
+        choice(
+          s,
+          "Daring Maneuver",
+          "You would succeed. Play Daring Maneuver for +2 skill value?",
+          [
+            option("play", "Play Daring Maneuver · +2", [
+              eff("payEvent", { id: c.id, amount: 0 }),
+              eff("daringBoost"),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "daringBoost": {
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!suspended) break;
+        (suspended.data!.test as Test).bonus += 2;
+        log(s, "Daring Maneuver: +2 skill value for this test.");
+        break;
+      }
+      case "reckless": {
+        e.code = "60304";
+        const c = s.player.hand.find((x) => x.code === "60304");
+        if (!c) break;
+        log(
+          s,
+          `Reckless is revealed: ${card(s.player.code).name} loses 2 resources.`,
+          "bad",
+        );
+        front(s, eff("gain", { amount: -2 }));
+        break;
+      }
       case "ringBoost": {
         e.code = "60360";
         const ring = asset(s, e.id);
@@ -6758,6 +6923,8 @@ function drain(s: GameState) {
           e.amount || 0,
         );
         test.extraDamage = Number(e.data?.extra || 0);
+        // Cheap Shot: "Add your [agility] value to your skill value."
+        if (e.data?.added) test.addedSkill = e.data.added as Skill;
         if (e.data?.second) test.variant = "second";
         break;
       }
@@ -7511,6 +7678,7 @@ function perform(s: GameState, e: Effect) {
       const a = asset(s, source);
       const weapon = a && WEAPONS[a.code];
       if (a && weapon?.uses === "ammo") a.uses--;
+      if (a && weapon?.exhausts) a.exhausted = true;
       if (a && weapon?.ability === "cleaver") {
         front(s, eff("cleaverBonus", { id: a.id, target: en.id }));
         break;
@@ -7568,7 +7736,8 @@ function perform(s: GameState, e: Effect) {
     }
     case "evade": {
       const en = activeEnemy(s, target);
-      if (en)
+      const evasion =
+        en &&
         testStart(
           s,
           "evade",
@@ -7586,6 +7755,9 @@ function perform(s: GameState, e: Effect) {
                 ? 1
                 : 0,
         );
+      // Slip Away: "Add your [intellect] to your skill value for this
+      // evasion attempt."
+      if (evasion && source === "60314") evasion.addedSkill = "intellect";
       break;
     }
     case "engage": {
@@ -7781,6 +7953,35 @@ function perform(s: GameState, e: Effect) {
         eff("damage", { damage: 1, source: "60456" }),
         eff("gain", { amount: 2 }),
       );
+      break;
+    }
+    case "lonnie": {
+      // Lonnie Ritter: "Exhaust Lonnie Ritter and spend 1 resource: Choose an
+      // Item asset controlled by an investigator at your location. Heal 1
+      // damage from that asset and 1 horror from Lonnie Ritter."
+      const a = asset(s, target);
+      if (!a) break;
+      a.exhausted = true;
+      spend(s, 1);
+      const items = lonnieItems(s);
+      const fix = (id: string) => [
+        eff("healAsset", { id, damage: 1 }),
+        eff("healAsset", { id: a.id, horror: 1 }),
+      ];
+      if (items.length === 1) front(s, ...fix(items[0].id));
+      else
+        choice(
+          s,
+          "Lonnie Ritter",
+          "Heal 1 damage from an Item asset at your location.",
+          items.map((x) =>
+            option(
+              x.id,
+              `${card(x.code).name} · ${x.damage} damage`,
+              fix(x.id),
+            ),
+          ),
+        );
       break;
     }
     case "encyclopedia":
@@ -8236,6 +8437,55 @@ function perform(s: GameState, e: Effect) {
             }),
           );
           break;
+        case "60312":
+          // Cheap Shot: "Fight. Add your [agility] value to your skill value
+          // for this attack."
+          front(
+            s,
+            eff("chooseFightTarget", {
+              source: "60312",
+              skill: "combat",
+              amount: 0,
+              data: { added: "agility" },
+            }),
+          );
+          break;
+        case "60314":
+        case "60316": {
+          // Slip Away and Sneak By: Evade. Sneak By gains 2 resources first.
+          if (c.code === "60316") {
+            s.player.resources += 2;
+            log(s, "Sneak By: gain 2 resources.", "good");
+          }
+          const ens = engaged(s);
+          const evade = (id: string) => [
+            eff("perform", { title: "evade", target: id, source: c.code }),
+          ];
+          if (ens.length === 1) front(s, ...evade(ens[0].id));
+          else
+            choice(
+              s,
+              def.name,
+              "Choose an engaged enemy to evade.",
+              ens.map((en) => option(en.id, card(en.code).name, evade(en.id))),
+            );
+          break;
+        }
+        case "60315":
+          // Pilfer: "This investigation uses [agility] instead of [intellect]."
+          testStart(
+            s,
+            "investigate",
+            "agility",
+            Math.max(
+              0,
+              (card(s.player.location).shroud || 0) - location(s).reduction,
+            ),
+            "Pilfer",
+            s.player.location,
+            "60315",
+          );
+          break;
         case "60214":
           // Burning the Midnight Oil: "Investigate. When this action begins,
           // gain 2 resources."
@@ -8560,6 +8810,7 @@ export function canAct(
       "bowl",
       "loner",
       "relentless",
+      "lonnie",
     ].includes(kind) ||
     (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
@@ -8635,6 +8886,14 @@ export function canAct(
     if (!a || a.code !== code) return "Choose the card you control.";
     if (a.exhausted) return `${card(a.code).name} is exhausted.`;
     if (a.uses <= 0) return `${card(a.code).name} has no secrets left.`;
+  }
+  if (kind === "lonnie") {
+    const a = asset(s, target);
+    if (!a || a.code !== "60309") return "Choose your Lonnie Ritter.";
+    if (a.exhausted) return "Lonnie Ritter is exhausted.";
+    if (s.player.resources < 1) return "Lonnie Ritter needs 1 resource.";
+    if (!lonnieItems(s).length)
+      return "No damaged Item asset at your location.";
   }
   if (kind === "relentless") {
     const a = asset(s, target);
@@ -8796,6 +9055,8 @@ export function canAct(
       if (!a || !WEAPONS[a.code]) return "Choose a weapon.";
       if (WEAPONS[a.code].reactionOnly)
         return `${card(a.code).name} only fires after an enemy attacks you.`;
+      if (WEAPONS[a.code].exhausts && a.exhausted)
+        return `${card(a.code).name} is exhausted.`;
       if (WEAPONS[a.code].uses === "ammo" && a.uses <= 0)
         return `${card(a.code).name} is out of ammunition.`;
     }
@@ -8857,7 +9118,14 @@ export function canAct(
   return null;
 }
 /** Events whose play is an Evade action. */
-const EVADE_EVENTS = new Set([C(37), C(79), "60262", "60366"]);
+const EVADE_EVENTS = new Set([
+  C(37),
+  C(79),
+  "60262",
+  "60366",
+  "60314",
+  "60316",
+]);
 /** Trish's additional action "can only be used to evade": the basic action or
  * a card with the bold Evade designator. It is spent on the first such action
  * of her turn. */
@@ -8956,6 +9224,12 @@ export function canPlay(s: GameState, id: string): string | null {
     return TRAPS.has(c.code)
       ? "Limit 1 Trap per location."
       : "Limit 1 Hidden Shelter per location.";
+  if (["60314", "60316"].includes(c.code) && !engaged(s).length)
+    return "No engaged enemy to evade.";
+  if (c.code === "60312" && !eventFightTargets(s).length)
+    return "No enemy at your location to attack.";
+  if (c.code === "60315" && location(s).clues === 0)
+    return "No clue on your location.";
   if (c.code === "60218" && location(s).clues === 0)
     return "Play only if there is a clue on your location.";
   if (c.code === "60216" && location(s).clues === 0)
@@ -9007,6 +9281,10 @@ export function canPlay(s: GameState, id: string): string | null {
 export function commitValue(s: GameState, id: string) {
   const owner = commitOwner(s, id),
     c = committedCard(s, id);
+  // Arrogance: "This skill's icons subtract from your skill value instead of
+  // adding to it." It is a weakness, committed by force.
+  if (c?.code === "60303")
+    return s.test?.committed.includes(id) ? -(card(c.code).skill_wild || 0) : 0;
   if (
     !c ||
     !nativeCardCodes.has(c.code) ||
@@ -9045,7 +9323,10 @@ export function commitValue(s: GameState, id: string) {
         hasTrait(a.code, "Item"),
     );
   // "Commit only to a skill test you are performing."
-  if (["60369", "60371"].includes(c.code) && owner.code !== s.player.code)
+  if (
+    ["60369", "60371", "60302", "60304", "60319", "60303"].includes(c.code) &&
+    owner.code !== s.player.code
+  )
     return 0;
   const kind = s.test.kind;
   // André Patel's Know the Exit, Know the Line and Know the Scene.
@@ -9151,6 +9432,10 @@ function finishReveal(s: GameState) {
       (a) => a.code === "60360" && !a.exhausted && a.uses > 0,
     );
     if (ring) tokenEffects.push(eff("ringOffer", { id: ring.id }));
+    // Daring Maneuver: "Play when you would succeed at a skill test. You
+    // get +2 skill value for this test."
+    if (s.player.hand.some((c) => c.code === "60313"))
+      tokenEffects.push(eff("daringOffer"));
   }
   const a = asset(s, t.source);
   if (
@@ -9200,7 +9485,16 @@ function attackDamage(s: GameState, t: Test) {
     t.source === "60367" && activeEnemy(s, t.target)?.exhausted ? 1 : 0;
   // Consume Life: "This attack deals +1 damage."
   const life = t.source === "60462" ? 1 : 0;
-  return 1 + (bonus ? 1 : 0) + caustic + fall + life + (t.extraDamage || 0);
+  // Switchblade: "If you succeed by 2 or more, this attack deals +1 damage."
+  const blade =
+    weapon &&
+    WEAPONS[weapon.code]?.ability === "switchblade" &&
+    (t.margin || 0) >= 2
+      ? 1
+      : 0;
+  return (
+    1 + (bonus ? 1 : 0) + caustic + fall + life + blade + (t.extraDamage || 0)
+  );
 }
 function resolve(s: GameState) {
   const t = s.test!;
@@ -9228,7 +9522,10 @@ function resolve(s: GameState) {
         const tool = a && TOOLS[a.code];
         const extra =
           committed.filter((c) => [C(39), "60267", "60219"].includes(c.code))
-            .length + (tool?.ability === "fingerprint" ? 1 : 0);
+            .length +
+          (tool?.ability === "fingerprint" ? 1 : 0) +
+          // Pilfer: "If you succeed, discover 2 additional clues."
+          (t.source === "60315" ? 2 : 0);
         // Glassing may discover 1 additional clue by discarding itself.
         if (attachmentAt(s, t.source)?.a.code === "60563")
           effects.push(
@@ -9305,6 +9602,14 @@ function resolve(s: GameState) {
           : attackDamage(s, t) +
             committed.filter((c) => DAMAGE_SKILLS.has(c.code)).length +
             (nathaniel ? 1 : 0);
+        // Cheap Shot: "If you succeed by 2 or more, automatically evade the
+        // attacked enemy."
+        if (t.source === "60312" && (t.margin || 0) >= 2)
+          after1.push(eff("evadeEnemy", { id: t.target }));
+        // Mauser C96: "If you succeed by 2 or more, either ready Mauser C96
+        // or gain 1 resource."
+        if (a && WEAPONS[a.code]?.ability === "mauser" && (t.margin || 0) >= 2)
+          after1.push(eff("mauserChoice", { id: a.id }));
         if (t.source === "60117" && t.variant !== "second")
           after1.push(eff("oneTwo", { target: t.target }));
         if (attachmentAt(s, t.source)?.a.code === "60566")
@@ -9346,7 +9651,7 @@ function resolve(s: GameState) {
                 // Quick Exit: "If you succeed by 2 or more and the evaded
                 // enemy is non-Elite, that enemy does not ready during the
                 // next upkeep phase."
-                (t.source === "60366" &&
+                (["60366", "60314"].includes(t.source || "") &&
                   (t.margin || 0) >= 2 &&
                   !immune(activeEnemy(s, t.target)?.code || "")),
             },
@@ -9562,6 +9867,64 @@ function resolve(s: GameState) {
       );
     }
   }
+  // Lucky Cigarette Case: "After you succeed at a skill test by 2 or more,
+  // exhaust Lucky Cigarette Case: Draw 1 card."
+  if (success && (t.margin || 0) >= 2)
+    for (const a of s.player.assets.filter((x) => x.code === "60308"))
+      reactions.push(
+        group("Lucky Cigarette Case · draw 1 card", [
+          eff("cigarette", { id: a.id }),
+        ]),
+      );
+  const owned = (c: Instance) => commitOwner(s, c.id)?.code || s.player.code;
+  for (const c of committed) {
+    // Nimble: "For each point this skill test succeeds by, after it
+    // resolves, you may immediately move to a connecting location (to a
+    // maximum of 3 times)."
+    if (c.code === "60317" && success && (t.margin || 0) > 0)
+      results.push(
+        group("Nimble · move", [
+          eff("nimble", { amount: Math.min(3, t.margin || 0) }),
+        ]),
+      );
+    // Opportunist: "If you succeed by 3 or more, return Opportunist to your
+    // hand after this test instead of discarding it."
+    // Arrogance: "If this test succeeds, return this skill to your hand."
+    // Reckless: "If this test fails, return this skill to your hand."
+    if (
+      (c.code === "60319" && success && (t.margin || 0) >= 3) ||
+      (c.code === "60303" && success) ||
+      (c.code === "60304" && !success)
+    )
+      results.push(
+        group(
+          `${card(c.code).name} · back to hand`,
+          [eff("returnCommitted", { actor: owned(c), data: { ids: [c.id] } })],
+          1,
+        ),
+      );
+  }
+  // Winifred Habbamock's elder sign: "+1. After this test ends, for every 2
+  // points you succeeded by, return a card you committed to this test to
+  // your hand."
+  if (
+    t.tokens.includes("elder_sign") &&
+    s.player.code === "60301" &&
+    success &&
+    (t.margin || 0) >= 2
+  )
+    results.push(
+      group("Winifred’s elder sign · return committed cards", [
+        eff("winifredSign", {
+          amount: Math.floor((t.margin || 0) / 2),
+          data: {
+            ids: t.committed.filter(
+              (id) => commitOwner(s, id)?.code === s.player.code,
+            ),
+          },
+        }),
+      ]),
+    );
   // Harvey Walters's elder sign: "+1. Draw 1 card."
   if (t.tokens.includes("elder_sign") && s.player.code === "60201")
     results.push(group("Harvey’s elder sign · draw 1 card", [eff("draw")]));
@@ -9997,7 +10360,7 @@ function reduceCore(state: GameState, action: Action): GameState {
     const a = selected.action;
     if (a.type === "boost") {
       window.test!.bonus += boostAmount(s, asset(s, a.id)!, window.test!);
-      spend(s, 1);
+      spend(s, boostCost(asset(s, a.id)!.code));
     } else if (a.type === "play") {
       front(s, eff("perform", { title: "play", target: a.id }));
       payCost(s, handCard(s, a.id)!.code);
@@ -10032,6 +10395,11 @@ function reduceCore(state: GameState, action: Action): GameState {
         window.test.bonus += bonus;
         log(s, `Center Stage: +${bonus} skill value for this test.`);
         useSupply(s, stage);
+      }
+    } else if (a.type === "act" && a.kind === "winifred") {
+      if (window.test) {
+        window.test.winifred = true;
+        front(s, eff("drawOne", { amount: 1 }));
       }
     } else if (a.type === "act" && a.kind === "policeDog") {
       const dog = asset(s, a.target);
@@ -10147,7 +10515,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       // A card whose additional cost was paid cannot be taken back.
       if (
         s.limbo?.some((c) => c.id === action.id && c.returnToDeck) ||
-        [C(67), "60370", "60371", "60469"].includes(
+        [C(67), "60370", "60371", "60469", "60303"].includes(
           committedCard(s, action.id)?.code || "",
         )
       )
@@ -10156,7 +10524,11 @@ function reduceCore(state: GameState, action: Action): GameState {
       leaveLimbo(s, [action.id], false);
       return s;
     }
-    if (commitValue(s, action.id) <= 0) return state;
+    // Reckless has no icons but may be committed to its owner's own test.
+    const recklessCard =
+      committedCard(s, action.id)?.code === "60304" &&
+      commitOwner(s, action.id)?.code === s.player.code;
+    if (commitValue(s, action.id) <= 0 && !recklessCard) return state;
     const c = committedCard(s, action.id)!;
     const owner = commitOwner(s, action.id)!;
     if (
@@ -10171,6 +10543,19 @@ function reduceCore(state: GameState, action: Action): GameState {
       s.test.committed.some((id) => committedCard(s, id)?.code === c.code)
     ) {
       s.error = "Only one copy may be committed to this test.";
+      return s;
+    }
+    // Reckless: "Commit only to a skill test ... that has no other cards
+    // committed to it. Other cards cannot be committed to this skill test."
+    const reckless = s.test.committed.some(
+      (id) => committedCard(s, id)?.code === "60304",
+    );
+    if (
+      reckless ||
+      (c.code === "60304" &&
+        s.test.committed.some((id) => committedCard(s, id)?.code !== "60303"))
+    ) {
+      s.error = "Reckless must be the only card committed to this test.";
       return s;
     }
     s.test.committed.push(action.id);
@@ -10216,6 +10601,45 @@ function reduceCore(state: GameState, action: Action): GameState {
           ]),
         ),
       );
+    }
+    // Daredevil: "After you commit Daredevil to a skill test, discard cards
+    // from the top of your deck until you discard a [rogue] skill you can
+    // commit to this test. Commit it. Shuffle each weakness that was
+    // discarded by this effect back into your deck."
+    if (c.code === "60318" && s.test) {
+      const weaknesses: Instance[] = [];
+      while (owner.deck.length) {
+        const top = owner.deck.shift()!;
+        const def = card(top.code);
+        if (def.subtype_code) {
+          weaknesses.push(top);
+          continue;
+        }
+        const icons =
+          (def[`skill_${s.test.skill}`] || 0) + (def.skill_wild || 0);
+        const fits =
+          def.type_code === "skill" &&
+          def.faction_code === "rogue" &&
+          icons > 0 &&
+          !(
+            def.text?.includes("Max 1 committed") &&
+            s.test.committed.some(
+              (id) => committedCard(s, id)?.code === top.code,
+            )
+          ) &&
+          top.code !== "60304";
+        if (fits) {
+          (s.limbo ||= []).push({ ...top, owner: owner.code });
+          s.test.committed.push(top.id);
+          log(s, `Daredevil commits ${def.name}.`);
+          break;
+        }
+        owner.discard.push(top);
+      }
+      if (weaknesses.length) {
+        owner.deck.push(...weaknesses);
+        shuffle(s, owner.deck);
+      }
     }
     // Torrent of Power: "As an additional cost to commit Torrent of Power to
     // a skill test, spend up to 3 charges from among assets you control."
@@ -10265,7 +10689,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       // Resume this test before any effects that were waiting for it to finish.
       front(s, eff("resumeTest", { data: { test: paused } }));
     }
-    spend(s, 1);
+    spend(s, boostCost(a!.code));
     if (obligations) drain(s);
     return s;
   }
@@ -10339,6 +10763,9 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60116",
           "60117",
           "60217",
+          "60312",
+          "60314",
+          "60316",
         ].includes(c.code),
       !fast,
       // Miguel's additional action is still an action: it provokes.
@@ -10390,6 +10817,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "encyclopedia",
         "feedMind",
         "forbiddenTome",
+        "lonnie",
       ].includes(action.kind)
     )
       return state;
@@ -10436,6 +10864,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "bowl",
         "loner",
         "relentless",
+        "lonnie",
       ].includes(action.kind) ||
       (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;
@@ -10500,6 +10929,10 @@ function reduceCore(state: GameState, action: Action): GameState {
     for (const flag of Object.keys(s.player.flags))
       if (flag.startsWith("sights_")) delete s.player.flags[flag];
     const returns: Effect[] = [];
+    // Reckless: "Forced - If Reckless is in your hand at the end of your
+    // turn: Reveal it and lose 2 resources."
+    if (s.player.hand.some((c) => c.code === "60304"))
+      returns.push(eff("reckless"));
     if (s.player.flags.prestidigitation) returns.push(eff("returnItem"));
     if (s.player.flags.shove) returns.push(eff("returnShove"));
     enqueue(s, ...returns, eff("nextTurn", { actor: "scenario" }));

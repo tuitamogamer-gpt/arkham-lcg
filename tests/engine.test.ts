@@ -71,13 +71,14 @@ test("196 complete 2026 definitions, the scripted investigator decks, and exact 
   assert.equal(cards.filter((c) => c.pack_code === "mig").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "nat").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "har").length, 19);
-  assert.equal(cards.length, 331);
+  assert.equal(cards.filter((c) => c.pack_code === "win").length, 19);
+  assert.equal(cards.length, 350);
   assert.ok(cards.every((c) => c.name && c.type_code));
   assert.equal(JOE_DECK.length, 33);
   assert.equal(JOE_DECK.filter((c) => card(c).subtype_code).length, 2);
   assert.equal(card(C(20)).name, "Machete");
   assert.match(card(C(20)).text!, /exhaust Machete/);
-  assert.equal(cards.filter((c) => c.type_code === "investigator").length, 12);
+  assert.equal(cards.filter((c) => c.type_code === "investigator").length, 13);
 });
 test("deterministic setup, correct opening economy, no opening weaknesses, first mythos skipped", () => {
   const a = createGame("standard", 51),

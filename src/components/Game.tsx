@@ -162,6 +162,12 @@ const DECISION_CARDS: Record<string, string> = {
   "Whitton Greene": "60213",
   "Cryptic Writings": "60215",
   "Occult Invocation": "60217",
+  "Winifred’s elder sign": "60301",
+  "Lonnie Ritter": "60309",
+  "Lucky Cigarette Case": "60308",
+  "Mauser C96": "60306",
+  "Daring Maneuver": "60313",
+  Nimble: "60317",
 };
 export function Game({
   game: s,
@@ -854,6 +860,7 @@ export function Game({
                   "60208",
                   "60209",
                   "60210",
+                  "60309",
                 ].includes(x.code),
               )
               .map((x) => {
@@ -866,6 +873,7 @@ export function Game({
                   "60208": "encyclopedia",
                   "60209": "feedMind",
                   "60210": "forbiddenTome",
+                  "60309": "lonnie",
                 }[x.code]!;
                 const label = {
                   "60452":
@@ -879,6 +887,8 @@ export function Game({
                   "60208": `Encyclopedia · +2 to a skill this phase · ${x.uses} secrets · 1 action`,
                   "60209": `Feed the Mind · test intellect (1) to draw · ${x.uses} secrets · 1 action`,
                   "60210": `Forbidden Tome · draw 1 card · ${x.uses} secrets · 1 action`,
+                  "60309":
+                    "Lonnie Ritter · heal 1 damage from an Item · 1 resource · Fast",
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

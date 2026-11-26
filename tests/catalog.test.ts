@@ -58,8 +58,8 @@ test("catalog loading retries an incomplete transaction and shares concurrent re
     assert.equal(card("12138").text, fixedServantText);
     assert.equal(catalogReferenceCard("__proto__"), undefined);
     assert.equal(catalogReferenceCard("constructor"), undefined);
-    assert.equal(PLAYABLE_INVESTIGATORS.length, 12);
-    assert.equal(Object.keys(STARTER_DECKS).length, 12);
+    assert.equal(PLAYABLE_INVESTIGATORS.length, 13);
+    assert.equal(Object.keys(STARTER_DECKS).length, 13);
     const starter = catalog.starterDecks[0];
     const investigator = card(starter.investigatorCode);
     assert.equal(investigator.type_code, "investigator");
