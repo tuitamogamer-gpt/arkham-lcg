@@ -297,4 +297,6 @@ export const FIREARM_UPGRADES = new Set(["60162", "60163"]);
 /** Skill cards that add 1 damage to a successful attack (Vicious Blow). */
 export const DAMAGE_SKILLS = new Set([C(25), "60169"]);
 /** Fast cards that may be played in any window, even outside your turn. */
-export const ANY_WINDOW_EVENTS = new Set([C(64)]);
+// Fast events with no "during your turn" restriction: Premonition, and
+// Miguel de la Cruz's Decoy Trap, Glassing and Lie in Wait.
+export const ANY_WINDOW_EVENTS = new Set([C(64), "60562", "60563", "60566"]);

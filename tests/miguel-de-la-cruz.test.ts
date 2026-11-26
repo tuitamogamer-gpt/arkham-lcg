@@ -476,9 +476,11 @@ test("Hidden Shelter offers a choice at round end and leaves when an enemy enter
   s.player.damage = 1;
   const [shelter] = give(s, SHELTER);
   s = step(s, { type: "play", id: shelter.id });
+  const round = s.round;
   s = resolve(s, { kind: "roundEnd", actor: "scenario" } as Effect);
-  while (s.decision && s.decision.title !== "Hidden Shelter")
-    s = choose(s, s.decision.choices[0].id);
+  // The choice comes when this round ends, before the next round begins.
+  assert.equal(s.decision?.title, "Hidden Shelter");
+  assert.equal(s.round, round);
   assert.deepEqual(
     s.decision!.choices.map((c) => c.id),
     ["draw", "gain", "damage", "skip"],
@@ -539,4 +541,95 @@ test("Loner is offered in a player window during Miguel's turn", () => {
   equip(s, LONER);
   s = raw(s, { type: "openWindow" });
   assert.ok(fastOptions(s).some((o) => o.label.startsWith("Loner")));
+});
+
+test("Miguel's additional action still provokes attacks of opportunity", () => {
+  let s = ready();
+  enemy(s, CANTOR);
+  const [stalk] = give(s, STALK);
+  s.encounterDeck = [C(128)];
+  s = step(s, { type: "play", id: stalk.id });
+  s = settle(s);
+  assert.equal(s.player.actions, 3, "the additional action paid for it");
+  assert.equal(s.player.damage, 1, "the engaged Cantor attacks");
+});
+
+test("Daniel Jameson is not offered against an elusive enemy that slipped away", () => {
+  let s = ready([MIGUEL], ["-8"]);
+  open(s, DORMS);
+  equip(s, DANIEL);
+  const cat = enemy(s, FELINE);
+  s = step(s, { type: "act", kind: "fight", target: cat.id });
+  s = finishTest(s);
+  for (let n = 0; s.decision && n < 10; n++) {
+    assert.notEqual(s.decision.title, "Daniel Jameson");
+    s = choose(s, s.decision.choices[0].id);
+  }
+  assert.equal(foe(s, cat)!.location, DORMS);
+  assert.equal(s.test, null);
+  assert.equal(inPlay(s, DANIEL)!.exhausted, false);
+});
+
+test("Glassing still investigates when an enemy immune to player card effects enters", () => {
+  let s = ready([MIGUEL], ["0"]);
+  const [glass] = give(s, GLASSING);
+  s = step(s, { type: "play", id: glass.id });
+  open(s, DORMS);
+  const cat = enemy(s, FELINE, { location: DORMS, ...loose });
+  s = enter(s, cat, s.player.location);
+  assert.equal(s.decision?.title, "Glassing");
+  // Lie in Wait would not: it affects the enemy.
+  let t = ready([MIGUEL], ["0"]);
+  const [wait] = give(t, WAIT);
+  t = step(t, { type: "play", id: wait.id });
+  open(t, DORMS);
+  const cat2 = enemy(t, FELINE, { location: DORMS, ...loose });
+  t = enter(t, cat2, t.player.location);
+  assert.notEqual(t.decision?.title, "Lie in Wait");
+});
+
+test("a weapon's extra damage does not affect Feline Hybrid", () => {
+  let s = ready([MIGUEL], ["0"]);
+  const machete = equip(s, C(20));
+  const cat = enemy(s, FELINE);
+  s = step(s, {
+    type: "act",
+    kind: "fight",
+    target: cat.id,
+    source: machete.id,
+  });
+  s = finishTest(s);
+  s = settle(s);
+  assert.equal(foe(s, cat)!.damage, 1);
+});
+
+test("Miguel's attached cards leave the game when he is eliminated", () => {
+  let s = ready([MIGUEL, C(1)]);
+  const [shelter] = give(s, SHELTER);
+  s = step(s, { type: "play", id: shelter.id });
+  s = resolve(s, { kind: "defeat", source: "physical" } as Effect);
+  s = settle(s);
+  assert.ok(s.locations.every((l) => !l.attached));
+  assert.ok(validSave(structuredClone(s)));
+});
+
+test("with a Trap already here, Knapsack can still place another at a connecting location", () => {
+  let s = ready();
+  open(s, DORMS);
+  equip(s, KNAPSACK);
+  const [wait, decoy] = give(s, WAIT, DECOY);
+  s.player.assets[0].exhausted = true;
+  s = step(s, { type: "play", id: wait.id });
+  s.player.assets[0].exhausted = false;
+  assert.equal(canPlay(s, decoy.id), null);
+  s = step(s, { type: "play", id: decoy.id });
+  assert.deepEqual(
+    s.decision!.choices.map((c) => c.id),
+    [DORMS],
+  );
+  s = choose(s, DORMS);
+  assert.deepEqual(
+    s.locations.find((l) => l.code === DORMS)!.attached?.map((a) => a.code),
+    [DECOY],
+  );
 });

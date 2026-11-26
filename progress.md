@@ -446,3 +446,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review found three defects, each corrected with a test: Marie's reaction could not be declined, Bandages and Detective's Intuition offered useless heals under Called to Guinée, and Mirror Form followed a card id instead of the card in play.
 - Verification: **785/785** tests, TypeScript and the production build; the eight CI browser suites that use the standard build; bots 2,000 games and about 670,000 steps with no finding.
 - Still open: Miguel de la Cruz (Survivor), and the packs' upgrade cards.
+
+## Miguel de la Cruz, the tenth investigator — 26 November 2026
+
+- User said to continue. **Miguel de la Cruz** (60551) is playable with his released 33-card deck; the Survivor class team is now Isabelle Barnes, Miguel de la Cruz and Daniela Reyes. All five Chapter Two investigator decks are now playable. Card by card: [Miguel de la Cruz](docs/miguel-de-la-cruz-2026-11-26.md).
+- New engine support: events attached to locations (Traps, Hidden Shelter) with their owner in saves and on the table, reactions when an enemy enters a location, elusive, "Prey (X only)" for any enemy, immunity to player card effects, "attempt that skill test again", supplies spent as resources for events.
+- The bots found that the invariants did not know Feline Hybrid engages only Miguel. An independent review found ten problems, all corrected: Hidden Shelter resolving in the next round, Miguel's additional action not provoking attacks of opportunity, Daniel Jameson retrying against an enemy that had moved, gaps in immunity, Glassing ignoring an immune enemy, Knapsack and a full location, attached cards after elimination, Same Old Thing in reaction windows, Traps outside Miguel's turn.
+- Verification: **814/814** tests, TypeScript and the production build; the eight standard CI browser suites; bots more than 3,000 games.
+- Still open: the packs' upgrade cards.

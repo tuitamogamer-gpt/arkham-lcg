@@ -371,7 +371,12 @@ function timingEligible(s: GameState, g: TimingGroup) {
         p.hand.some((c) => c.code === C(22)) && p.resources >= 1 && at.clues > 0
       );
     case "daniela":
-      return p.code === C(1) && !p.flags.daniela && !!activeEnemy(s, e.id);
+      return (
+        p.code === C(1) &&
+        !p.flags.daniela &&
+        !!activeEnemy(s, e.id) &&
+        !immune(activeEnemy(s, e.id)!.code)
+      );
     case "joe":
       return p.code === C(4) && !p.flags.joe;
     case "dorothy":
@@ -410,7 +415,12 @@ function timingEligible(s: GameState, g: TimingGroup) {
     }
     case "serviceRevolver":
       // "This attack targets that enemy", wherever it is now (Grimoire FAQ).
-      return !!a && a.uses > 0 && !!activeEnemy(s, e.target);
+      return (
+        !!a &&
+        a.uses > 0 &&
+        !!activeEnemy(s, e.target) &&
+        !immune(activeEnemy(s, e.target)!.code)
+      );
     case "restrained": {
       const en = activeEnemy(s, e.id);
       return (
@@ -514,6 +524,12 @@ function elimination(s: GameState, status: "defeated" | "resigned") {
   p.doom = 0;
   p.assets.forEach((a) => releaseSealed(s, a));
   p.assets = [];
+  // Cards the investigator attached to locations leave the game with them.
+  for (const l of s.locations)
+    if (l.attached?.some((a) => a.owner === p.code)) {
+      l.attached = l.attached.filter((a) => a.owner !== p.code);
+      if (!l.attached.length) delete l.attached;
+    }
   p.threats.forEach((c) => {
     if (!card(c).subtype_code) s.encounterDiscard.push(c);
   });
@@ -645,8 +661,8 @@ const PREY_ONLY: Record<string, string> = {
 };
 /** Feline Hybrid: "immune to player card effects". */
 const immune = (code: string) =>
-  !!card(code).text?.includes("immune to player card effects");
-const elusive = (code: string) => !!card(code).text?.startsWith("Elusive.");
+  !!card(code)?.text?.includes("immune to player card effects");
+const elusive = (code: string) => !!card(code)?.text?.startsWith("Elusive.");
 function attachmentAt(s: GameState, id?: string) {
   for (const l of s.locations) {
     const a = l.attached?.find((x) => x.id === id);
@@ -673,9 +689,9 @@ const attachBlocked = (s: GameState, at: string, code: string) =>
       TRAPS.has(code) ? TRAPS.has(a.code) : a.code === code,
     );
 /** Same Old Thing: supplies spent as resources for events at its location. */
-const sameOldThings = (s: GameState) =>
+const sameOldThings = (s: GameState, at = s.player.location) =>
   survivors(s)
-    .filter((p) => p.location === s.player.location)
+    .filter((p) => p.location === at)
     .flatMap((p) => p.assets)
     .filter((a) => a.code === "60561" && a.uses > 0);
 const eventSupplies = (s: GameState, code: string) =>
@@ -722,6 +738,18 @@ const guerrillaTargets = (s: GameState) =>
         (en.location === s.player.location &&
           (!en.aloof || en.engaged || en.engagedWith === s.player.code))),
   );
+/** "Attempt that skill test again": the target must still be a legal one. */
+function retestLegal(s: GameState, t: Test) {
+  if (t.kind === "investigate")
+    return t.target === s.player.location || !!attachmentAt(s, t.source);
+  const en = activeEnemy(s, t.target);
+  if (!en) return false;
+  if (attachmentAt(s, t.source) || t.source === "60564") return true;
+  if (en.location !== s.player.location) return false;
+  if (t.kind === "evade")
+    return en.engaged && (!en.engagedWith || en.engagedWith === s.player.code);
+  return !en.aloof || en.engaged;
+}
 /** Loner: "Move to an empty connecting location." */
 const emptyConnections = (s: GameState) =>
   availableConnections(s).filter(
@@ -740,12 +768,19 @@ function trapsEntered(s: GameState, at: string, enemyId: string) {
       discardAttachment(s, a.id);
     }
   const en = activeEnemy(s, enemyId);
-  if (!en || immune(en.code)) return;
+  if (!en) return;
   ordered(
     s,
     "Choose trap reaction order",
     (l.attached || [])
-      .filter((a) => TRAPS.has(a.code) && !a.exhausted)
+      // Glassing only investigates; Decoy Trap and Lie in Wait affect the
+      // enemy, so they ignore one immune to player card effects.
+      .filter(
+        (a) =>
+          TRAPS.has(a.code) &&
+          !a.exhausted &&
+          (a.code === "60563" || !immune(en.code)),
+      )
       .map((a) =>
         group(`${card(a.code).name} · ${card(en.code).name}`, [
           eff("trapOffer", { actor: a.owner, id: a.id, target: en.id }),
@@ -2404,7 +2439,9 @@ function drain(s: GameState) {
           "You succeeded by at least 2. You may automatically evade an enemy here.",
           [
             ...s.enemies
-              .filter((en) => en.location === s.player.location)
+              .filter(
+                (en) => en.location === s.player.location && !immune(en.code),
+              )
               .map((en) =>
                 option(en.id, `Evade ${card(en.code).name}`, [
                   eff("evadeEnemy", { id: en.id }),
@@ -3238,10 +3275,22 @@ function drain(s: GameState) {
           );
         break;
       }
-      case "payEvent":
+      case "payEvent": {
+        const code = handCard(s, e.id)?.code;
         enterLimbo(s, e.id!);
-        spend(s, e.amount || 0);
+        // Same Old Thing's supplies pay for events first.
+        let cost = e.amount || 0;
+        for (const a of sameOldThings(s)) {
+          const n = Math.min(cost, a.uses);
+          if (!n || !code) continue;
+          a.uses -= n;
+          cost -= n;
+          log(s, `Same Old Thing pays ${n} for ${card(code).name}.`);
+          if (a.uses <= 0) discardAsset(s, a.id);
+        }
+        spend(s, cost);
         break;
+      }
       case "engagement":
         for (const en of s.enemies) {
           if (en.exhausted || en.engaged || en.aloof) continue;
@@ -3469,6 +3518,12 @@ function drain(s: GameState) {
       case "fightResult": {
         const a = asset(s, e.source);
         const damage = e.amount!;
+        // Weapons' optional extra damage does not affect an enemy immune to
+        // player card effects.
+        if (immune(activeEnemy(s, e.id)?.code || "")) {
+          front(s, eff("enemyDamage", { id: e.id, amount: damage }));
+          break;
+        }
         if (
           a?.code === C(20) &&
           !a.exhausted &&
@@ -4456,17 +4511,26 @@ function drain(s: GameState) {
       case "roundEnd": {
         s.phase = "roundEnd";
         // Hidden Shelter: "When the round ends, each investigator at this
-        // location may choose one of the following."
-        front(
-          s,
-          ...s.locations
-            .filter((l) => l.attached?.some((a) => a.code === "60565"))
-            .flatMap((l) =>
-              survivors(s)
-                .filter((p) => p.location === l.code)
-                .map((p) => eff("shelterChoice", { actor: p.code })),
-            ),
-        );
+        // location may choose one of the following." The choices resolve
+        // first; the round end then continues.
+        const sheltered = e.data?.sheltered
+          ? []
+          : s.locations
+              .filter((l) => l.attached?.some((a) => a.code === "60565"))
+              .flatMap((l) =>
+                survivors(s)
+                  .filter((p) => p.location === l.code)
+                  .map((p) =>
+                    eff("shelterChoice", { actor: p.code, target: l.code }),
+                  ),
+              );
+        if (sheltered.length) {
+          front(s, ...sheltered, {
+            ...e,
+            data: { ...e.data, sheltered: true },
+          });
+          break;
+        }
         // Mirror Form: "When the round ends, shuffle that asset into your deck
         // if it is still in play."
         for (const p of survivors(s))
@@ -5182,6 +5246,13 @@ function drain(s: GameState) {
         // of the following: Draw 1 card, gain 1 resource, heal 1 damage, or
         // heal 1 horror."
         e.code = "60565";
+        if (
+          s.player.location !== e.target ||
+          !s.locations
+            .find((l) => l.code === e.target)
+            ?.attached?.some((a) => a.code === "60565")
+        )
+          break;
         choice(
           s,
           "Hidden Shelter",
@@ -5212,7 +5283,7 @@ function drain(s: GameState) {
         // Elusive: "it moves to a connecting location with no investigators
         // and exhausts."
         const en = activeEnemy(s, e.id);
-        if (!en) break;
+        if (!en || en.exhausted) break;
         const away = availableConnections(s, en.location).filter(
           (c) => !survivors(s).some((p) => p.location === c),
         );
@@ -5285,7 +5356,7 @@ function drain(s: GameState) {
         // this skill test again."
         const a = asset(s, e.id);
         const t = e.data?.test as Test | undefined;
-        if (!a || a.exhausted || !t) break;
+        if (!a || a.exhausted || !t || !retestLegal(s, t)) break;
         const extra = a.code === "60555" ? 1 : 0;
         choice(
           s,
@@ -5303,10 +5374,7 @@ function drain(s: GameState) {
       }
       case "retestStart": {
         const t = e.data!.test as Test;
-        if (t.kind === "fight" || t.kind === "evade") {
-          const en = activeEnemy(s, t.target);
-          if (!en) break;
-        }
+        if (!retestLegal(s, t)) break;
         const test = testStart(
           s,
           t.kind,
@@ -5506,6 +5574,7 @@ function drain(s: GameState) {
           cane &&
           !cane.exhausted &&
           en &&
+          !immune(en.code) &&
           !card(en.code).traits?.includes("Elite")
         )
           choice(
@@ -7105,8 +7174,19 @@ function perform(s: GameState, e: Effect) {
                     ]),
                   )
               : []),
-            option("draw", "Draw 1 card", [exhaust, eff("draw"), again()]),
-            option("skip", "Decline", [again()]),
+            // When this location already holds one, only a connecting
+            // location can take it.
+            ...(ATTACH_EVENTS.has(c.code) &&
+            attachBlocked(s, s.player.location, c.code)
+              ? []
+              : [
+                  option("draw", "Draw 1 card", [
+                    exhaust,
+                    eff("draw"),
+                    again(),
+                  ]),
+                  option("skip", "Decline", [again()]),
+                ]),
           ],
         );
         break;
@@ -7834,7 +7914,8 @@ export function canAct(
     kind === "wrench" &&
     (!has(s, C(2)) ||
       has(s, C(2))!.exhausted ||
-      activeEnemy(s, target)?.location !== s.player.location)
+      activeEnemy(s, target)?.location !== s.player.location ||
+      immune(activeEnemy(s, target)!.code))
   )
     return "Choose a ready Wrench and an enemy here.";
   return null;
@@ -7928,7 +8009,14 @@ export function canPlay(s: GameState, id: string): string | null {
     return "No engaged enemy to evade.";
   if (c.code === "60462" && !eventFightTargets(s).length)
     return "No enemy at your location to attack.";
-  if (ATTACH_EVENTS.has(c.code) && attachBlocked(s, s.player.location, c.code))
+  if (
+    ATTACH_EVENTS.has(c.code) &&
+    attachBlocked(s, s.player.location, c.code) &&
+    !(
+      s.player.assets.some((a) => a.code === "60552" && !a.exhausted) &&
+      availableConnections(s).some((at) => !attachBlocked(s, at, c.code))
+    )
+  )
     return TRAPS.has(c.code)
       ? "Limit 1 Trap per location."
       : "Limit 1 Hidden Shelter per location.";
@@ -8230,9 +8318,12 @@ function resolve(s: GameState) {
       }
       case "fight": {
         const a = asset(s, t.source);
-        const damage =
-          attackDamage(s, t) +
-          committed.filter((c) => DAMAGE_SKILLS.has(c.code)).length;
+        // An enemy immune to player card effects takes only the attack's 1
+        // damage: a weapon's or a skill's extra damage does not affect it.
+        const damage = immune(activeEnemy(s, t.target)?.code || "")
+          ? 1
+          : attackDamage(s, t) +
+            committed.filter((c) => DAMAGE_SKILLS.has(c.code)).length;
         if (attachmentAt(s, t.source)?.a.code === "60566")
           effects.push(
             eff("waitDamage", {
@@ -8272,7 +8363,9 @@ function resolve(s: GameState) {
                 // Quick Exit: "If you succeed by 2 or more and the evaded
                 // enemy is non-Elite, that enemy does not ready during the
                 // next upkeep phase."
-                (t.source === "60366" && (t.margin || 0) >= 2),
+                (t.source === "60366" &&
+                  (t.margin || 0) >= 2 &&
+                  !immune(activeEnemy(s, t.target)?.code || "")),
             },
           }),
         );
@@ -8292,7 +8385,10 @@ function resolve(s: GameState) {
         // horror."
         if (t.source === "60262" && s.player.clues >= 2)
           effects.push(eff("heal", { horror: 1 }));
-        if (t.source === "shove")
+        if (
+          t.source === "shove" &&
+          !immune(activeEnemy(s, t.target)?.code || "")
+        )
           effects.push(eff("enemyDamage", { id: t.target, amount: 1 }));
         break;
       }
@@ -8487,6 +8583,9 @@ function resolve(s: GameState) {
         eff("returnFromDiscard", { source: "60551" }),
       ]),
     );
+  // Retests are offered after the attack has fully resolved (an elusive enemy
+  // has moved by then).
+  const retests: Effect[] = [];
   if (!success) {
     // On the Brink: "If this test fails, return each other card committed to
     // this test to its owner's hand."
@@ -8514,10 +8613,10 @@ function resolve(s: GameState) {
       ]);
     if (["fight", "evade"].includes(t.kind))
       for (const a of s.player.assets.filter((x) => x.code === "60555"))
-        reactions.push(again(a));
+        retests.push(again(a).effects[0]);
     const compass = asset(s, t.source);
     if (t.kind === "investigate" && compass?.code === "60558")
-      reactions.push(again(compass));
+      retests.push(again(compass).effects[0]);
     // Rabbit's Foot: "After you fail a skill test, exhaust Rabbit's Foot:
     // Draw 1 card."
     for (const a of s.player.assets.filter((x) => x.code === "60560"))
@@ -8638,6 +8737,7 @@ function resolve(s: GameState) {
   const after = [eff("endTest", { data: { ids: t.committed } })];
   // Elusive: after this enemy is attacked while it is ready.
   const attacked = t.kind === "fight" ? activeEnemy(s, t.target) : undefined;
+  after.unshift(...retests);
   if (attacked && elusive(attacked.code) && !attacked.exhausted)
     after.unshift(eff("elusive", { id: attacked.id, actor: "scenario" }));
   if (t.kind === "fight" && t.variant !== "twin45") {
@@ -8771,13 +8871,19 @@ function evadeEnemy(s: GameState, id: string, slippery = false) {
     );
   ordered(s, "Choose evasion effect order", follow, s.leadInvestigator);
 }
-function actionCost(s: GameState, n: number, safe: boolean, isAction = n > 0) {
+function actionCost(
+  s: GameState,
+  n: number,
+  safe: boolean,
+  isAction = n > 0,
+  provokes = n > 0,
+) {
   const first = s.player.actionsTaken === 0;
   beginTurn(s);
   s.player.actions -= n;
   if (n > 0) s.player.flags.spent = Number(s.player.flags.spent || 0) + n;
   if (isAction) s.player.actionsTaken++;
-  if (n > 0 && !safe && !(has(s, C(115)) && first))
+  if (provokes && !safe && !(has(s, C(115)) && first))
     enqueue(
       s,
       eff("orderAttacks", {
@@ -9197,6 +9303,8 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60564",
         ].includes(c.code),
       !fast,
+      // Miguel's additional action is still an action: it provokes.
+      !fast && !free,
     );
     enqueue(s, eff("perform", { title: "play", target: action.id }));
     drain(s);
