@@ -48,7 +48,7 @@ try {
   assert.equal(await classTeams.getByRole("button").count(), 5);
   assert.equal(
     await classTeam("Seeker").getAttribute("aria-label"),
-    "Seeker class team: Joe Diamond, Carolyn Fern and Trish Scarborough",
+    "Seeker class team: Joe Diamond, Carolyn Fern and Harvey Walters",
   );
   assert.equal(
     await classTeam("Rogue").getAttribute("aria-label"),

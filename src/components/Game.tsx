@@ -152,6 +152,15 @@ const DECISION_CARDS: Record<string, string> = {
   Glory: "60115",
   "One-Two Punch": "60117",
   "Stand Together": "60118",
+  "Harvey Walters": "60201",
+  "Harvey’s elder sign": "60201",
+  "Vault of Knowledge": "60202",
+  "Disc of Itzamna": "60207",
+  Encyclopedia: "60208",
+  "Forbidden Tome": "60210",
+  "Whitton Greene": "60213",
+  "Cryptic Writings": "60215",
+  "Occult Invocation": "60217",
 };
 export function Game({
   game: s,
@@ -835,7 +844,16 @@ export function Game({
               })}
             {s.player.assets
               .filter((x) =>
-                ["60452", "60455", "60456", "60557", "60109"].includes(x.code),
+                [
+                  "60452",
+                  "60455",
+                  "60456",
+                  "60557",
+                  "60109",
+                  "60208",
+                  "60209",
+                  "60210",
+                ].includes(x.code),
               )
               .map((x) => {
                 const kind = {
@@ -844,6 +862,9 @@ export function Game({
                   "60456": "bowl",
                   "60557": "loner",
                   "60109": "relentless",
+                  "60208": "encyclopedia",
+                  "60209": "feedMind",
+                  "60210": "forbiddenTome",
                 }[x.code]!;
                 const label = {
                   "60452":
@@ -854,6 +875,9 @@ export function Game({
                   "60557":
                     "Loner · move to an empty connecting location · Fast",
                   "60109": `Relentless · discard for ${x.damage} resources · Fast`,
+                  "60208": `Encyclopedia · +2 to a skill this phase · ${x.uses} secrets · 1 action`,
+                  "60209": `Feed the Mind · test intellect (1) to draw · ${x.uses} secrets · 1 action`,
+                  "60210": `Forbidden Tome · draw 1 card · ${x.uses} secrets · 1 action`,
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

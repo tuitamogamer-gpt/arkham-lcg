@@ -437,15 +437,15 @@ export function Home({
           <div className="night-party-intro">
             <span className="eyebrow">YOU DON’T HAVE TO GO ALONE</span>
             <h2>
-              Eleven investigators. <br />
+              Twelve investigators. <br />
               One investigation.
             </h2>
             <p>
               Lead a lone investigator or control a party of two or three: the
               five core-set investigators, and Tommy Muldoon, Carolyn Fern,
-              André Patel, Marie Lambeau, Miguel de la Cruz and Nathaniel Cho
-              with their own decks. Switch seats, combine strengths, and face
-              the darkness together.
+              André Patel, Marie Lambeau, Miguel de la Cruz, Nathaniel Cho and
+              Harvey Walters with their own decks. Switch seats, combine
+              strengths, and face the darkness together.
             </p>
             <Button secondary onClick={onStart} arrow>
               {game ? "Start a new investigation" : "Assemble your party"}

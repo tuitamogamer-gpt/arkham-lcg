@@ -80,7 +80,10 @@ export function tableProblems(s: GameState): string[] {
         (a) => slot(a.code) === "Hand" && card(a.code).traits?.includes("Tome"),
       )
       .reduce((n, a) => n + slotSize(a.code), 0);
-    const archivists = p.assets.filter((a) => a.code === "60260").length;
+    // University Archivist and Arcane Enlightenment.
+    const archivists = p.assets.filter((a) =>
+      ["60260", "60205"].includes(a.code),
+    ).length;
     for (const [name, n] of Object.entries(used))
       if (
         n >

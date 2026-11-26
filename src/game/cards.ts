@@ -268,6 +268,7 @@ export const REMOVABLE_THREATS = new Set([
   "60154",
   "60454",
   "60104",
+  "60204",
 ]);
 /** Supply assets discarded when their last supply is spent. */
 export const DISCARD_WHEN_EMPTY = new Set([
@@ -279,7 +280,14 @@ export const DISCARD_WHEN_EMPTY = new Set([
   "60456",
   "60561",
 ]);
-export const HAND_SIZE_BONUS: Record<string, number> = { [C(32)]: 2 };
+export const HAND_SIZE_BONUS: Record<string, number> = {
+  [C(32)]: 2,
+  // Harvey Walters's Vault of Knowledge, Arcane Enlightenment and
+  // Laboratory Assistant.
+  "60202": 2,
+  "60205": 1,
+  "60212": 2,
+};
 export const usesKind = (code: string): UsesKind | undefined =>
   WEAPONS[code]?.uses ||
   TOOLS[code]?.uses ||

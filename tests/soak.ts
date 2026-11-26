@@ -152,6 +152,9 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "bowl",
       "loner",
       "relentless",
+      "encyclopedia",
+      "feedMind",
+      "forbiddenTome",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -428,6 +431,11 @@ const parties = [
   ["60101", "12013"],
   ["12001", "60151", "60101"],
   ["60101", "60551", "60251"],
+  // Harvey Walters alone, in pairs, and in the whole Seeker class team.
+  ["60201"],
+  ["60201", "12001"],
+  ["12004", "60251", "60201"],
+  ["60201", "60101", "60451"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

@@ -507,6 +507,8 @@ export function presentEffect(
     fleshCancel: "Flesh Ward",
     relentlessKeep: "Relentless",
     randallPlay: "Randall Cho",
+    obsessive: "Obsessive",
+    encyBoost: "Encyclopedia",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
@@ -535,6 +537,9 @@ export function presentEffect(
     guinee: "Called to Guinée",
     loner: "Loner",
     relentless: "Relentless",
+    encyclopedia: "Encyclopedia",
+    feedMind: "Feed the Mind",
+    forbiddenTome: "Forbidden Tome",
   };
   let title =
     titles[e.kind] ||

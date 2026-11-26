@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 312);
+  assert.equal(cards.length, 331);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -164,6 +164,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60561": 5,
       // Flesh Ward.
       "60106": 4,
+      // Encyclopedia, Feed the Mind, Forbidden Tome.
+      "60208": 5,
+      "60209": 3,
+      "60210": 5,
     },
   );
   for (const c of cards.filter((c) => printedUses(c.code)))
@@ -205,6 +209,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Police Dog and Rookie Cop.
       "60156",
       "60157",
+      // Laboratory Assistant and Whitton Greene.
+      "60212",
+      "60213",
       // Psychology Student and University Archivist.
       "60258",
       "60260",
@@ -227,6 +234,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12067",
       "12070",
       "12071",
+      // Feed the Mind and Occult Invocation.
+      "60209",
+      "60217",
       // Marie Lambeau's Spells.
       "60459",
       "60460",
@@ -276,7 +286,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 47);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 51);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -301,6 +311,7 @@ test("the table shows the corrected printed wording from the refreshed Core data
     "60451",
     "60551",
     "60101",
+    "60201",
   ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });

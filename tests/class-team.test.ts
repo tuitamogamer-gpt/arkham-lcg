@@ -21,11 +21,7 @@ test("a class team is the class's own investigator, then the one who takes its c
   // own deck adds a second Guardian.
   assert.deepEqual(CLASS_TEAMS, {
     guardian: [{ code: "12001" }, { code: "60151" }, { code: "60101" }],
-    seeker: [
-      { code: "12004" },
-      { code: "60251" },
-      { code: "12007", guestLevel: 2 },
-    ],
+    seeker: [{ code: "12004" }, { code: "60251" }, { code: "60201" }],
     rogue: [
       { code: "12007" },
       { code: "60351" },

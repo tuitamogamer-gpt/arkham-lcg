@@ -117,6 +117,18 @@ export const NATHANIEL_DECK = [
     c,
   ]),
 ];
+// Harvey Walters's released starter deck: Vault of Knowledge, his signature
+// weakness Thrice-Damned Curiosity, the supplied basic weakness Obsessive,
+// then two copies of each of the fifteen level 0 cards.
+export const HARVEY_DECK = [
+  "60202",
+  "60203",
+  "60204",
+  ...Array.from({ length: 15 }, (_, i) => String(60205 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -131,6 +143,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60451": MARIE_DECK,
     "60551": MIGUEL_DECK,
     "60101": NATHANIEL_DECK,
+    "60201": HARVEY_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -145,6 +158,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "60451",
   "60551",
   "60101",
+  "60201",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

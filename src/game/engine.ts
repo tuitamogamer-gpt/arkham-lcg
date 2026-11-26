@@ -159,7 +159,7 @@ export function fastOptions(s: GameState): FastOption[] {
       if (!canPlay(view, c.id))
         add(
           c.id,
-          `Play ${card(c.code).name} · ${playCost(c.code)} resource${playCost(c.code) === 1 ? "" : "s"}`,
+          `Play ${card(c.code).name} · ${playCost(c.code, view)} resource${playCost(c.code, view) === 1 ? "" : "s"}`,
           { type: "play", id: c.id },
         );
     for (const en of s.enemies)
@@ -278,6 +278,13 @@ export function fastOptions(s: GameState): FastOption[] {
 }
 function boostAmount(s: GameState, a: Asset, t: Test): number {
   if (necronomicon(s.player)) return 0;
+  // Higher Education: with 5 or more cards in hand, 1 resource for +1
+  // willpower or +1 intellect.
+  if (a.code === "60211")
+    return s.player.hand.length >= 5 &&
+      ["willpower", "intellect"].includes(t.skill)
+      ? 1
+      : 0;
   // The boosted card is the asset (or event) that started the test, if any.
   const sourceCode =
     asset(s, t.source)?.code ||
@@ -461,6 +468,13 @@ function timingEligible(s: GameState, g: TimingGroup) {
       return !!a && !a.exhausted;
     case "glory":
       return p.hand.some((c) => c.code === "60115") && p.resources >= 1;
+    case "harvey":
+      return p.code === "60201" && !p.flags.harvey;
+    case "vault":
+    case "whitton":
+      return !!a && !a.exhausted;
+    case "disc":
+      return !!a && !!activeEnemy(s, e.target);
     case "counterpunch": {
       const en = activeEnemy(s, e.target);
       return (
@@ -716,7 +730,7 @@ const eventSupplies = (s: GameState, code: string) =>
     : 0;
 /** Pay a card's printed cost, events first from Same Old Thing supplies. */
 function payCost(s: GameState, code: string) {
-  let cost = playCost(code);
+  let cost = playCost(code, s);
   if (card(code).type_code === "event")
     for (const a of sameOldThings(s)) {
       const n = Math.min(cost, a.uses);
@@ -886,7 +900,12 @@ const overHereTargets = (s: GameState) =>
         availableConnections(s).includes(en.location)),
   );
 /** A play cost; X costs (printed as -2) are paid when the card resolves. */
-export const playCost = (code: string) => Math.max(0, card(code).cost || 0);
+export const playCost = (code: string, s?: GameState) =>
+  // Extensive Research: "Reduce the cost to play Extensive Research by 1 for
+  // each other card in your hand."
+  code === "60216" && s
+    ? Math.max(0, (card(code).cost || 0) - (s.player.hand.length - 1))
+    : Math.max(0, card(code).cost || 0);
 /** "A skill test on a scenario card": a location, an encounter card, an
  * enemy from the encounter deck, an act or an agenda (Grimoire, "Card
  * Types"). Player weaknesses are player cards. */
@@ -1244,6 +1263,10 @@ const REACTIONS = new Set([
   "relentless",
   "glory",
   "counterpunch",
+  "harvey",
+  "vault",
+  "whitton",
+  "disc",
 ]);
 function discardable(s: GameState) {
   return s.player.hand.filter((c) => !card(c.code).subtype_code);
@@ -1255,6 +1278,28 @@ export function stats(s: GameState, skill: Skill, kind = "", p = s.player) {
     if (!bonus || (bonus.onlyWhile && bonus.onlyWhile !== kind)) continue;
     n += bonus[skill] || 0;
   }
+  const inHand = p.hand.length;
+  for (const a of p.assets) {
+    // Celaeno Fragments: 5 or more cards in hand +1 intellect, 10 or more +1
+    // willpower, 15 or more another +1 intellect.
+    if (a.code === "60206") {
+      if (skill === "intellect")
+        n += (inHand >= 5 ? 1 : 0) + (inHand >= 15 ? 1 : 0);
+      if (skill === "willpower" && inHand >= 10) n += 1;
+    }
+    // Whitton Greene: "While you control a Tome or Relic asset, you get +1
+    // [intellect]."
+    if (
+      a.code === "60213" &&
+      skill === "intellect" &&
+      p.assets.some(
+        (x) => hasTrait(x.code, "Tome") || hasTrait(x.code, "Relic"),
+      )
+    )
+      n += 1;
+  }
+  // Encyclopedia: "+2 to a skill of your choice until the end of the phase."
+  n += Number(p.flags[`ency_${skill}_${s.phase}`] || 0);
   return n;
 }
 export function createGame(
@@ -1692,6 +1737,19 @@ function draw(s: GameState, n = 1) {
 function receiveDraw(s: GameState, cards: Instance[]) {
   s.player.hand.push(...cards);
   for (const c of cards) log(s, `Drew ${card(c.code).name}.`);
+  // Harvey Walters: "After an investigator at your location draws 1 or more
+  // cards from their deck during the investigation phase: That investigator
+  // draws 1 card. (Limit once per round.)"
+  const harvey = survivors(s).find(
+    (p) =>
+      p.code === "60201" && p.location === s.player.location && !p.flags.harvey,
+  );
+  if (cards.length && harvey && s.phase === "investigation")
+    ordered(s, "Choose draw reaction order", [
+      group("Harvey Walters · draw 1 more card", [
+        eff("harvey", { actor: harvey.code, target: s.player.code }),
+      ]),
+    ]);
   front(s, ...cards.map((c) => eff("drawnCard", { id: c.id, code: c.code })));
 }
 function discover(
@@ -1770,6 +1828,18 @@ function revealLocation(s: GameState, c: string) {
       (card(c).clues || 0) *
       (card(c).clues_per_investigator === false ? 1 : partySize(s));
     log(s, `Discovered ${card(c).name}.`, "story");
+    // Whitton Greene: "After you reveal a location ..., exhaust Whitton
+    // Greene: Search the top 6 cards of your deck for a Tome or Relic asset
+    // and draw it."
+    const whitton = s.player.assets.find(
+      (a) => a.code === "60213" && !a.exhausted,
+    );
+    if (whitton)
+      ordered(s, "Choose reveal reaction order", [
+        group("Whitton Greene · search for a Tome or Relic", [
+          eff("whitton", { id: whitton.id }),
+        ]),
+      ]);
   }
 }
 function move(s: GameState, target: string) {
@@ -1836,6 +1906,27 @@ function spawn(s: GameState, c: string, target = s.player.location) {
   s.enemies.push(e);
   log(s, `${card(c).name} appears at ${card(target).name}.`, "bad");
   enemyEntered(s, target, e.id);
+  // Disc of Itzamna: "When a non-Elite enemy spawns at your location,
+  // discard Disc of Itzamna: Automatically evade that enemy or deal it 2
+  // damage."
+  if (!hasTrait(c, "Elite") && !immune(c))
+    ordered(
+      s,
+      "Choose Disc of Itzamna order",
+      survivors(s)
+        .filter((p) => p.location === target)
+        .flatMap((p) =>
+          p.assets
+            .filter((a) => a.code === "60207")
+            .slice(0, 1)
+            .map((a) =>
+              group(`Disc of Itzamna · ${card(p.code).name}`, [
+                eff("disc", { actor: p.code, id: a.id, target: e.id }),
+              ]),
+            ),
+        ),
+      s.leadInvestigator,
+    );
   // Hunting Dog: "When an enemy enters play, exhaust Hunting Dog: Move once
   // toward that enemy's location."
   ordered(
@@ -2960,12 +3051,24 @@ function drain(s: GameState) {
             "60453",
             "60454",
             "60104",
+            "60204",
           ].includes(c.code)
         ) {
           removeHand(s, c.id, false);
           s.player.threats.push(c.code);
           log(s, `Revelation: ${card(c.code).name}.`, "bad");
           if (card(c.code).slot) front(s, eff("checkSlots", { code: c.code }));
+        } else if (c.code === "60203") {
+          // Thrice-Damned Curiosity: "For every 3 cards in your hand: Take 1
+          // damage."
+          removeHand(s, c.id);
+          const n = Math.floor(s.player.hand.length / 3);
+          log(s, `Revelation: Thrice-Damned Curiosity · ${n} damage.`, "bad");
+          if (n) front(s, eff("damage", { damage: n, source: "60203" }));
+        } else if (c.code === "60215" && ownTurn(s)) {
+          // Cryptic Writings: "After you draw Cryptic Writings during your
+          // turn: Play it."
+          front(s, eff("crypticOffer", { id: c.id }));
         } else if (c.code === C(101)) {
           removeHand(s, c.id);
           log(
@@ -5985,6 +6088,174 @@ function drain(s: GameState) {
         );
         break;
       }
+      case "harvey": {
+        const who = party(s).find((p) => p.code === e.target);
+        if (s.player.flags.harvey || !who) break;
+        choice(
+          s,
+          "Harvey Walters",
+          `${card(who.code).name} drew. Let them draw 1 more card? (Limit once per round.)`,
+          [
+            option("draw", "Draw 1 more card", [
+              eff("flag", { source: "harvey" }),
+              eff("drawOne", { actor: who.code, amount: 1 }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "vault": {
+        const a = asset(s, e.id);
+        if (!a || a.exhausted) break;
+        const here = survivors(s).filter(
+          (p) => p.location === s.player.location,
+        );
+        choice(
+          s,
+          "Vault of Knowledge",
+          "Exhaust Vault of Knowledge: an investigator at your location draws 1 card.",
+          [
+            ...here.map((p) =>
+              option(p.code, `${card(p.code).name} draws 1 card`, [
+                eff("exhaust", { id: a.id }),
+                eff("drawOne", { actor: p.code, amount: 1 }),
+              ]),
+            ),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "whitton": {
+        const a = asset(s, e.id);
+        if (!a || a.exhausted) break;
+        choice(
+          s,
+          "Whitton Greene",
+          "Exhaust Whitton Greene to search the top 6 cards of your deck for a Tome or Relic asset?",
+          [
+            option("search", "Exhaust · search", [
+              eff("exhaust", { id: a.id }),
+              eff("searchFind", {
+                code: "60213",
+                data: { trait: "Tome|Relic", type: "asset", draw: true },
+              }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "disc": {
+        const a = asset(s, e.id);
+        const en = activeEnemy(s, e.target);
+        if (!a || !en) break;
+        choice(
+          s,
+          "Disc of Itzamna",
+          `${card(en.code).name} spawns at your location. Discard Disc of Itzamna to evade it or deal it 2 damage?`,
+          [
+            option("evade", "Discard · evade it", [
+              eff("discardAsset", { id: a.id }),
+              eff("evadeEnemy", { id: en.id }),
+            ]),
+            option("damage", "Discard · deal it 2 damage", [
+              eff("discardAsset", { id: a.id }),
+              eff("enemyDamage", { id: en.id, amount: 2 }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "obsessive": {
+        e.code = "60204";
+        const list = discardable(s);
+        if (!list.length) break;
+        const c = list[Math.floor(random(s) * list.length)];
+        log(
+          s,
+          `Obsessive: ${card(s.player.code).name} discards ${card(c.code).name} at random.`,
+          "bad",
+        );
+        removeHand(s, c.id);
+        break;
+      }
+      case "crypticOffer": {
+        const c = handCard(s, e.id);
+        if (!c) break;
+        choice(
+          s,
+          "Cryptic Writings",
+          "You drew Cryptic Writings during your turn. Play it for free to gain 2 resources?",
+          [
+            option("play", "Play it · gain 2 resources", [
+              eff("payEvent", { id: c.id, amount: 0 }),
+              eff("gain", { amount: 2 }),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Keep it in hand", []),
+          ],
+        );
+        break;
+      }
+      case "encyTarget": {
+        // Encyclopedia: "Choose an investigator at your location. That
+        // investigator gets +2 to a skill of your choice until the end of
+        // the phase."
+        const here = survivors(s).filter(
+          (p) => p.location === s.player.location,
+        );
+        choice(
+          s,
+          "Encyclopedia",
+          "Choose an investigator and a skill: +2 until the end of the phase.",
+          here.flatMap((p) =>
+            (["willpower", "intellect", "combat", "agility"] as Skill[]).map(
+              (skill) =>
+                option(
+                  `${p.code}:${skill}`,
+                  `${card(p.code).name} · +2 ${skill}`,
+                  [eff("encyBoost", { target: p.code, title: skill })],
+                ),
+            ),
+          ),
+        );
+        break;
+      }
+      case "encyBoost": {
+        const p = party(s).find((x) => x.code === e.target);
+        if (!p) break;
+        const key = `ency_${e.title}_${s.phase}`;
+        p.flags[key] = Number(p.flags[key] || 0) + 2;
+        log(
+          s,
+          `Encyclopedia: ${card(p.code).name} gets +2 ${e.title} until the end of the phase.`,
+          "good",
+        );
+        break;
+      }
+      case "tomeTranslate": {
+        // Forbidden Tome: "if you have 10 or more cards in your hand and
+        // there are no secrets on Forbidden Tome, you may discard it to
+        // record in your Campaign Log that 'you have translated the tome.'"
+        const a = asset(s, e.id);
+        if (!a || a.uses > 0 || s.player.hand.length < 10) break;
+        choice(
+          s,
+          "Forbidden Tome",
+          "Discard Forbidden Tome to record that you have translated the tome?",
+          [
+            option("record", "Discard · translate the tome", [
+              eff("discardAsset", { id: a.id }),
+              eff("flag", { source: "game_translatedTome" }),
+            ]),
+            option("skip", "Keep it", []),
+          ],
+        );
+        break;
+      }
       case "ringBoost": {
         e.code = "60360";
         const ring = asset(s, e.id);
@@ -6385,6 +6656,7 @@ function drain(s: GameState) {
         break;
       case "searchFind": {
         const trait = String(e.data?.trait),
+          traits = trait.split("|"),
           type = e.data?.type as string | undefined,
           drawn = !!e.data?.draw;
         const top = Number(e.data?.top || 6);
@@ -6392,10 +6664,10 @@ function drain(s: GameState) {
           .slice(0, top)
           .filter(
             (c) =>
-              hasTrait(c.code, trait) &&
+              traits.some((x) => hasTrait(c.code, x)) &&
               (!type || card(c.code).type_code === type),
           );
-        const label = `${trait} ${type || "card"}`;
+        const label = `${traits.join(" or ")} ${type || "card"}`;
         if (found.length)
           choice(
             s,
@@ -7073,7 +7345,10 @@ function makeRoom(
   const tomes = [...conflicts.map((a) => a.code), ...(incoming ? [code] : [])]
     .filter((c) => hasTrait(c, "Tome"))
     .reduce((n, c) => n + occupied(c), 0);
-  const archivists = s.player.assets.filter((a) => a.code === "60260").length;
+  // Arcane Enlightenment gives the same extra Tome hand slot.
+  const archivists = s.player.assets.filter((a) =>
+    ["60260", "60205"].includes(a.code),
+  ).length;
   const cap =
     slot === "Hand"
       ? 2 + Math.min(archivists, tomes)
@@ -7120,7 +7395,7 @@ function equip(s: GameState, id: string, extraUses = 0) {
       : `Played ${def.name}.`,
     "good",
   );
-  if (c.code === C(32))
+  if (c.code === C(32) || c.code === "60212")
     front(s, eff("optionalDraw", { title: "Laboratory Assistant", amount: 2 }));
   if (c.code === "60159") front(s, eff("vestSearch"));
   if (c.code === "60258") front(s, eff("studentHeal"));
@@ -7500,6 +7775,32 @@ function perform(s: GameState, e: Effect) {
         eff("damage", { damage: 1, source: "60456" }),
         eff("gain", { amount: 2 }),
       );
+      break;
+    }
+    case "encyclopedia":
+    case "feedMind":
+    case "forbiddenTome": {
+      const a = asset(s, target);
+      if (!a) break;
+      a.exhausted = true;
+      useSupply(s, a);
+      if (e.title === "encyclopedia") front(s, eff("encyTarget"));
+      else if (e.title === "feedMind")
+        testStart(
+          s,
+          "ability",
+          "intellect",
+          1,
+          "Feed the Mind",
+          undefined,
+          a.id,
+        );
+      else
+        front(
+          s,
+          eff("drawOne", { amount: 1 }),
+          eff("tomeTranslate", { id: a.id }),
+        );
       break;
     }
     case "relentless": {
@@ -7929,6 +8230,70 @@ function perform(s: GameState, e: Effect) {
             }),
           );
           break;
+        case "60214":
+          // Burning the Midnight Oil: "Investigate. When this action begins,
+          // gain 2 resources."
+          s.player.resources += 2;
+          log(s, "Burning the Midnight Oil: gain 2 resources.", "good");
+          testStart(
+            s,
+            "investigate",
+            "intellect",
+            Math.max(
+              0,
+              (card(s.player.location).shroud || 0) - location(s).reduction,
+            ),
+            "Burning the Midnight Oil",
+            s.player.location,
+            "60214",
+          );
+          break;
+        case "60215":
+          s.player.resources += 2;
+          log(s, "Cryptic Writings: gain 2 resources.", "good");
+          break;
+        case "60216":
+          discover(s, 2);
+          break;
+        case "60217": {
+          // Occult Invocation: "As an additional cost to play Occult
+          // Invocation, discard up to 2 cards from your hand."
+          const most = Math.min(2, discardable(s).length);
+          const fight = (n: number) => [
+            ...(n
+              ? [
+                  eff("discardChoice", {
+                    amount: n,
+                    title: "Occult Invocation",
+                  }),
+                ]
+              : []),
+            eff("chooseFightTarget", {
+              source: "60217",
+              skill: "intellect",
+              amount: n,
+              data: { extra: n },
+            }),
+          ];
+          if (!most) front(s, ...fight(0));
+          else
+            choice(
+              s,
+              "Occult Invocation",
+              "Discard up to 2 cards: +1 intellect and +1 damage for each.",
+              Array.from({ length: most + 1 }, (_, n) =>
+                option(
+                  String(n),
+                  n ? `Discard ${n}` : "Discard none",
+                  fight(n),
+                ),
+              ),
+            );
+          break;
+        }
+        case "60218":
+          draw(s, 3);
+          break;
         case "60111":
           // Clean Them Out: "Fight. When this action begins, gain 2
           // resources."
@@ -8254,6 +8619,17 @@ export function canAct(
     if (kind === "bowl" && a.uses <= 0)
       return "Offering Bowl has no offerings.";
   }
+  if (["encyclopedia", "feedMind", "forbiddenTome"].includes(kind)) {
+    const a = asset(s, target);
+    const code = {
+      encyclopedia: "60208",
+      feedMind: "60209",
+      forbiddenTome: "60210",
+    }[kind];
+    if (!a || a.code !== code) return "Choose the card you control.";
+    if (a.exhausted) return `${card(a.code).name} is exhausted.`;
+    if (a.uses <= 0) return `${card(a.code).name} has no secrets left.`;
+  }
   if (kind === "relentless") {
     const a = asset(s, target);
     if (!a || a.code !== "60109") return "Choose your Relentless.";
@@ -8509,7 +8885,7 @@ export function canPlay(s: GameState, id: string): string | null {
     return "This event will be offered automatically at its reaction window.";
   if (!["asset", "event"].includes(def.type_code))
     return "This card cannot be played.";
-  if (s.player.resources + eventSupplies(s, c.code) < playCost(c.code))
+  if (s.player.resources + eventSupplies(s, c.code) < playCost(c.code, s))
     return "Not enough resources.";
   const fast = def.text?.startsWith("Fast.");
   if (inWindow && (!fast || (!ownTurn(s) && !ANY_WINDOW_EVENTS.has(c.code))))
@@ -8574,8 +8950,12 @@ export function canPlay(s: GameState, id: string): string | null {
     return TRAPS.has(c.code)
       ? "Limit 1 Trap per location."
       : "Limit 1 Hidden Shelter per location.";
+  if (c.code === "60218" && location(s).clues === 0)
+    return "Play only if there is a clue on your location.";
+  if (c.code === "60216" && location(s).clues === 0)
+    return "No clue on your location.";
   if (
-    ["60111", "60116", "60117"].includes(c.code) &&
+    ["60111", "60116", "60117", "60217"].includes(c.code) &&
     !eventFightTargets(s).length
   )
     return "No enemy at your location to attack.";
@@ -8841,8 +9221,8 @@ function resolve(s: GameState) {
         const a = asset(s, t.source);
         const tool = a && TOOLS[a.code];
         const extra =
-          committed.filter((c) => [C(39), "60267"].includes(c.code)).length +
-          (tool?.ability === "fingerprint" ? 1 : 0);
+          committed.filter((c) => [C(39), "60267", "60219"].includes(c.code))
+            .length + (tool?.ability === "fingerprint" ? 1 : 0);
         // Glassing may discover 1 additional clue by discarding itself.
         if (attachmentAt(s, t.source)?.a.code === "60563")
           effects.push(
@@ -8857,6 +9237,13 @@ function resolve(s: GameState) {
             eff("discover", { amount: 1 + extra, target: t.target }),
           );
         reactions.push(group("Joe Diamond · draw a card", [eff("joe")]));
+        // Vault of Knowledge: "After you successfully investigate, exhaust
+        // Vault of Knowledge and choose an investigator at your location:
+        // That investigator draws 1 card."
+        for (const v of s.player.assets.filter((x) => x.code === "60202"))
+          reactions.push(
+            group("Vault of Knowledge · a card", [eff("vault", { id: v.id })]),
+          );
         const dorothy = has(s, C(30));
         if (dorothy && (t.margin === 1 || t.margin === 3))
           reactions.push(
@@ -9005,6 +9392,10 @@ function resolve(s: GameState) {
       case "ability":
         if (asset(s, t.source)?.code === "60252")
           effects.push(eff("psychHeal"));
+        // Feed the Mind: "For each point you succeed by (to a maximum of 3),
+        // draw 1 card."
+        if (asset(s, t.source)?.code === "60209" && (t.margin || 0) > 0)
+          effects.push(eff("drawOne", { amount: Math.min(3, t.margin || 0) }));
         break;
     }
     // Establish Motive: "the performing investigator searches the top 6 cards
@@ -9165,6 +9556,9 @@ function resolve(s: GameState) {
       );
     }
   }
+  // Harvey Walters's elder sign: "+1. Draw 1 card."
+  if (t.tokens.includes("elder_sign") && s.player.code === "60201")
+    results.push(group("Harvey’s elder sign · draw 1 card", [eff("draw")]));
   // Nathaniel Cho's elder sign: "If this skill test is successful during an
   // attack, return an event from your discard pile to your hand."
   if (
@@ -9406,6 +9800,9 @@ function beginTurn(s: GameState) {
   s.player.turnStarted = true;
   for (const p of party(s)) delete p.flags.woundedMove;
   s.turnInvestigator = s.player.code;
+  // Obsessive: "Forced - When your turn begins: Discard 1 non-weakness card
+  // at random from your hand."
+  if (s.player.threats.includes("60204")) front(s, eff("obsessive"));
   const a = has(s, C(72));
   if (a && (a.damage || a.horror)) front(s, eff("aleks", { id: a.id }));
 }
@@ -9909,6 +10306,7 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60114",
           "60116",
           "60117",
+          "60217",
         ].includes(c.code),
       !fast,
       // Miguel's additional action is still an action: it provokes.
@@ -9954,6 +10352,9 @@ function reduceCore(state: GameState, action: Action): GameState {
         "guinee",
         "loner",
         "relentless",
+        "encyclopedia",
+        "feedMind",
+        "forbiddenTome",
       ].includes(action.kind)
     )
       return state;

@@ -32,9 +32,14 @@
       "code": "60101",
       "product": "nat",
       "deck": "Nathaniel Cho Starter Deck"
+    },
+    {
+      "code": "60201",
+      "product": "har",
+      "deck": "Harvey Walters Starter Deck"
     }
   ],
-  "count": 116,
-  "sha256": "202355eead0bc1edfe011d0f0854416d2d3bc6339ee946ab561d0922e9a2ceae",
+  "count": 135,
+  "sha256": "967d15d8a6b4e960124ae27e01feab7c37eb386486a394659915366cbb1ce091",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }
