@@ -65,6 +65,22 @@ secret is spent.
 - **Autopsy Report.** X is the printed health; a "per investigator" health
   counts once.
 
+## Independent review
+
+A second reader compared every card with the engine, probed the edge cases
+(the horror cost defeating Carolyn, immune and aloof enemies, attacks of
+opportunity, Typewriter on every Tome, Autopsy Report after a companion's
+kill) and played 400 bot games with a fully upgraded Carolyn. It found:
+
+- Words of Bast asked the same question twice in a row while repeated
+  encounter cards were put back, which the engine refused as a choice that
+  changed nothing. Each step now names its position and the cards already
+  placed; a regression test covers it.
+- Each ordering step offered encounter card codes, so it could not be undone.
+  The choices now have their own ids.
+- Autopsy Report was missing from the engine's lists of reactions on assets.
+- The Scroll and Occult Records buttons now count the Typewriter's secrets.
+
 ## Verification
 
 `tests/carolyn-upgrades.test.ts` quotes each card. The bots buy upgrades in

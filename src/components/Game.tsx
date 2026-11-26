@@ -42,6 +42,7 @@ import {
 import {
   availableConnections,
   canAct,
+  tomeSecrets,
   canPlay,
   fastOptions,
   commitValue,
@@ -862,9 +863,9 @@ export function Game({
                 const label = {
                   "60252":
                     "Experimental Psychology · test intellect (2) to heal 1 horror · 1 action",
-                  "60259": `Scroll of the Pharaohs · deal 1 horror · ${x.uses} secrets · 1 action`,
-                  "60256": `Occult Records · heal 2 horror · ${x.uses} secrets · Fast`,
-                  "60279": `Words of Bast · 1 horror, 1 or 2 secrets: search the encounter deck · ${x.uses} secrets · 1 action`,
+                  "60259": `Scroll of the Pharaohs · deal 1 horror · ${tomeSecrets(s, x)} secrets · 1 action`,
+                  "60256": `Occult Records · heal 2 horror · ${tomeSecrets(s, x)} secrets · Fast`,
+                  "60279": `Words of Bast · 1 horror, 1 or 2 secrets: search the encounter deck · ${tomeSecrets(s, x)} secrets · 1 action`,
                   "60270": "Magnifying Glass · return it to your hand · Fast",
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);

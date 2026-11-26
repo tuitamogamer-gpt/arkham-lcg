@@ -720,7 +720,7 @@ function asset(s: GameState, id?: string) {
 const typewriter = (s: GameState) =>
   s.player.assets.find((a) => a.code === "60272" && a.uses > 0);
 /** Uses an asset can spend: its own, and for a Tome the Typewriter's secrets. */
-function tomeSecrets(s: GameState, a: Asset) {
+export function tomeSecrets(s: GameState, a: Asset) {
   const extra =
     usesKind(a.code) === "secrets" && hasTrait(a.code, "Tome")
       ? s.player.assets
@@ -754,11 +754,6 @@ const hypnoTargets = (s: GameState) =>
       en.location === s.player.location &&
       !card(en.code).traits?.includes("Elite") &&
       !immune(en.code),
-  );
-/** Words of Ra attacks like an asset: any enemy here that may be attacked. */
-const raTargets = (s: GameState) =>
-  s.enemies.filter(
-    (en) => en.location === s.player.location && (!en.aloof || en.engaged),
   );
 /** Investigators and Ally assets at the active investigator's location with
  * damage that can be healed. Called to Guinée: "You cannot heal damage." */
@@ -1362,6 +1357,7 @@ const mayParticipate = (s: GameState, actor: string) =>
   !s.peril || s.peril === actor;
 const ASSET_REACTIONS = new Set([
   "dorothy",
+  "autopsy",
   "assetReward",
   "covert",
   "logan",
@@ -1378,6 +1374,7 @@ const ASSET_REACTIONS = new Set([
 ]);
 const REACTIONS = new Set([
   "daniela",
+  "autopsy",
   "dexter",
   "jim",
   "cloak",
@@ -8493,11 +8490,14 @@ function drain(s: GameState) {
         choice(
           s,
           "Words of Bast",
-          `Return the cards to the top of the encounter deck. Choose the ${placed.length ? "next card" : "card on top"}.`,
+          // The position is part of the question, so that two steps with
+          // the same cards left never read alike. The ids are not bare card
+          // codes: the cards were already revealed, so a step can be undone.
+          `Return the cards to the top of the encounter deck: choose card ${placed.length + 1} of ${placed.length + rest.length} from the top.${placed.length ? ` Already placed: ${placed.map((c) => card(c).name).join(", ")}.` : ""}`,
           [...new Set(rest)].map((c) => {
             const left = [...rest];
             left.splice(left.indexOf(c), 1);
-            return option(c, card(c).name, [
+            return option(`place-${c}`, card(c).name, [
               eff("bastOrder", {
                 data: { rest: left, placed: [...placed, c] },
               }),

@@ -338,7 +338,10 @@ test("Words of Bast: 1 horror and 2 secrets reveal 6 encounter cards, discard 1 
   s = choose(s, C(122));
   assert.ok(s.encounterDiscard.includes(C(122)));
   // Five cards to return: the first one chosen ends on top.
-  for (const c of [C(127), C(126), C(124), C(123)]) s = choose(s, c);
+  for (const c of [C(127), C(126), C(124), C(123)]) {
+    assert.match(s.decision!.description, /choose card \d of 5/);
+    s = choose(s, `place-${c}`);
+  }
   assert.deepEqual(s.encounterDeck, [
     C(127),
     C(126),
@@ -419,4 +422,27 @@ test("a Hypnotized weakness enemy goes back to its owner's deck", () => {
   s = finishTest(s);
   assert.ok(!foe(s, hybrid));
   assert.ok(s.player.deck.some((c) => c.id === hybrid.id));
+});
+
+test("Words of Bast orders repeated encounter cards without a repeated question", () => {
+  // Review finding: two steps with the same cards left read alike and were
+  // refused as a choice that changed nothing.
+  let s = ready();
+  const scroll = equip(s, BAST);
+  s.encounterDeck = [C(121), C(123), C(123), C(122), C(124), C(126), C(127)];
+  s = step(s, { type: "act", kind: "bast", target: scroll.id });
+  s = choose(s, "two");
+  s = choose(s, C(121));
+  for (const c of [C(126), C(123), C(123), C(122)]) {
+    s = choose(s, `place-${c}`);
+    assert.ok(!s.error, s.error || "");
+  }
+  assert.deepEqual(s.encounterDeck, [
+    C(126),
+    C(123),
+    C(123),
+    C(122),
+    C(124),
+    C(127),
+  ]);
 });

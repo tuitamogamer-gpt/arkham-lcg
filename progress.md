@@ -262,7 +262,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Original Machinations API transaction adapter and real native token helpers authored; native story/era/transport work and compile tests remain in progress. Added independent per-era printed difficulty selections. These modes remain gated by verified executable manifests.
 - Build disk reached ENOSPC; removed only verified superseded task test binary/metadata backup/download archive, preserving all objects/dependencies, signed Bark runtime and private DB. Rules service cleanly stopped during compiler disk recovery; future launcher caps API RTS nursery/threads. No user files or save data removed.
 
-
 ## Seven-hour import session closure — 3 October 2026
 
 - Deadline: 06:50 Europe/Sarajevo; closing heartbeat arrived 07:04. Automation `arkham-puni-scripted-importi-sedam-sati` is verified PAUSED. No new implementation/build started after the deadline.
@@ -368,7 +367,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Verification: **605/605** TypeScript tests and production/PWA build pass. Production Chromium first-turn/mobile smoke and tutorial/party/import regressions pass; **13** milestone and **8** offline checks pass. The new **8-case** quality browser suite passes with no unexpected page errors, covering navigation, recovered saves, deletion/autosave/record quota failure, successful retry/export, 320/390px home layouts and intentionally missing optional modules. Focused archive checks cover sorting, paging, product return/reset and spoiler resealing at 320/390/768/1365px. Added the quality browser suite to CI; evidence is ignored under `output/quality-pass/` and existing browser evidence directories.
 - This pass changes the browser client and synchronization controls; no native runtime build, native campaign certification, or production deployment is claimed. Concurrent editing of one Core save across tabs remains an existing limitation outside this pass.
 
-
 ## Verified October references and optional Fish Audio — 22 October 2026
 
 - Continued from browser-first `a44248c`: the default game still runs directly in the browser, with native expansion UI retained only behind its explicit developer flag. Earlier Drowned City/Core native correction batches were already present and were not repeated or re-certified.
@@ -379,7 +377,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Final local verification passes **657/657** unit tests, TypeScript and normal production/PWA build. Independent audio lifecycle and catalog/source reviews are green. Actual first-turn and browser-first/mobile checks pass. Production script inspection finds neither Fish generation URLs nor the disabled companion connection journey; the fixed Core pair and local audio bytes match their verified inputs. Browser and publication evidence is retained under ignored `output/import-fish-2026-10-22/`, `output/fish-audio/` and the existing browser-check directories.
 - Final focused browser acceptance passes **six** reference/archive checks and **ten** real Web Audio/PWA checks: actual decoded MP3 playback, motion Off, immediate volume/mute, delayed fetch plus legitimate resource-action Undo, canceled/failed loading, rejected autoplay without queued replay, table departure, 320/390px settings, exact offline audio bytes and silent reload. Controlled Core save payloads remain identical. The earlier unsuccessful harness attempts are retained; their locator/cache-key corrections did not change gameplay or loosen error classification. The audio regression suite is included in CI.
 
-
 ## Drowned City Vault and Frieze rules continuation — 25 October 2026
 
 - Checked the catalog source: its head is still `5f633d3afaaa924d7ff4672ed0af43d50794420f`. Continued the documented native backlog with **Ancient Vault O/N** and **Eroded Frieze**, rather than counting a date-only catalog refresh as an import. All 6,109 definitions / 116 products, the fixed Core pair, support-map evidence and three Fish audio assets remain byte-identical.
@@ -388,7 +385,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Added clear native cost descriptions to Chronicle and the retained Vue frontend. Four new protocol tests bring the web suite to **661/661**; TypeScript, production/PWA build and actual desktop/mobile first-turn checks pass. The upstream frontend builds and passes 13 actual decoder/formatter checks. Its three existing full `vue-tsc` errors match an isolated baseline exactly and remain documented.
 - Actual cold Linux compilation completed the **8,308-object** engine/API graph; the final unfiltered native driver passes **531 examples, zero failures**, preserving all 476 previous examples and adding 55. Source and release audits bind the actual executable, all four extension hashes, driver and test executable. Earlier failed attempts are retained; no native package was installed or Mac build claimed. Details and hashes: [Vault and Frieze continuation](docs/import-vault-frieze-2026-10-25.md).
 - The browser game remains Spreading Flames. Slitherer in Darkness's fallback after a prevented/canceled attack, broader native campaign completion and further independent browser scenarios remain future work.
-
 
 ## Catalog import and game audit — 21 November 2026
 
@@ -400,7 +396,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Verification: **678/678** tests (661 before), TypeScript and the production/PWA build. All ten CI browser suites pass against the production build, including the repaired and extended `catalog-browser-check`, now in CI. The invariants live in `tests/invariants.ts` and run in `tests/fuzz.test.ts`; `npm run soak` replays the audit with random, goal-seeking and late-start bots. On the finished engine they held for 3,600 games and 900,389 steps, nine of them won. Eleven older non-CI browser scripts were compared against the previous `main` on a dev server: only `pacing` passed there; `pacing` and `improvements` pass now and the rest fail as before, so they are documented as historical rather than repaired.
 - The browser game remains Spreading Flames with five starters. Traces to Nowhere and the other imported scenarios are browsable, not playable. No native extension, executable or saved investigation is changed.
 
-
 ## Play a whole class — 21 November 2026
 
 - User asked for a setup option to control every character of one faction, and for the work to go to `main`. The game's word for a faction is class. Only the five 2026 core investigators are playable and each has a different class, so "every character of a class" is read from the investigator cards: the investigator of that class, plus the one whose Deckbuilding Options take its cards (level 0–2). That is two investigators per class, and both really hold that class's cards in their starter decks.
@@ -408,7 +403,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Catalog-only investigators stay out: they have no scripted deck, so a class cannot seat them. The table still takes one to three investigators.
 - Verification: **684/684** tests (678 before), TypeScript and the production/PWA build. Six new tests in `tests/class-team.test.ts` pin the five teams, their starter-deck cards, a legal game start for each, and the access rule against Roland Banks, Zoey Samaras, Carolyn Fern and Mandy Thompson. `scripts/browser-first-check.mjs` now clicks the choice in the production build: seats, lead, note, a hand-made change, 390px and 320px, and the party that enters Spreading Flames. All ten CI browser suites pass.
 - `catalog-browser-check`, added to CI earlier the same day, read the saved game before the asynchronous autosave had landed: it failed two of four local runs. It now waits for the table and for the save, and passed eight of eight.
-
 
 ## Tommy Muldoon, the sixth investigator — 25 November 2026
 
@@ -421,7 +415,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Verification: **717/717** tests (684 before), TypeScript and the production/PWA build. 33 new rules tests quote each card. All ten CI browser suites pass against the production build; the selection suite seats the Guardian team of three and starts the scenario on a phone, and the review suite plays Tommy's action and Iron Sights with real clicks. Bots under the invariants, with Tommy alone, in pairs and in the Guardian team: 3,325 games and 942,855 steps before the review and 950 games and 265,630 steps on the corrected engine, with no finding; a coverage count over 250 further games reached every card of his deck.
 - Not done: the pack's thirteen upgrade cards, and the other four Chapter Two investigator decks (Carolyn Fern, André Patel, Marie Lambeau, Miguel de la Cruz), 71 new cards between them. Aloof and alert are not modelled because no enemy in Spreading Flames has them.
 
-
 ## Carolyn Fern, the seventh investigator — 25 November 2026
 
 - User said to continue after Tommy Muldoon went to production. Next in line was the Seeker: **Carolyn Fern** (60251) is playable with her released 33-card deck, 17 new scripts plus the Deduction reprint. The Seeker class team is now Joe Diamond, Carolyn Fern and Trish Scarborough. Card by card: [Carolyn Fern](docs/carolyn-fern-2026-11-25.md).
@@ -429,7 +422,6 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review found four defects, all corrected with a test (healing reactions before the rest of an effect, Occult Records with nobody hurt, a second Archivist costing a Tome, Literary Analysis chosen by the wrong investigator); one ambiguous Scroll/Archivist ordering is documented.
 - Verification: **739/739** tests, TypeScript and the production build; all ten CI browser suites passed before the review fixes and the three affected ones after; bots 2,990 games and 909,354 steps with no finding.
 - Still open: André Patel (Rogue), Marie Lambeau (Mystic) and Miguel de la Cruz (Survivor), and the packs' upgrade cards.
-
 
 ## André Patel, the eighth investigator — 25 November 2026
 
@@ -483,3 +475,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Independent reviews found six defects in Jacqueline's deck (Ineffable Truth without a button, Nihilism triggers, Defiance under Dark Future, a teammate's Scrying Mirror, Dark Prophecy and her elder sign, duplicate symbols) and seven in Stella's (weaknesses staying in hand, Granny Orne's margin and heal, retaliate through Neither Rain nor Snow, A Test of Will flags and ordering, Grit Your Teeth stacking); all corrected with tests.
 - Verification: **936/936** tests, TypeScript and the production build; the standard CI browser suites; bots more than 5,000 games over the two.
 - Not scripted: upgrade cards (Spreading Flames has no deck upgrades) and investigators without a starter deck in the catalog.
+
+## Experience and upgrade cards: Tommy Muldoon and Carolyn Fern — 26 November 2026
+
+- User asked to continue the import and chose experience and upgrade cards. After Spreading Flames each investigator spends the experience they earned on their own pack's upgrade cards, and the next game is played with those decks. Researched cards wait for their campaign log entry. Details: [Experience and upgrade cards](docs/experience-upgrades-2026-11-26.md).
+- Scripted so far: Tommy Muldoon's 13 upgrade cards and Carolyn Fern's 13, among them Typewriter, Autopsy Report and the three Researched Scrolls of the Pharaohs.
+- An independent review of Carolyn's cards found a repeated question while Words of Bast puts cards back, ordering steps that could not be undone and Autopsy Report missing from the asset reactions; all corrected.
+- Verification: **967/967** tests, TypeScript; bots 500 games after the change and 400 more in the review.
+- Next: the upgrade cards of the other ten investigator packs.
