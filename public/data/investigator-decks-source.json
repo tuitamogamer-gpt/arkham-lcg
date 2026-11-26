@@ -22,9 +22,14 @@
       "code": "60451",
       "product": "mar",
       "deck": "Marie Lambeau Starter Deck"
+    },
+    {
+      "code": "60551",
+      "product": "mig",
+      "deck": "Miguel de la Cruz Starter Deck"
     }
   ],
-  "count": 78,
-  "sha256": "18ae2dcaedaeea6aafc9be6747168251b974f56445006a3507d2b1bdb6718b22",
+  "count": 97,
+  "sha256": "e2f64ae3da2e08858cd5c65e5fbab2c38eb5c75c4863dd75e8d18adc5a7e4aff",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

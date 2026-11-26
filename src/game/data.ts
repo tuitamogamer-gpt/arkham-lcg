@@ -93,6 +93,18 @@ export const MARIE_DECK = [
     c,
   ]),
 ];
+// Miguel de la Cruz's released deck: Miguel's Knapsack, his signature
+// weakness Feline Hybrid, the supplied basic weakness Blood Drinker, then two
+// copies of each of the fifteen level 0 cards.
+export const MIGUEL_DECK = [
+  "60552",
+  "60553",
+  "60554",
+  ...Array.from({ length: 15 }, (_, i) => String(60555 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -105,6 +117,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60251": CAROLYN_DECK,
     "60351": ANDRE_DECK,
     "60451": MARIE_DECK,
+    "60551": MIGUEL_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -117,6 +130,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "60251",
   "60351",
   "60451",
+  "60551",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

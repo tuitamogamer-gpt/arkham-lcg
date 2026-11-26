@@ -538,6 +538,23 @@
   border-radius: 5px 5px 12px 12px;
   box-shadow: 1px 3px 6px #0006;
 }
+/* Miguel de la Cruz's Traps and Hidden Shelter attached to a location. */
+.table-attachment {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 32px;
+  font: 700 13px/1 var(--font-reading);
+  color: #f3e7c6;
+  background: #3f5a35;
+  border: 1px solid #a6c08a;
+  border-radius: 4px;
+  box-shadow: 1px 3px 6px #0006;
+}
+.table-attachment.spent {
+  opacity: 0.55;
+  transform: rotate(90deg);
+}
 /* A second attached copy of Fire! is counted on the marker. */
 .table-fire {
   position: relative;

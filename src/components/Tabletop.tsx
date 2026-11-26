@@ -372,6 +372,18 @@ export function LocationTable({
                     {!!l.extraFire && <b>×{1 + l.extraFire}</b>}
                   </span>
                 )}
+                {l.attached?.map((x) => (
+                  <span
+                    key={x.id}
+                    className={`table-attachment ${x.exhausted ? "spent" : ""}`}
+                    data-preview-code={x.code}
+                    tabIndex={0}
+                    title={`${card(x.code).name}${x.exhausted ? " · exhausted" : ""}`}
+                    aria-label={`${card(x.code).name} attached to ${card(l.code).name}${x.exhausted ? ", exhausted" : ""}`}
+                  >
+                    {card(x.code).name.slice(0, 1)}
+                  </span>
+                ))}
               </div>
               <div className="location-pawns">
                 {here.map((p) => (

@@ -55,6 +55,11 @@ export function tableProblems(s: GameState): string[] {
       ...[...p.hand, ...p.deck, ...p.discard, ...p.assets].map((c) => c.code),
       ...p.threats.filter((c) => card(c).subtype_code),
       ...s.enemies.filter((e) => e.owner === p.code).map((e) => e.code),
+      // Miguel de la Cruz's Traps and Hidden Shelter attached to locations.
+      ...s.locations
+        .flatMap((l) => l.attached || [])
+        .filter((a) => a.owner === p.code)
+        .map((a) => a.code),
     ].filter((code) => code !== C(115));
     if (own.sort().join() !== [...STARTER_DECKS[p.code]].sort().join())
       problems.push(`${p.code} no longer owns exactly the starter deck`);
@@ -135,7 +140,10 @@ export function tableProblems(s: GameState): string[] {
       (p) =>
         p.status === "active" &&
         p.location === e.location &&
-        (e.code !== C(9) || p.code === C(7)),
+        // "Prey (X only)": the Black Chamber Operative engages only Trish
+        // and Feline Hybrid only Miguel.
+        (e.code !== C(9) || p.code === C(7)) &&
+        (e.code !== "60553" || p.code === "60551"),
     );
     // An aloof enemy (Pay Your Dues) does not engage of its own accord.
     if (!e.engaged && !e.exhausted && !e.aloof && prey.length)

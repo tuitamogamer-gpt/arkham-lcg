@@ -150,6 +150,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "grandmere",
       "initiate",
       "bowl",
+      "loner",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -416,6 +417,11 @@ const parties = [
   ["60451", "12001"],
   ["12010", "60451", "12013"],
   ["60451", "60351", "60251"],
+  // Miguel de la Cruz alone, in pairs, and in the whole Survivor class team.
+  ["60551"],
+  ["60551", "12001"],
+  ["12013", "60551", "12001"],
+  ["60551", "60451", "60151"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

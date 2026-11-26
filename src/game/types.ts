@@ -100,6 +100,15 @@ export interface Location {
    * copy to Your Friend's Room even when the room is already burning. */
   extraFire?: number;
   reduction: number;
+  /** Player events attached to this location (Miguel de la Cruz's Traps and
+   * Hidden Shelter). Each stays its owner's card. */
+  attached?: Attachment[];
+}
+export interface Attachment {
+  id: string;
+  code: string;
+  owner: string;
+  exhausted: boolean;
 }
 // Effects are serializable commands so pending windows survive save/reload.
 export interface Effect {
@@ -151,6 +160,9 @@ export interface Test {
   variant?: string;
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
   ignoreRetaliate?: boolean;
+  /** The printed and paid bonus the test started with, for "attempt that
+   * skill test again". */
+  initial?: number;
   /** Resources spent on "Watch this!" or charges spent on Torrent of Power,
    * by committed card id. */
   wagers?: Record<string, number>;

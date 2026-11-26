@@ -494,6 +494,15 @@ export function presentEffect(
     lifeHeal: "Consume Life",
     spiritualCharm: "Spiritual Charm",
     healDamage: "Damage healed",
+    trapUse: "Trap sprung",
+    discardAttachment: "Card discarded",
+    elusive: "Elusive enemy",
+    elusiveMove: "Elusive enemy slips away",
+    drinkerHeal: "Blood Drinker heals",
+    retestStart: "Test attempted again",
+    brink: "On the Brink",
+    stalkDraw: "Stalk Prey",
+    knifeGain: "Pocketknife",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
@@ -520,6 +529,7 @@ export function presentEffect(
     initiate: "Arcane Initiate",
     bowl: "Offering Bowl",
     guinee: "Called to Guinée",
+    loner: "Loner",
   };
   let title =
     titles[e.kind] ||

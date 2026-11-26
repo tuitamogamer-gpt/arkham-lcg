@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 274);
+  assert.equal(cards.length, 293);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -28,6 +28,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12179b",
       "12180",
       "12189",
+      // Feline Hybrid and Blood Drinker.
+      "60553",
+      "60554",
     ],
   );
   assert.deepEqual(
@@ -42,6 +45,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12179b",
       "12180",
       "12189",
+      "60554",
     ],
   );
   assert.deepEqual(
@@ -71,6 +75,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60368",
       // Mirror Form.
       "60465",
+      // Decoy Trap, Glassing, Lie in Wait.
+      "60562",
+      "60563",
+      "60566",
     ],
   );
   assert.deepEqual(
@@ -89,11 +97,23 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60369",
       // Blood Curse.
       "60467",
+      // On the Brink.
+      "60569",
     ],
   );
   assert.deepEqual(
     codes((text) => text.includes("Limit 1 per investigator")),
-    ["12048", "12054", "12074", "12125", "12193", "60257", "60357"],
+    [
+      "12048",
+      "12054",
+      "12074",
+      "12125",
+      "12193",
+      "60257",
+      "60357",
+      // Loner.
+      "60557",
+    ],
   );
   assert.deepEqual(
     Object.fromEntries(
@@ -135,6 +155,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60459": 3,
       "60460": 3,
       "60461": 4,
+      // Same Old Thing.
+      "60561": 5,
     },
   );
   for (const c of cards.filter((c) => printedUses(c.code)))
@@ -180,6 +202,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60362",
       // Arcane Initiate.
       "60455",
+      // Daniel Jameson and Hunting Dog.
+      "60555",
+      "60556",
     ],
   );
   assert.deepEqual(
@@ -205,7 +230,19 @@ test("a data refresh cannot silently change the printed keywords and traits the 
   );
   assert.deepEqual(
     codes((_, traits) => /Tool/.test(traits)),
-    ["12002", "12028", "12031", "12034", "12049", "12083", "12088", "60361"],
+    [
+      "12002",
+      "12028",
+      "12031",
+      "12034",
+      "12049",
+      "12083",
+      "12088",
+      "60361",
+      // Old Compass and Pocketknife.
+      "60558",
+      "60559",
+    ],
   );
   assert.deepEqual(
     codes((_, traits) => /Weapon/.test(traits)),
@@ -224,10 +261,11 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60155",
       "60158",
       "60363",
+      "60559",
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 42);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 46);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -250,6 +288,7 @@ test("the table shows the corrected printed wording from the refreshed Core data
     "60251",
     "60351",
     "60451",
+    "60551",
   ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });

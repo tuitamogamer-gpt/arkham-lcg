@@ -88,6 +88,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "grandmere",
       "initiate",
       "bowl",
+      "loner",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -140,6 +141,8 @@ const parties = [
   ["12007", "60351", "12010"],
   ["60451"],
   ["12010", "60451", "12013"],
+  ["60551"],
+  ["12013", "60551", "12001"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 
@@ -202,7 +205,7 @@ test("random legal play never throws, never corrupts saves and never loops on a 
 // soak` runs the same checks over thousands of games with smarter bots.
 test("random legal play conserves every card and never leaves an illegal table", () => {
   let checked = 0;
-  for (let g = 0; g < 36; g++) {
+  for (let g = 0; g < 40; g++) {
     let seed = 31337 + g * 104729;
     const rnd = () => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;

@@ -124,6 +124,21 @@ const DECISION_CARDS: Record<string, string> = {
   "Mirror Form": "60465",
   "Spiritual Charm": "60466",
   "Torrent of Power": "60469",
+  "Miguel’s Knapsack": "60552",
+  "Miguel’s elder sign": "60551",
+  "Daniel Jameson": "60555",
+  "Hunting Dog": "60556",
+  Loner: "60557",
+  "Old Compass": "60558",
+  Pocketknife: "60559",
+  "Rabbit’s Foot": "60560",
+  "Decoy Trap": "60562",
+  Glassing: "60563",
+  "Guerrilla Tactics": "60564",
+  "Hidden Shelter": "60565",
+  "Lie in Wait": "60566",
+  "Stalk Prey": "60567",
+  "Do-or-Die": "60568",
 };
 export function Game({
   game: s,
@@ -500,6 +515,9 @@ export function Game({
                 {s.player.code === "12007" && !s.player.flags.extraEvade
                   ? " + evade"
                   : ""}
+                {s.player.code === "60551" && !s.player.flags.extraEvent
+                  ? " + event"
+                  : ""}
               </small>
             </div>
             <button
@@ -803,12 +821,15 @@ export function Game({
                 );
               })}
             {s.player.assets
-              .filter((x) => ["60452", "60455", "60456"].includes(x.code))
+              .filter((x) =>
+                ["60452", "60455", "60456", "60557"].includes(x.code),
+              )
               .map((x) => {
                 const kind = {
                   "60452": "grandmere",
                   "60455": "initiate",
                   "60456": "bowl",
+                  "60557": "loner",
                 }[x.code]!;
                 const label = {
                   "60452":
@@ -816,6 +837,8 @@ export function Game({
                   "60455":
                     "Arcane Initiate · search the top 3 cards for a Spell · Fast",
                   "60456": `Offering Bowl · take 1 damage, gain 2 resources · ${x.uses} offerings · Fast`,
+                  "60557":
+                    "Loner · move to an empty connecting location · Fast",
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

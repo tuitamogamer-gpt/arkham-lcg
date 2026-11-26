@@ -382,6 +382,16 @@ export function validSave(x: unknown): x is GameState {
           typeof l.active === "boolean" &&
           typeof l.revealed === "boolean" &&
           typeof l.fire === "boolean" &&
+          (l.attached === undefined ||
+            (Array.isArray(l.attached) &&
+              l.attached.every(
+                (a) =>
+                  identifier(a.id) &&
+                  typeof a.code === "string" &&
+                  nativeCardCodes.has(a.code) &&
+                  s.partyOrder.includes(a.owner) &&
+                  typeof a.exhausted === "boolean",
+              ))) &&
           // Extra copies of Fire! exist only on a location that is burning.
           (l.extraFire === undefined ||
             (integer(l.extraFire, 1, 4) && l.fire)),
@@ -482,6 +492,7 @@ export function validSave(x: unknown): x is GameState {
       ]),
       ...s.enemies,
       ...(s.limbo || []),
+      ...s.locations.flatMap((l) => l.attached || []),
     ];
     return (
       new Set(physicalCards.map((c) => c.id)).size === physicalCards.length

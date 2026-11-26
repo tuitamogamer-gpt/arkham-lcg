@@ -30,7 +30,8 @@ export interface WeaponScript {
     | "cosmicFlame"
     | "twin45"
     | "becky"
-    | "cane";
+    | "cane"
+    | "pocketknife";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
 }
@@ -106,7 +107,8 @@ export interface ToolScript {
     | "flashlight"
     | "secondSight"
     | "chronicle"
-    | "lockpicks";
+    | "lockpicks"
+    | "compass";
   cost: string;
   effect: string;
   counter?: string;
@@ -180,6 +182,16 @@ TOOLS["60255"] = {
 // Marie Lambeau's deck reprints the core Cosmic Flame and Second Sight.
 WEAPONS["60459"] = WEAPONS[C(59)];
 TOOLS["60460"] = TOOLS[C(62)];
+// Miguel de la Cruz's deck.
+WEAPONS["60559"] = { skill: "combat", bonus: 1, ability: "pocketknife" };
+TOOLS["60558"] = {
+  skill: "intellect",
+  bonus: 0,
+  ability: "compass",
+  cost: "1 action",
+  effect:
+    "Your location gets -1 shroud. If you fail, you may exhaust Old Compass to attempt the test again.",
+};
 TOOLS["60361"] = {
   skill: "intellect",
   bonus: 0,
@@ -236,6 +248,8 @@ export const STATIC_BONUSES: Record<
   [C(60)]: { willpower: 1 },
   // Marie Lambeau's Bloodstone.
   "60457": { willpower: 1 },
+  // Daniel Jameson.
+  "60555": { agility: 1 },
 };
 
 /** Skill cards whose successful test lets the performing investigator draw. */
@@ -257,6 +271,7 @@ export const DISCARD_WHEN_EMPTY = new Set([
   "60358",
   "60359",
   "60456",
+  "60561",
 ]);
 export const HAND_SIZE_BONUS: Record<string, number> = { [C(32)]: 2 };
 export const usesKind = (code: string): UsesKind | undefined =>
