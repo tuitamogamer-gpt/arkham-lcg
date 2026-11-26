@@ -529,9 +529,14 @@ function timingEligible(s: GameState, g: TimingGroup) {
     case "cigarette":
       return !!a && !a.exhausted;
     case "stella":
-      return p.code === "60501" && !p.flags.stella;
+      return p.code === "60501" && !p.flags.stella && !p.turnEnded;
     case "grimm":
-      return !!a && !a.exhausted && a.uses > 0;
+      return (
+        !!a &&
+        !a.exhausted &&
+        a.uses > 0 &&
+        !!survivors(s).find((x) => x.code === e.target && x.horror > 0)
+      );
     case "grit":
       return p.hand.some((c) => c.code === "60515") && p.resources >= 1;
     case "dumbLuck":
@@ -861,6 +866,7 @@ const guerrillaTargets = (s: GameState) =>
   );
 /** "Attempt that skill test again": the target must still be a legal one. */
 function retestLegal(s: GameState, t: Test) {
+  if (!["fight", "evade", "investigate"].includes(t.kind)) return true;
   if (t.kind === "investigate")
     return t.target === s.player.location || !!attachmentAt(s, t.source);
   const en = activeEnemy(s, t.target);
@@ -1816,8 +1822,7 @@ function testStart(
 ) {
   // Called by the Mists: "Forced - After you initiate a skill test with a
   // difficulty of 4 or higher: Take 1 damage."
-  if (difficulty >= 4 && s.player.threats.includes("60503"))
-    front(s, eff("damage", { damage: 1, source: "60503" }));
+  const mists = difficulty >= 4 && s.player.threats.includes("60503");
   // Experimental Psychology: "That investigator gets +2 skill value to their
   // next skill test this round."
   const boosted = Number(s.player.flags.psych || 0);
@@ -1840,9 +1845,20 @@ function testStart(
     tokens: [],
     modifier: 0,
   };
-  if (s.testInProgress)
+  if (s.testInProgress) {
     (s.queuedTests ||= []).push({ actor: s.player.code, test });
-  else {
+    if (mists) front(s, eff("damage", { damage: 1, source: "60503" }));
+  } else if (mists) {
+    // Called by the Mists: the damage comes as the test begins, before cards
+    // are committed. The test opens right after it.
+    s.testInProgress = true;
+    (s.queuedTests ||= []).unshift({ actor: s.player.code, test });
+    front(
+      s,
+      eff("damage", { damage: 1, source: "60503" }),
+      eff("queuedTest", { actor: "scenario" }),
+    );
+  } else {
     s.testInProgress = true;
     forceArrogance(s, test);
     openWindow(s, {
@@ -3225,6 +3241,8 @@ function drain(s: GameState) {
             "60204",
             "60403",
             "60404",
+            "60503",
+            "60504",
           ].includes(c.code)
         ) {
           removeHand(s, c.id, false);
@@ -3786,8 +3804,13 @@ function drain(s: GameState) {
       case "revelation": {
         // A Test of Will: "Play when an investigator at your location draws a
         // non-weakness treachery card."
+        // Not while another test is resolving (its test would wait), and
+        // only the drawer may answer a Peril card.
         const willers = survivors(s).filter(
           (p) =>
+            !s.testInProgress &&
+            (p.code === s.player.code ||
+              !card(e.code!).text?.includes("Peril")) &&
             p.location === s.player.location &&
             p.resources >= 1 &&
             mayParticipate(s, p.code) &&
@@ -6918,7 +6941,11 @@ function drain(s: GameState) {
       }
       case "stellaFail": {
         const suspended = s.queue.find((q) => q.kind === "resumeTest");
-        if (suspended) (suspended.data!.test as Test).autoFail = true;
+        if (suspended) {
+          const t = suspended.data!.test as Test;
+          t.autoFail = true;
+          t.stellaSign = true;
+        }
         break;
       }
       case "stella":
@@ -6970,8 +6997,7 @@ function drain(s: GameState) {
         a.exhausted = true;
         const t = suspended.data!.test as Test;
         // The test still fails; only the amount changes.
-        t.bonus += e.amount || 0;
-        t.autoFail = true;
+        t.marginShift = (t.marginShift || 0) + (e.amount || 0);
         break;
       }
       case "grimm": {
@@ -7003,8 +7029,10 @@ function drain(s: GameState) {
           [
             option("play", "Play Grit Your Teeth", [
               eff("payEvent", { id: c.id, amount: 1 }),
-              eff("flag", { source: "grit" }),
+              eff("gritAdd"),
               eff("finishLimbo", { data: { ids: [c.id] } }),
+              // Another copy may answer the same failure.
+              eff("grit"),
             ]),
             option("skip", "Decline", []),
           ],
@@ -7030,6 +7058,9 @@ function drain(s: GameState) {
         );
         break;
       }
+      case "gritAdd":
+        s.player.flags.grit = Number(s.player.flags.grit || 0) + 1;
+        break;
       case "toEncounterTop": {
         const en = activeEnemy(s, e.id);
         if (!en) break;
@@ -7096,14 +7127,19 @@ function drain(s: GameState) {
           "willpower",
           3,
           "A Test of Will",
-          undefined,
+          e.code,
           "60513",
         );
-        s.flags[`willTest_${e.code}`] = true;
         break;
       }
-      case "ravenClue":
+      case "derringerAmmo": {
+        const a = asset(s, e.id);
+        if (a) {
+          a.uses++;
+          log(s, ".18 Derringer gets 1 ammo back.");
+        }
         break;
+      }
       case "ringBoost": {
         e.code = "60360";
         const ring = asset(s, e.id);
@@ -10599,13 +10635,9 @@ function resolve(s: GameState) {
           effects.push(eff("drawOne", { amount: Math.min(3, t.margin || 0) }));
         break;
     }
-    if (t.source === "60513")
-      for (const key of Object.keys(s.flags).filter((k) =>
-        k.startsWith("willTest_"),
-      )) {
-        delete s.flags[key];
-        s.flags[`willCanceled_${key.slice(9)}`] = true;
-      }
+    // A Test of Will: its test names the treachery it may cancel.
+    if (t.source === "60513" && t.target)
+      s.flags[`willCanceled_${t.target}`] = true;
     // Establish Motive: "the performing investigator searches the top 6 cards
     // of their deck for an Insight event, draws it, and shuffles their deck."
     for (const c of committed)
@@ -10968,7 +11000,7 @@ function resolve(s: GameState) {
     )
       results.push(
         group(".18 Derringer · 1 ammo back", [
-          eff("addAmmo", { id: derringer.id, amount: 1 }),
+          eff("derringerAmmo", { id: derringer.id }),
         ]),
       );
     // Grit Your Teeth: "Play after you fail a skill test."
@@ -11010,7 +11042,7 @@ function resolve(s: GameState) {
         );
   }
   // Stella Clark chose to fail automatically: "heal 1 damage and 1 horror."
-  if (t.autoFail && s.player.code === "60501")
+  if (t.stellaSign && s.player.code === "60501")
     results.push(
       group("Stella’s elder sign · heal", [
         eff("heal", { damage: 1, horror: 1 }),
@@ -11141,6 +11173,10 @@ function resolve(s: GameState) {
   if (!success && committed.some((c) => c.code === "60502")) {
     effects.length = 0;
     retaliation = undefined;
+    s.queue = s.queue.filter(
+      (q) =>
+        !(q.kind === "attack" && q.source === "retaliate" && q.id === t.target),
+    );
     for (let i = results.length - 1; i >= 0; i--)
       if (/^(Tablet|Elder thing) ·/.test(results[i].label))
         results.splice(i, 1);
@@ -11264,6 +11300,9 @@ function refreshTest(s: GameState) {
   t.margin =
     (failed ? 0 : Math.max(0, testValue(s) + t.modifier)) - t.difficulty;
   t.success = !failed && t.margin >= 0;
+  // Granny Orne: the test still fails, by 1 less or 1 more.
+  if (!t.success && t.marginShift)
+    t.margin = Math.min(0, t.margin + t.marginShift);
 }
 function evadeEnemy(s: GameState, id: string, slippery = false) {
   const en = activeEnemy(s, id);

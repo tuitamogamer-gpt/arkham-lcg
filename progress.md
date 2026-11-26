@@ -475,4 +475,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - User said to continue. **Winifred Habbamock** (60301) is playable with her released 33-card deck; the Rogue team is now Trish Scarborough, André Patel and Winifred Habbamock. Card by card: [Winifred Habbamock](docs/winifred-habbamock-2026-11-26.md).
 - An independent review found Reckless missing from the commit list, Arrogance invalidating saves on queued tests, Daredevil's cards being taken back, Daredevil ignoring own-test restrictions, and smaller issues with Lonnie Ritter, Streetwise and Daring Maneuver; all corrected with tests.
 - Verification: **887/887** tests, TypeScript and the production build; the standard CI browser suites; bots more than 2,500 games.
-- Still open: Jacqueline Fine and Stella Clark.
+- Next: Jacqueline Fine and Stella Clark.
+
+## Jacqueline Fine and Stella Clark: every starter deck playable — 26 November 2026
+
+- User said to continue until done. **Jacqueline Fine** (60401) and **Stella Clark** (60501) are playable with their released decks; the Mystic team is now Dexter Drake, Marie Lambeau and Jacqueline Fine, the Survivor team Isabelle Barnes, Miguel de la Cruz and Stella Clark. All fifteen investigators with a starter deck in the catalog can be played. Card by card: [Jacqueline Fine](docs/jacqueline-fine-2026-11-26.md), [Stella Clark](docs/stella-clark-2026-11-26.md).
+- Independent reviews found six defects in Jacqueline's deck (Ineffable Truth without a button, Nihilism triggers, Defiance under Dark Future, a teammate's Scrying Mirror, Dark Prophecy and her elder sign, duplicate symbols) and seven in Stella's (weaknesses staying in hand, Granny Orne's margin and heal, retaliate through Neither Rain nor Snow, A Test of Will flags and ordering, Grit Your Teeth stacking); all corrected with tests.
+- Verification: **936/936** tests, TypeScript and the production build; the standard CI browser suites; bots more than 5,000 games over the two.
+- Not scripted: upgrade cards (Spreading Flames has no deck upgrades) and investigators without a starter deck in the catalog.

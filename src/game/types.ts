@@ -176,6 +176,9 @@ export interface Test {
   defiance?: string;
   /** Stella Clark's elder sign: she chose to fail automatically. */
   autoFail?: boolean;
+  stellaSign?: boolean;
+  /** Granny Orne: the test fails by this much less (+1) or more (-1). */
+  marginShift?: number;
   /** Prescient: the owner and the named kind of token. */
   prescient?: { owner: string; kind: string }[];
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */

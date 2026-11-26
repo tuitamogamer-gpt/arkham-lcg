@@ -403,3 +403,67 @@ test("Take Heart may join any test and pays out on a failure", () => {
   assert.equal(s.player.hand.length, 2);
   assert.ok(validSave(structuredClone(s)));
 });
+
+test("Called by the Mists and Atychiphobia go to the threat area when drawn", () => {
+  let s = ready();
+  for (const code of [MISTS, ATYCHIPHOBIA]) {
+    s.player.hand.push({ id: code, code });
+    s = resolve(s, { kind: "drawnCard", id: code, code } as Effect);
+  }
+  assert.deepEqual(s.player.threats, [MISTS, ATYCHIPHOBIA]);
+});
+
+test("Granny Orne moves the margin by one and never heals Stella", () => {
+  let s = ready([STELLA], ["-3"]);
+  s.player.flags.stella = true;
+  s.player.damage = 2;
+  equip(s, GRANNY);
+  s = step(s, { type: "act", kind: "investigate" });
+  s = step(s, { type: "reveal" });
+  s = choose(s, "less");
+  assert.equal(s.test!.margin, -1, "2 - 3 against 2 fails by 2; by 1 less");
+  assert.equal(s.test!.success, false);
+  s = step(s, { type: "resolve" });
+  s = settle(s);
+  assert.equal(s.player.damage, 2);
+});
+
+test("Neither Rain nor Snow also stops a retaliate attack", () => {
+  let s = ready([STELLA], ["auto_fail"]);
+  s.player.flags.stella = true;
+  const [rain] = give(s, RAIN);
+  const cantor = enemy(s, CANTOR);
+  s = step(s, { type: "act", kind: "fight", target: cantor.id });
+  s = finishTest(s, rain.id);
+  s = settle(s);
+  assert.equal(s.player.damage, 0);
+});
+
+test("two Grit Your Teeth add 2 to each skill", () => {
+  let s = ready([STELLA], ["auto_fail"]);
+  s.player.flags.stella = true;
+  give(s, GRIT, GRIT);
+  s = step(s, { type: "act", kind: "investigate" });
+  s = finishTest(s);
+  for (let n = 0; s.decision && n < 10; n++)
+    s = choose(
+      s,
+      s.decision.title === "Grit Your Teeth"
+        ? "play"
+        : s.decision.choices.at(-1)!.id,
+    );
+  assert.equal(stats(s, "agility"), 6);
+});
+
+test("Called by the Mists hurts before cards are committed", () => {
+  let s = ready([STELLA], ["0"]);
+  s.player.threats = [MISTS];
+  s = resolve(s, {
+    kind: "test",
+    skill: "willpower",
+    difficulty: 4,
+    title: "Fixture",
+  } as Effect);
+  assert.equal(s.test?.stage, "commit");
+  assert.equal(s.player.damage, 1);
+});
