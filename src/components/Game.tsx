@@ -1419,7 +1419,14 @@ export function Game({
                       p.status === "active" && p.location === s.player.location,
                   )
                   .flatMap((p) => commitCards(s, p))
-                  .filter((c) => commitValue(s, c.id) > 0)
+                  .filter(
+                    (c) =>
+                      commitValue(s, c.id) > 0 ||
+                      s.test!.committed.includes(c.id) ||
+                      // Reckless has no icons but may be committed alone.
+                      (c.code === "60304" &&
+                        commitOwner(s, c.id)?.code === s.player.code),
+                  )
                   .map((c) => (
                     <button
                       key={c.id}

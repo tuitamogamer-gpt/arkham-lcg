@@ -302,7 +302,10 @@ function boostAmount(s: GameState, a: Asset, t: Test): number {
   // Streetwise: "Spend 2 resources: You get +2 [intellect] (or [agility])
   // for this skill test."
   if (a.code === "60311")
-    return ["intellect", "agility"].includes(t.skill) ? 2 : 0;
+    return ["intellect", "agility"].includes(t.skill) ||
+      ["intellect", "agility"].includes(t.addedSkill || "")
+      ? 2
+      : 0;
   // Higher Education: with 5 or more cards in hand, 1 resource for +1
   // willpower or +1 intellect.
   if (a.code === "60211")
@@ -812,7 +815,7 @@ const lonnieItems = (s: GameState) =>
   survivors(s)
     .filter((p) => p.location === s.player.location)
     .flatMap((p) => p.assets)
-    .filter((a) => a.damage > 0 && hasTrait(a.code, "Item"));
+    .filter((a) => hasTrait(a.code, "Item"));
 /** Loner: "Move to an empty connecting location." */
 const emptyConnections = (s: GameState) =>
   availableConnections(s).filter(
@@ -1753,18 +1756,11 @@ function testStart(
     tokens: [],
     modifier: 0,
   };
-  // Arrogance: "You must commit Arrogance to each eligible skill test you
-  // perform."
-  const arrogance = s.player.hand.find((c) => c.code === "60303");
-  if (arrogance) {
-    enterLimbo(s, arrogance.id);
-    test.committed.push(arrogance.id);
-    log(s, `${card(s.player.code).name} must commit Arrogance.`, "bad");
-  }
   if (s.testInProgress)
     (s.queuedTests ||= []).push({ actor: s.player.code, test });
   else {
     s.testInProgress = true;
+    forceArrogance(s, test);
     openWindow(s, {
       timing: "beforeCommit",
       title: "Before committing cards",
@@ -1773,6 +1769,15 @@ function testStart(
     });
   }
   return test;
+}
+/** Arrogance: "You must commit Arrogance to each eligible skill test you
+ * perform." Committed when the test opens. */
+function forceArrogance(s: GameState, test: Test) {
+  const arrogance = s.player.hand.find((c) => c.code === "60303");
+  if (!arrogance) return;
+  enterLimbo(s, arrogance.id);
+  test.committed.push(arrogance.id);
+  log(s, `${card(s.player.code).name} must commit Arrogance.`, "bad");
 }
 function draw(s: GameState, n = 1) {
   front(s, eff("drawOne", { amount: n }));
@@ -2543,6 +2548,7 @@ function drain(s: GameState) {
           break;
         }
         s.testInProgress = true;
+        forceArrogance(s, next.test);
         openWindow(s, {
           timing: "beforeCommit",
           title: "Before committing cards",
@@ -6402,6 +6408,8 @@ function drain(s: GameState) {
               eff("payEvent", { id: c.id, amount: 0 }),
               eff("daringBoost"),
               eff("finishLimbo", { data: { ids: [c.id] } }),
+              // Another copy may be played on the same test.
+              eff("daringOffer"),
             ]),
             option("skip", "Decline", []),
           ],
@@ -8892,8 +8900,7 @@ export function canAct(
     if (!a || a.code !== "60309") return "Choose your Lonnie Ritter.";
     if (a.exhausted) return "Lonnie Ritter is exhausted.";
     if (s.player.resources < 1) return "Lonnie Ritter needs 1 resource.";
-    if (!lonnieItems(s).length)
-      return "No damaged Item asset at your location.";
+    if (!lonnieItems(s).length) return "No Item asset at your location.";
   }
   if (kind === "relentless") {
     const a = asset(s, target);
@@ -10514,8 +10521,10 @@ function reduceCore(state: GameState, action: Action): GameState {
     if (s.test.committed.includes(action.id)) {
       // A card whose additional cost was paid cannot be taken back.
       if (
-        s.limbo?.some((c) => c.id === action.id && c.returnToDeck) ||
-        [C(67), "60370", "60371", "60469", "60303"].includes(
+        s.limbo?.some(
+          (c) => c.id === action.id && (c.returnToDeck || c.locked),
+        ) ||
+        [C(67), "60370", "60371", "60469", "60303", "60318"].includes(
           committedCard(s, action.id)?.code || "",
         )
       )
@@ -10627,9 +10636,15 @@ function reduceCore(state: GameState, action: Action): GameState {
               (id) => committedCard(s, id)?.code === top.code,
             )
           ) &&
-          top.code !== "60304";
+          top.code !== "60304" &&
+          // "Commit only to a skill test you are performing."
+          !(
+            def.text?.includes(
+              "Commit only to a skill test you are performing",
+            ) && owner.code !== s.player.code
+          );
         if (fits) {
-          (s.limbo ||= []).push({ ...top, owner: owner.code });
+          (s.limbo ||= []).push({ ...top, owner: owner.code, locked: true });
           s.test.committed.push(top.id);
           log(s, `Daredevil commits ${def.name}.`);
           break;

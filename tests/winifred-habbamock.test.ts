@@ -405,3 +405,57 @@ test("Opportunist returns to hand after a success by 3 or more", () => {
     "3 + 1 + 1 against 2: by 3",
   );
 });
+
+test("Arrogance is committed only when a queued test opens, so saves stay valid", () => {
+  let s = ready([WIN], ["0"]);
+  give(s, ARROGANCE);
+  s.testInProgress = true;
+  s = resolve(s, {
+    kind: "test",
+    skill: "willpower",
+    difficulty: 1,
+    title: "Queued fixture",
+  } as Effect);
+  assert.equal(s.queuedTests?.[0]?.test.committed.length, 0);
+  assert.ok(validSave(structuredClone(s)));
+});
+
+test("cards Daredevil commits cannot be taken back", () => {
+  let s = ready();
+  s.player.deck = [
+    { id: "skill", code: OPPORTUNIST },
+    { id: "y", code: C(89) },
+  ];
+  const [dare] = give(s, DAREDEVIL);
+  s = step(s, { type: "act", kind: "investigate" });
+  s = step(s, { type: "commit", id: dare.id });
+  s = step(s, { type: "commit", id: "skill" });
+  s = step(s, { type: "commit", id: dare.id });
+  assert.ok(s.test!.committed.includes("skill"));
+  assert.ok(s.test!.committed.includes(dare.id));
+});
+
+test("Daredevil on a teammate's test skips skills she may only commit to her own", () => {
+  let s = ready([C(1), WIN], ["0"]);
+  const win = party(s).find((p) => p.code === WIN)!;
+  win.location = s.player.location;
+  win.deck = [
+    { id: "opp", code: OPPORTUNIST },
+    { id: "nim", code: NIMBLE },
+    { id: "y", code: C(89) },
+  ];
+  win.hand.push({ id: "dare", code: DAREDEVIL });
+  s = step(s, { type: "act", kind: "evade", target: enemy(s, HELLHOUND).id });
+  s = step(s, { type: "commit", id: "dare" });
+  assert.ok(!s.test!.committed.includes("opp"));
+  assert.ok(s.test!.committed.includes("nim"));
+});
+
+test("Lonnie Ritter may choose an undamaged Item to heal her own horror", () => {
+  let s = ready();
+  const lonnie = equip(s, LONNIE, { horror: 1 });
+  equip(s, JACKET);
+  s = step(s, { type: "act", kind: "lonnie", target: lonnie.id });
+  s = settle(s);
+  assert.equal(inPlay(s, LONNIE)!.horror, 0);
+});

@@ -468,4 +468,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - User said to continue. **Harvey Walters** (60201) is playable with his released 33-card deck; the Seeker team is now Joe Diamond, Carolyn Fern and Harvey Walters. Card by card: [Harvey Walters](docs/harvey-walters-2026-11-26.md).
 - An independent review found Obsessive discarding the card being played after it was paid for, a missing hand-slot check when Arcane Enlightenment leaves play, Forbidden Tome not writing the campaign log, the printed cost shown for Extensive Research and Harvey's reaction offered for a defeated investigator; all corrected.
 - Verification: **862/862** tests, TypeScript and the production build; the standard CI browser suites; bots more than 2,000 games.
-- Still open: Winifred Habbamock, Jacqueline Fine and Stella Clark.
+- Next: Winifred Habbamock, Jacqueline Fine and Stella Clark.
+
+## Winifred Habbamock, the thirteenth investigator — 26 November 2026
+
+- User said to continue. **Winifred Habbamock** (60301) is playable with her released 33-card deck; the Rogue team is now Trish Scarborough, André Patel and Winifred Habbamock. Card by card: [Winifred Habbamock](docs/winifred-habbamock-2026-11-26.md).
+- An independent review found Reckless missing from the commit list, Arrogance invalidating saves on queued tests, Daredevil's cards being taken back, Daredevil ignoring own-test restrictions, and smaller issues with Lonnie Ritter, Streetwise and Daring Maneuver; all corrected with tests.
+- Verification: **887/887** tests, TypeScript and the production build; the standard CI browser suites; bots more than 2,500 games.
+- Still open: Jacqueline Fine and Stella Clark.

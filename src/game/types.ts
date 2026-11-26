@@ -267,7 +267,12 @@ export interface GameState {
   bag: string[];
   queue: Effect[];
   // Optional for compatibility with saves made before the July-rules audit.
-  limbo?: (Instance & { owner: string; returnToDeck?: boolean })[];
+  limbo?: (Instance & {
+    owner: string;
+    returnToDeck?: boolean;
+    /** Committed by an effect (Daredevil); it cannot be taken back. */
+    locked?: boolean;
+  })[];
   peril?: string;
   testInProgress?: boolean;
   queuedTests?: { actor: string; test: Test }[];
