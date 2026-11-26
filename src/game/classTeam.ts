@@ -65,7 +65,9 @@ function team(playerClass: PlayerClass): ClassTeamMember[] {
       if (guestLevel !== undefined) guests.push({ code, guestLevel });
     }
   }
-  return [...own, ...guests];
+  // A party seats at most three investigators: the class's own come first,
+  // then guests while seats remain.
+  return [...own, ...guests].slice(0, 3);
 }
 
 /**

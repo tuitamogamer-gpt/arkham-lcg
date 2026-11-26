@@ -139,6 +139,19 @@ const DECISION_CARDS: Record<string, string> = {
   "Lie in Wait": "60566",
   "Stalk Prey": "60567",
   "Do-or-Die": "60568",
+  "Nathaniel’s elder sign": "60101",
+  "Randall Cho": "60102",
+  "Boxing Gloves": "60105",
+  "Flesh Ward": "60106",
+  "Grete Wagner": "60107",
+  Relentless: "60109",
+  Safeguard: "60110",
+  Counterpunch: "60112",
+  Dodge: "60113",
+  "“Get over here!”": "60114",
+  Glory: "60115",
+  "One-Two Punch": "60117",
+  "Stand Together": "60118",
 };
 export function Game({
   game: s,
@@ -822,7 +835,7 @@ export function Game({
               })}
             {s.player.assets
               .filter((x) =>
-                ["60452", "60455", "60456", "60557"].includes(x.code),
+                ["60452", "60455", "60456", "60557", "60109"].includes(x.code),
               )
               .map((x) => {
                 const kind = {
@@ -830,6 +843,7 @@ export function Game({
                   "60455": "initiate",
                   "60456": "bowl",
                   "60557": "loner",
+                  "60109": "relentless",
                 }[x.code]!;
                 const label = {
                   "60452":
@@ -839,6 +853,7 @@ export function Game({
                   "60456": `Offering Bowl · take 1 damage, gain 2 resources · ${x.uses} offerings · Fast`,
                   "60557":
                     "Loner · move to an empty connecting location · Fast",
+                  "60109": `Relentless · discard for ${x.damage} resources · Fast`,
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

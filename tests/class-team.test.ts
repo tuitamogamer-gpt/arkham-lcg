@@ -20,11 +20,7 @@ test("a class team is the class's own investigator, then the one who takes its c
   // class (level 0–5) and another's second class (level 0–2). Tommy Muldoon's
   // own deck adds a second Guardian.
   assert.deepEqual(CLASS_TEAMS, {
-    guardian: [
-      { code: "12001" },
-      { code: "60151" },
-      { code: "12004", guestLevel: 2 },
-    ],
+    guardian: [{ code: "12001" }, { code: "60151" }, { code: "60101" }],
     seeker: [
       { code: "12004" },
       { code: "60251" },
@@ -59,8 +55,12 @@ test("every member of a class team brings that class's cards to the table", () =
         `${card(member.code).name} plays ${cards.length} ${playerClass} cards`,
       );
     }
-  // Nobody else does: the option leaves no user of a class behind.
-  for (const playerClass of PLAYER_CLASSES)
+  // Nobody else does: the option leaves no user of a class behind, unless
+  // the team already fills all three seats (Joe Diamond's Guardian cards,
+  // once Nathaniel Cho made Guardian a full table of its own class).
+  for (const playerClass of PLAYER_CLASSES.filter(
+    (c) => CLASS_TEAMS[c].length < 3,
+  ))
     for (const code of PLAYABLE_INVESTIGATORS.filter(
       (code) => !codes(playerClass).includes(code),
     ))

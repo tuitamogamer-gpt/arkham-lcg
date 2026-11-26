@@ -151,6 +151,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "initiate",
       "bowl",
       "loner",
+      "relentless",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -422,6 +423,11 @@ const parties = [
   ["60551", "12001"],
   ["12013", "60551", "12001"],
   ["60551", "60451", "60151"],
+  // Nathaniel Cho alone, in pairs, and in the whole Guardian class team.
+  ["60101"],
+  ["60101", "12013"],
+  ["12001", "60151", "60101"],
+  ["60101", "60551", "60251"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

@@ -163,9 +163,8 @@ await page
 await page
   .getByLabel("Filter investigators by deck availability")
   .selectOption("playable");
-// The five core investigators, Tommy Muldoon, Carolyn Fern, André Patel,
-// Marie Lambeau and Miguel de la Cruz.
-assert.equal(await page.locator(".investigator-choice").count(), 10);
+// The five core investigators and six with their own released decks.
+assert.equal(await page.locator(".investigator-choice").count(), 11);
 await page
   .getByRole("button", { name: "Select Daniela Reyes", exact: true })
   .click();

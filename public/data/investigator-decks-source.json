@@ -27,9 +27,14 @@
       "code": "60551",
       "product": "mig",
       "deck": "Miguel de la Cruz Starter Deck"
+    },
+    {
+      "code": "60101",
+      "product": "nat",
+      "deck": "Nathaniel Cho Starter Deck"
     }
   ],
-  "count": 97,
-  "sha256": "e2f64ae3da2e08858cd5c65e5fbab2c38eb5c75c4863dd75e8d18adc5a7e4aff",
+  "count": 116,
+  "sha256": "202355eead0bc1edfe011d0f0854416d2d3bc6339ee946ab561d0922e9a2ceae",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

@@ -94,18 +94,19 @@ try {
     0,
     "a member removed by hand leaves a party that is no longer a class team",
   );
-  // Guardian is the full table: Daniela Reyes, Tommy Muldoon with his own
-  // deck, and Joe Diamond, who takes Guardian cards as a second class.
+  // Guardian is a full table of Guardians: Daniela Reyes, Tommy Muldoon and
+  // Nathaniel Cho with their own decks. Joe Diamond, who takes Guardian cards
+  // as a second class, has no seat left.
   await classTeams
     .getByRole("button", {
-      name: "Guardian class team: Daniela Reyes, Tommy Muldoon and Joe Diamond",
+      name: "Guardian class team: Daniela Reyes, Tommy Muldoon and Nathaniel Cho",
       exact: true,
     })
     .click();
   assert.deepEqual(await seated(), [
-    "Select Joe Diamond",
     "Select Daniela Reyes",
     "Select Tommy Muldoon",
+    "Select Nathaniel Cho",
   ]);
   assert.equal(await lead.inputValue(), "12001");
   assert.equal(
@@ -114,7 +115,7 @@ try {
   );
   assert.equal(
     await teamNote.innerText(),
-    "Guardian team: Daniela Reyes (Guardian) leads; Tommy Muldoon (Guardian) joins; Joe Diamond (Seeker, Guardian cards up to level 2) joins.",
+    "Guardian team: Daniela Reyes (Guardian) leads; Tommy Muldoon (Guardian) joins; Nathaniel Cho (Guardian) joins.",
   );
   assert.match(
     await page.locator(".party-setup-heading").innerText(),
@@ -140,7 +141,7 @@ try {
     .click();
   await table
     .getByRole("button", {
-      name: "Guardian class team: Daniela Reyes, Tommy Muldoon and Joe Diamond",
+      name: "Guardian class team: Daniela Reyes, Tommy Muldoon and Nathaniel Cho",
       exact: true,
     })
     .click();
@@ -173,7 +174,7 @@ try {
   );
   assert.deepEqual(
     begun.party.map((seat) => seat.name),
-    ["Daniela Reyes", "Tommy Muldoon", "Joe Diamond"],
+    ["Daniela Reyes", "Tommy Muldoon", "Nathaniel Cho"],
   );
   assert.equal(begun.activeInvestigator, "12001");
   await phone.close();

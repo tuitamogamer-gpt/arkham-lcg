@@ -143,7 +143,8 @@ export function tableProblems(s: GameState): string[] {
         // "Prey (X only)": the Black Chamber Operative engages only Trish
         // and Feline Hybrid only Miguel.
         (e.code !== C(9) || p.code === C(7)) &&
-        (e.code !== "60553" || p.code === "60551"),
+        (e.code !== "60553" || p.code === "60551") &&
+        (e.code !== "60103" || p.code === "60101"),
     );
     // An aloof enemy (Pay Your Dues) does not engage of its own accord.
     if (!e.engaged && !e.exhausted && !e.aloof && prey.length)

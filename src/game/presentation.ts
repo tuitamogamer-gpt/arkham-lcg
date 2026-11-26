@@ -503,6 +503,10 @@ export function presentEffect(
     brink: "On the Brink",
     stalkDraw: "Stalk Prey",
     knifeGain: "Pocketknife",
+    cancelAttack: "Attack cancelled",
+    fleshCancel: "Flesh Ward",
+    relentlessKeep: "Relentless",
+    randallPlay: "Randall Cho",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
@@ -530,6 +534,7 @@ export function presentEffect(
     bowl: "Offering Bowl",
     guinee: "Called to Guinée",
     loner: "Loner",
+    relentless: "Relentless",
   };
   let title =
     titles[e.kind] ||

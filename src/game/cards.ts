@@ -228,6 +228,8 @@ export const BOOSTS: Record<string, BoostScript> = {
     doubled: (t) => ["treachery", "extinguish", "parley"].includes(t.kind),
   },
   [C(63)]: { skills: ["willpower", "combat"], doubled: spellTest },
+  // Nathaniel Cho's Physical Training.
+  "60108": { skills: ["willpower", "combat"], doubled: () => false },
 };
 export function boostAmount(a: Asset, t: Test, sourceCode?: string): number {
   const boost = BOOSTS[a.code];
@@ -250,6 +252,9 @@ export const STATIC_BONUSES: Record<
   "60457": { willpower: 1 },
   // Daniel Jameson.
   "60555": { agility: 1 },
+  // Boxing Gloves and Grete Wagner.
+  "60105": { combat: 1, onlyWhile: "fight" },
+  "60107": { combat: 1 },
 };
 
 /** Skill cards whose successful test lets the performing investigator draw. */
@@ -262,6 +267,7 @@ export const REMOVABLE_THREATS = new Set([
   C(102),
   "60154",
   "60454",
+  "60104",
 ]);
 /** Supply assets discarded when their last supply is spent. */
 export const DISCARD_WHEN_EMPTY = new Set([
@@ -284,6 +290,10 @@ export const printedUses = (code: string) =>
   Number(/Uses \((\d+)/.exec(card(code)?.text || "")?.[1] || 0);
 /** Events offered automatically at their reaction window, never by hand. */
 export const REACTION_EVENTS = new Set([
+  // Counterpunch, Dodge and Glory.
+  "60112",
+  "60113",
+  "60115",
   C(22),
   C(36),
   C(78),
@@ -295,7 +305,7 @@ export const REACTION_EVENTS = new Set([
 /** Events that stay in play attached to a Firearm asset the player controls. */
 export const FIREARM_UPGRADES = new Set(["60162", "60163"]);
 /** Skill cards that add 1 damage to a successful attack (Vicious Blow). */
-export const DAMAGE_SKILLS = new Set([C(25), "60169"]);
+export const DAMAGE_SKILLS = new Set([C(25), "60169", "60119"]);
 /** Fast cards that may be played in any window, even outside your turn. */
 // Fast events with no "during your turn" restriction: Premonition, and
 // Miguel de la Cruz's Decoy Trap, Glassing and Lie in Wait.

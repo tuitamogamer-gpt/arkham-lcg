@@ -105,6 +105,18 @@ export const MIGUEL_DECK = [
     c,
   ]),
 ];
+// Nathaniel Cho's released starter deck: Randall Cho, his signature weakness
+// Tommy Malloy, the supplied basic weakness Self-Destructive, then two copies
+// of each of the fifteen level 0 cards.
+export const NATHANIEL_DECK = [
+  "60102",
+  "60103",
+  "60104",
+  ...Array.from({ length: 15 }, (_, i) => String(60105 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -118,6 +130,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60351": ANDRE_DECK,
     "60451": MARIE_DECK,
     "60551": MIGUEL_DECK,
+    "60101": NATHANIEL_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -131,6 +144,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "60351",
   "60451",
   "60551",
+  "60101",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [
