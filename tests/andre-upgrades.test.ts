@@ -385,3 +385,51 @@ test("The Red Clock gains a charge when André's turn begins: +4 at 1 charge, 2 
   assert.equal(inPlay(u, CLOCK)!.uses, 1);
   assert.equal(u.player.resources, 8, "3 charges taken as resources");
 });
+
+test("review: the Black Fan's turn start never leaves a negative action count", () => {
+  let s = ready();
+  equip(s, FAN);
+  s.player.resources = 10;
+  s.player.damage = 7;
+  s.player.turnStarted = false;
+  const [fall] = give(s, FALL2);
+  enemy(s, HELLHOUND, { exhausted: true });
+  s = step(s, { type: "play", id: fall.id });
+  assert.ok(s.player.actions >= 0);
+  assert.notEqual(s.player.status, "active", "8 resources: 7 health, defeated");
+});
+
+test("review: The Red Clock resolves before André may end his turn", () => {
+  let s = ready();
+  s.player.turnStarted = false;
+  equip(s, CLOCK, { uses: 2 });
+  s = step(s, { type: "endTurn" });
+  assert.equal(s.decision?.title, "The Red Clock");
+  assert.equal(s.player.turnEnded, false);
+  s = step(s, { type: "choose", id: "keep" });
+  assert.equal(s.player.actions, 5, "the 2 additional actions are kept");
+});
+
+test("review: Contingency is still offered after Sacrificial Doll", () => {
+  let s = ready(["60451", ANDRE], ["auto_fail"]);
+  const [marie, andre] = party(s);
+  andre.location = marie.location;
+  andre.resources = 6;
+  andre.hand.push({ id: "contingency", code: CONTINGENCY });
+  marie.assets.push({
+    id: "doll",
+    code: "60458",
+    exhausted: false,
+    uses: 0,
+    damage: 0,
+    horror: 0,
+  });
+  const hound = enemy(s, HELLHOUND);
+  s.bag = ["-1"];
+  s = step(s, { type: "act", kind: "fight", target: hound.id });
+  s = step(s, { type: "commit", id: "contingency" });
+  s = step(s, { type: "reveal" });
+  assert.equal(s.decision?.title, "Sacrificial Doll");
+  s = step(s, { type: "choose", id: "skip" });
+  assert.equal(s.decision?.title, "Contingency");
+});

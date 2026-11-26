@@ -117,6 +117,22 @@ Clock) and two of every other upgrade.
 - **Right Under Their Noses.** With both levels in hand, one choice offers the
   plays of both.
 
+### Independent review of André's cards
+
+A second reader compared every card with the engine and played 600 bot games
+with fully upgraded André decks. It found, all corrected with tests:
+
+- With the Black Fan, a card paid for before the first action could lower
+  André's health and defeat him in the middle of paying for that action,
+  leaving a negative action count. The turn start now only grants the
+  additional action; the defeat check follows the payment.
+- Ending the turn as the first input resolved The Red Clock after the turn
+  had ended, losing its 2 additional actions. It now resolves first, as with
+  an action.
+- Contingency was never offered after Sacrificial Doll; it now is.
+- Smaller points: Dark Future and Nihilism also apply to the investigator who
+  pays for Contingency, and The Red Clock's +4 is not given again on a retest.
+
 ## Verification
 
 `tests/carolyn-upgrades.test.ts` and `tests/andre-upgrades.test.ts` quote each

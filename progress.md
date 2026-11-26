@@ -483,3 +483,10 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review of Carolyn's cards found a repeated question while Words of Bast puts cards back, ordering steps that could not be undone and Autopsy Report missing from the asset reactions; all corrected.
 - Verification: **967/967** tests, TypeScript; bots 500 games after the change and 400 more in the review.
 - Next: the upgrade cards of the other ten investigator packs.
+
+## André Patel's upgrade cards — 26 November 2026
+
+- User said to continue. André Patel's 13 upgrade cards are scripted, including The Black Fan, The Red Clock, Well Connected and Contingency (details: [Experience and upgrade cards](docs/experience-upgrades-2026-11-26.md)).
+- An independent review found a negative action count after a Black Fan defeat at turn start, The Red Clock resolving after an ended turn, and Contingency skipped after Sacrificial Doll; all corrected with tests.
+- Verification: **984/984** tests, TypeScript; bots 400 games, 600 more in the review.
+- Next: Marie Lambeau's upgrade cards.

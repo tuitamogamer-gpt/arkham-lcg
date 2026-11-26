@@ -157,6 +157,8 @@ export interface Test {
   extraDamage?: number;
   /** Additional clues discovered if the investigation succeeds. */
   extraClues?: number;
+  /** Contingency has been offered for this reveal. */
+  contingencyAsked?: boolean;
   commitClosed?: boolean;
   /** Card-specific variant of a test, such as a weapon's follow-up attack. */
   variant?: string;

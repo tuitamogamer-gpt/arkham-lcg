@@ -1929,11 +1929,12 @@ function testStart(
   // investigating or parleying."
   if (["investigate", "parley"].includes(kind) && s.player.flags.onTheBeat)
     bonus += 3 * Number(s.player.flags.onTheBeat);
-  // The Red Clock: "you get +4 skill value for your next skill test."
+  // The Red Clock: "you get +4 skill value for your next skill test." Like
+  // Experimental Psychology it is not part of the test's initial bonus, so a
+  // retest does not get it again.
   const clock = Number(s.player.flags.game_redClock || 0);
   if (clock) {
     delete s.player.flags.game_redClock;
-    bonus += clock;
     log(s, `The Red Clock: +${clock} skill value for this test.`);
   }
   // Experimental Psychology: "That investigator gets +2 skill value to their
@@ -1951,7 +1952,7 @@ function testStart(
     target,
     source,
     base: stats(s, skill, kind),
-    bonus: bonus + boosted,
+    bonus: bonus + boosted + clock,
     initial: bonus,
     committed: [] as string[],
     stage: "commit",
@@ -2820,8 +2821,9 @@ function drain(s: GameState) {
       case "resumeTest":
         s.test = e.data!.test as unknown as Test;
         s.testInProgress = true;
-        if (s.test.pending) finishReveal(s);
-        else if (e.data?.reveal) reveal(s);
+        if (s.test.pending) {
+          if (!offerContingency(s)) finishReveal(s);
+        } else if (e.data?.reveal) reveal(s);
         else if (s.test.stage === "revealed") {
           refreshTest(s);
           logTestResult(s);
@@ -8447,6 +8449,8 @@ function drain(s: GameState) {
         s.test = null;
         nihilism(s, s.player, canceled);
         focus(s, payer);
+        // The investigator who cancels also answers for Nihilism.
+        if (payer !== performer) nihilism(s, s.player, canceled);
         log(
           s,
           `Contingency: 3 resources cancel ${canceled.join(", ").replaceAll("_", " ")}; ${t.tokens.join(", ").replaceAll("_", " ")} is revealed.`,
@@ -11271,25 +11275,32 @@ function reveal(s: GameState) {
   // an enemy, after revealing chaos tokens, you may spend 3 resources to
   // cancel a revealed token, return it to the chaos bag, and reveal a new
   // one."
-  const contingent = contingencyOwner(s, t);
-  if (contingent) {
-    t.pending = true;
-    t.stage = "revealed";
-    t.margin = Math.max(0, testValue(s) + t.modifier) - t.difficulty;
-    t.success = t.margin >= 0;
-    const performer = s.player.code;
-    s.test = null;
-    front(
-      s,
-      eff("contingencyOffer", {
-        actor: contingent.code,
-        data: { performer },
-      }),
-      eff("resumeTest", { actor: performer, data: { test: t } }),
-    );
-    return;
-  }
+  if (offerContingency(s)) return;
   finishReveal(s);
+}
+/** Offer Contingency once the tokens are revealed (also after Sacrificial
+ * Doll). Returns true when the test was suspended for the offer. */
+function offerContingency(s: GameState) {
+  const t = s.test!;
+  if (t.contingencyAsked) return false;
+  const contingent = contingencyOwner(s, t);
+  if (!contingent) return false;
+  t.contingencyAsked = true;
+  t.pending = true;
+  t.stage = "revealed";
+  t.margin = Math.max(0, testValue(s) + t.modifier) - t.difficulty;
+  t.success = t.margin >= 0;
+  const performer = s.player.code;
+  s.test = null;
+  front(
+    s,
+    eff("contingencyOffer", {
+      actor: contingent.code,
+      data: { performer },
+    }),
+    eff("resumeTest", { actor: performer, data: { test: t } }),
+  );
+  return true;
 }
 /** The investigator who committed Contingency and can pay for it. */
 function contingencyOwner(s: GameState, t: Test) {
@@ -11298,7 +11309,12 @@ function contingencyOwner(s: GameState, t: Test) {
   for (const id of t.committed)
     if (committedCard(s, id)?.code === "60383") {
       const owner = commitOwner(s, id);
-      if (owner && owner.resources >= 3) return owner;
+      if (
+        owner &&
+        owner.resources >= 3 &&
+        !t.tokens.some((x) => cannotCancel(owner, x))
+      )
+        return owner;
     }
   return undefined;
 }
@@ -11312,7 +11328,7 @@ function contingencyOwnerFor(
   const owner = party(s).find((p) => p.code === payer);
   if (!owner || owner.resources < 3 || !activeEnemy(s, t.target)) return false;
   const who = party(s).find((p) => p.code === performer);
-  return !t.tokens.some((x) => cannotCancel(who, x));
+  return !t.tokens.some((x) => cannotCancel(who, x) || cannotCancel(owner, x));
 }
 function finishReveal(s: GameState) {
   const t = s.test!;
@@ -12390,7 +12406,9 @@ function beginTurn(s: GameState) {
   // The Red Clock: "Forced - After your turn begins".
   for (const clock of s.player.assets.filter((a) => a.code === "60384"))
     enqueue(s, eff("redClock", { id: clock.id }));
-  blackFan(s);
+  // Only the additional action here: a defeat check now would come in the
+  // middle of paying for the first action.
+  blackFan(s, false);
   const a = has(s, C(72));
   if (a && (a.damage || a.horror)) front(s, eff("aleks", { id: a.id }));
 }
@@ -12403,7 +12421,7 @@ function spend(s: GameState, n: number) {
  * action during your turn." The action is given once per turn, as soon as
  * the investigator has 15 resources on their turn. Losing resources lowers
  * health and sanity at once. */
-function blackFan(s: GameState) {
+function blackFan(s: GameState, defeat = true) {
   const p = s.player;
   if (p.status !== "active" || !p.assets.some((a) => a.code === "60379"))
     return;
@@ -12420,6 +12438,7 @@ function blackFan(s: GameState) {
     log(s, "The Black Fan: an additional action this turn.", "good");
   }
   if (
+    defeat &&
     !s.decision &&
     !s.test &&
     (p.damage >= health(s) || p.horror >= sanity(s))
@@ -12498,6 +12517,7 @@ function actionCost(
 ) {
   const first = s.player.actionsTaken === 0;
   beginTurn(s);
+  if (s.player.status !== "active") return;
   s.player.actions -= n;
   if (n > 0) s.player.flags.spent = Number(s.player.flags.spent || 0) + n;
   if (isAction) s.player.actionsTaken++;
@@ -13268,6 +13288,10 @@ function reduceCore(state: GameState, action: Action): GameState {
       s.decision
     )
       return state;
+    // The Red Clock and Obsessive resolve when the turn begins, before the
+    // player may end it; the player then chooses again.
+    if (turnStartFirst(s) && (s.decision || s.queue.length || s.event))
+      return s;
     beginTurn(s);
     s.player.actions = 0;
     s.player.turnEnded = true;
