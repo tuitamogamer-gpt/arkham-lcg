@@ -10293,9 +10293,11 @@ function reduceCore(state: GameState, action: Action): GameState {
   }
   if (action.type === "play") {
     // Obsessive: "When your turn begins" comes before the card is paid for.
-    if (turnStartFirst(s)) {
-      if (!handCard(s, action.id)) return s;
-    }
+    if (
+      turnStartFirst(s) &&
+      (s.decision || s.queue.length || s.event || !handCard(s, action.id))
+    )
+      return s;
     const reason = canPlay(s, action.id);
     if (reason) {
       s.error = reason;
@@ -10347,7 +10349,9 @@ function reduceCore(state: GameState, action: Action): GameState {
     return s;
   }
   if (action.type === "act") {
-    if (turnStartFirst(s) && (s.decision || s.queue.length)) return s;
+    // Turn-start effects resolve first; the player then chooses again.
+    if (turnStartFirst(s) && (s.decision || s.queue.length || s.event))
+      return s;
     if (
       ![
         "resource",
