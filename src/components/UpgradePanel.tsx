@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { card, STARTER_DECKS } from "../game/data";
 import {
   buy,
+  permanent,
   removable,
   researchNotes,
   upgradeChoices,
@@ -123,8 +124,10 @@ export function UpgradePanel({
                       })
                     }
                   >
-                    {card(c.code).name} ({card(c.code).xp}) · {c.cost} XP ·
-                    replaces {card(c.replaces || out).name}
+                    {card(c.code).name} ({card(c.code).xp}) · {c.cost} XP ·{" "}
+                    {permanent(c.code) && !c.replaces
+                      ? "Permanent: begins in play, outside the deck"
+                      : `replaces ${card(c.replaces || out).name}`}
                   </button>
                 </li>
               ))}

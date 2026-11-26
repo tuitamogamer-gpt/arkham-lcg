@@ -27,8 +27,8 @@ test("native coverage includes the reachable starter/scenario pool, not all impo
   // and Carolyn Fern's decks, 21 in André Patel's, 19 each in Marie
   // Lambeau's, Miguel de la Cruz's, Nathaniel Cho's, Harvey Walters's and
   // Winifred Habbamock's, Jacqueline Fine's and Stella Clark's.
-  assert.equal(NATIVE_SUPPORT_COUNT, 338);
-  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 338);
+  assert.equal(NATIVE_SUPPORT_COUNT, 352);
+  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 352);
   assert.equal(NATIVE_INVESTIGATOR_CODES.length, 15);
   for (const code of NATIVE_SCRIPT_CODES) {
     assert.equal(nativeScriptCode(card(code)), code);

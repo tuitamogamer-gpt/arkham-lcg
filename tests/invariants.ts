@@ -110,7 +110,9 @@ export function tableProblems(s: GameState): string[] {
                     slot(a.code) === "Arcane" &&
                     card(a.code).traits?.includes("Spell"),
                 ).length,
-              )
+              ) +
+              // Arcane Experience: one more arcane slot.
+              p.assets.filter((a) => a.code === "60478").length
             : 1)
       )
         problems.push(`${p.code} uses ${n} ${name} slots`);

@@ -127,6 +127,11 @@ const DECISION_CARDS: Record<string, string> = {
   "Arcane Initiate": "60455",
   "Sacrificial Doll": "60458",
   Shadowmeld: "60461",
+  // Marie Lambeau's upgrade cards.
+  "Ritual Dagger": "60475",
+  Retribution: "60473",
+  "Eldritch Whispers": "60471",
+  "Ultimate Sacrifice": "60480",
   "Consume Life": "60462",
   "Favor of Baalshandor": "60463",
   "Infuse Life": "60464",
@@ -1139,7 +1144,9 @@ export function Game({
                         {card(e.code).enemy_evade}
                       </button>
                       {s.player.assets
-                        .filter((m) => ["60461", "60409"].includes(m.code))
+                        .filter((m) =>
+                          ["60461", "60482", "60409"].includes(m.code),
+                        )
                         .map((m) => (
                           <button
                             key={`meld-${m.id}`}

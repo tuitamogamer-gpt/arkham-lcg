@@ -70,14 +70,15 @@ test("196 complete 2026 definitions, the scripted investigator decks, and exact 
   assert.equal(cards.filter((c) => c.pack_code === "car").length, 32);
   // André Patel's pack: 21 starter cards and 13 scripted upgrade cards.
   assert.equal(cards.filter((c) => c.pack_code === "and").length, 34);
-  assert.equal(cards.filter((c) => c.pack_code === "mar").length, 19);
+  // Marie Lambeau's pack: 19 starter cards and 14 scripted upgrade cards.
+  assert.equal(cards.filter((c) => c.pack_code === "mar").length, 33);
   assert.equal(cards.filter((c) => c.pack_code === "mig").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "nat").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "har").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "win").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "jac").length, 19);
   assert.equal(cards.filter((c) => c.pack_code === "ste").length, 19);
-  assert.equal(cards.length, 427);
+  assert.equal(cards.length, 441);
   assert.ok(cards.every((c) => c.name && c.type_code));
   assert.equal(JOE_DECK.length, 33);
   assert.equal(JOE_DECK.filter((c) => card(c).subtype_code).length, 2);

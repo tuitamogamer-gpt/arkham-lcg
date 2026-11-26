@@ -16,18 +16,21 @@ makes the upgrade cards of the investigator decks playable, pack by pack.
   per game, even if the resolution page is opened again.
 - Campaign decks are kept on the device and checked when a game starts and
   when a save is loaded.
+- **Permanent** cards (Arcane Experience) begin the game in play and do not
+  count toward the deck size: buying one adds it without replacing a card.
 - **Researched** cards can be bought only once the campaign log holds the
   entry their card names. That entry is kept with the investigator's deck for
   later games.
 
 ## Scripted packs
 
-| Investigator   | Upgrade cards                                                 |
-| -------------- | ------------------------------------------------------------- |
-| Tommy Muldoon  | all 13 (60170–60182), see the Tommy Muldoon commit of 26 Nov. |
-| Carolyn Fern   | all 13 (60270–60282), below                                   |
-| André Patel    | all 13 (60372–60384), below                                   |
-| the other nine | not yet                                                       |
+| Investigator    | Upgrade cards                                                 |
+| --------------- | ------------------------------------------------------------- |
+| Tommy Muldoon   | all 13 (60170–60182), see the Tommy Muldoon commit of 26 Nov. |
+| Carolyn Fern    | all 13 (60270–60282), below                                   |
+| André Patel     | all 13 (60372–60384), below                                   |
+| Marie Lambeau   | all 14 (60470–60483), below                                   |
+| the other eight | not yet                                                       |
 
 ## Carolyn Fern's upgrade cards
 
@@ -133,8 +136,40 @@ with fully upgraded André decks. It found, all corrected with tests:
 - Smaller points: Dark Future and Nihilism also apply to the investigator who
   pays for Contingency, and The Red Clock's +4 is not given again on a retest.
 
+## Marie Lambeau's upgrade cards
+
+The pack holds one Dread Curse of Azathoth (Exceptional) and one Arcane
+Experience (Limit 1 per deck), and two of every other upgrade.
+
+| Card                            | At the table                                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Ceremonial Robes (1)**        | The first Spell or Ritual card she plays each round costs 1 less.                                                                                            |
+| **Eldritch Whispers (1)**       | After a symbol token on the test, she places up to 2 charges or 2 secrets (one kind) among her assets.                                                       |
+| **Blood Ward (2)**              | In the attack window, 1 resource: cancel a non-Elite enemy's attack on an investigator at her location and heal 2 of that investigator's damage.             |
+| **Retribution (2)**             | In the attack window, 2 resources: she takes the attack's damage and horror and deals 1 damage per point to enemies at her location.                         |
+| **Dread Curse of Azathoth (3)** | Action: 1 doom on it to fight with willpower +2 for 2 damage. A kill removes 1 doom; a skull or elder thing removes all. Its doom counts toward the agenda.  |
+| **Ritual Dagger (3)**           | Fight adding willpower to combat. After she plays a Spell event, 1 damage and exhaust: the event is shuffled into her deck instead of being discarded.       |
+| **Spiritual Intuition (3)**     | Starting. 1 resource: +1 willpower or combat, +2 on a test of a Spell or Ritual card.                                                                        |
+| **Blood Curse (3)**             | Five wild icons. After a success she deals 1 damage to a card with health at her location.                                                                   |
+| **Arcane Experience (4)**       | Permanent: begins the game in play. A third arcane slot.                                                                                                     |
+| **Jim Culver (4)**              | +1 willpower. After she takes damage or horror, exhaust: draw 1 card and gain 1 resource.                                                                    |
+| **Ultimate Sacrifice (4)**      | When the investigation phase ends: every investigator takes another investigation phase; at its end Marie is defeated with 1 physical trauma. Once per game. |
+| **Second Sight (5)**            | Investigate with willpower +2; on success a charge discovers 1 more clue here or 1 at a connecting location.                                                 |
+| **Shadowmeld (5)**              | Evade with willpower +2; on success a charge moves her to a location up to 2 connections away.                                                               |
+| **Bend Blood (5)**              | Fight with willpower +3 for 2 damage; on success 1 damage to each other enemy here. Each enemy it damaged cannot attack her for the rest of the round.       |
+
+### Rules decisions
+
+- **Retribution** uses the attacking enemy's printed damage and horror; she may
+  assign them to her own assets as usual. Enemies immune to player card effects
+  cannot take its damage.
+- **Ultimate Sacrifice.** Round limits stay used during the repeated phase,
+  because it is the same round.
+- **Ritual Dagger** is also offered for Spell events played in a reaction
+  window (Blood Ward, Retribution, Ultimate Sacrifice).
+
 ## Verification
 
-`tests/carolyn-upgrades.test.ts` and `tests/andre-upgrades.test.ts` quote each
-card. The bots buy upgrades in
+`tests/carolyn-upgrades.test.ts`, `tests/andre-upgrades.test.ts` and
+`tests/marie-upgrades.test.ts` quote each card. The bots buy upgrades in
 every other game and have unlocked the Researched cards in half of those.

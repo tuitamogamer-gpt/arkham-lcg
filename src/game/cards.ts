@@ -38,7 +38,9 @@ export interface WeaponScript {
     | "azure"
     | "derringer"
     | "thompson"
-    | "ra";
+    | "ra"
+    | "azathoth"
+    | "dagger";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
   /** Exhausted to fight. */
@@ -345,6 +347,8 @@ export const STATIC_BONUSES: Record<
   "60508": { willpower: 1 },
   // Detective Sherman.
   "60177": { combat: 1 },
+  // Jim Culver (4).
+  "60479": { willpower: 1 },
   // Boxing Gloves and Grete Wagner.
   "60105": { combat: 1, onlyWhile: "fight" },
   "60107": { combat: 1 },
@@ -424,6 +428,10 @@ export const REACTION_EVENTS = new Set([
   "60368",
   // Right Under Their Noses (3).
   "60382",
+  // Blood Ward, Retribution and Ultimate Sacrifice.
+  "60472",
+  "60473",
+  "60480",
 ]);
 /** Events that stay in play attached to a Firearm asset the player controls. */
 export const FIREARM_UPGRADES = new Set(["60162", "60163", "60172"]);
@@ -473,3 +481,24 @@ TOOLS["60372"] = {
 };
 // Silver Tongue: +1 intellect or agility, +2 on an evasion or parley.
 BOOSTS["60380"] = BOOSTS[C(47)];
+
+// Marie Lambeau's upgrade cards.
+// Dread Curse of Azathoth: "Place 1 doom on Dread Curse of Azathoth: Fight
+// ([willpower]). You get +2 [willpower] and deal +1 damage for this attack."
+WEAPONS["60474"] = {
+  skill: "willpower",
+  bonus: 2,
+  damage: "always",
+  ability: "azathoth",
+};
+// Ritual Dagger: "Fight ([combat]). Add your [willpower] to your [combat]."
+WEAPONS["60475"] = { skill: "combat", bonus: 0, ability: "dagger" };
+// Spiritual Intuition: +1 willpower or combat, +2 on a Spell or Ritual.
+BOOSTS["60476"] = BOOSTS[C(63)];
+// Second Sight (5): "You get +2 [willpower] for this investigation."
+TOOLS["60481"] = {
+  ...TOOLS[C(62)],
+  bonus: 2,
+  effect:
+    "Investigate with willpower +2. On success, you may spend 1 charge to discover 1 additional clue here or 1 clue at a connecting location.",
+};

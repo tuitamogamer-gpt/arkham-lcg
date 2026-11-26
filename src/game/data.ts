@@ -206,6 +206,11 @@ export const UPGRADE_CARDS: Record<string, string[]> = Object.assign(
     "60351": Array.from({ length: 13 }, (_, i) => String(60372 + i)).flatMap(
       (c) => (["60379", "60384"].includes(c) ? [c] : [c, c]),
     ),
+    // Marie Lambeau's 14 upgrade cards: one copy of Dread Curse of Azathoth
+    // (Exceptional) and Arcane Experience (Limit 1 per deck), two of the rest.
+    "60451": Array.from({ length: 14 }, (_, i) => String(60470 + i)).flatMap(
+      (c) => (["60474", "60478"].includes(c) ? [c] : [c, c]),
+    ),
   },
 );
 export const PLAYABLE_INVESTIGATORS = [

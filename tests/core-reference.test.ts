@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 427);
+  assert.equal(cards.length, 441);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -93,6 +93,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60417",
       // Mirror Form.
       "60465",
+      // Blood Ward, Retribution, Ultimate Sacrifice.
+      "60472",
+      "60473",
+      "60480",
       // Stella Clark's Fast events.
       "60512",
       "60513",
@@ -125,6 +129,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60419",
       // Blood Curse.
       "60467",
+      "60471",
+      "60477",
       // Take Heart.
       "60519",
       // On the Brink.
@@ -198,6 +204,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60459": 3,
       "60460": 3,
       "60461": 4,
+      // Second Sight (5) and Shadowmeld (5).
+      "60481": 4,
+      "60482": 5,
       // Same Old Thing.
       "60561": 5,
       // Flesh Ward.
@@ -275,6 +284,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60410",
       // Arcane Initiate.
       "60455",
+      "60479",
       // Granny Orne and Mysterious Raven.
       "60508",
       "60509",
@@ -314,6 +324,15 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60465",
       "60466",
       "60467",
+      // Marie Lambeau's upgrade Spells.
+      "60472",
+      "60473",
+      "60474",
+      "60477",
+      "60480",
+      "60481",
+      "60482",
+      "60483",
     ],
   );
   assert.deepEqual(
@@ -360,12 +379,13 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60306",
       "60307",
       "60363",
+      "60475",
       "60505",
       "60559",
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 77);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 79);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")

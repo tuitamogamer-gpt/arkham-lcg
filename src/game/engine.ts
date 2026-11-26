@@ -1,4 +1,4 @@
-import { PHARAOHS_NOTE, validCampaignDeck } from "./progression";
+import { PHARAOHS_NOTE, permanent, validCampaignDeck } from "./progression";
 import {
   BAGS,
   CONNECTIONS,
@@ -882,8 +882,33 @@ const robesFor = (s: GameState, code: string) =>
   hasTrait(code, "Spell") && playCost(code, s) > 0
     ? s.player.assets.find((a) => a.code === "60412" && !a.exhausted)
     : undefined;
+/** Ceremonial Robes (1): "Reduce the cost of the first Spell or Ritual card
+ * you play each round by 1." */
+const ceremonial = (s: GameState, code: string) =>
+  (hasTrait(code, "Spell") || hasTrait(code, "Ritual")) &&
+  !s.player.flags.ceremonial &&
+  s.player.assets.some((a) => a.code === "60470");
+/** Ritual Dagger: "After you play a Spell event, take 1 damage and exhaust
+ * Ritual Dagger: Shuffle that event into your deck instead of discarding
+ * it." */
+function daggerOffer(s: GameState, id: string, who = s.player): Effect[] {
+  const c = (s.limbo || []).find((x) => x.id === id) || handCard(s, id);
+  const code = c?.code || "";
+  if (card(code)?.type_code !== "event" || !hasTrait(code, "Spell")) return [];
+  const dagger = who.assets.find((a) => a.code === "60475" && !a.exhausted);
+  return dagger
+    ? [eff("daggerOffer", { actor: who.code, id, target: dagger.id })]
+    : [];
+}
 function payCost(s: GameState, code: string) {
   let cost = playCost(code, s);
+  if (ceremonial(s, code)) {
+    s.player.flags.ceremonial = true;
+    if (cost > 0) {
+      cost--;
+      log(s, `Ceremonial Robes: ${card(code).name} costs 1 less.`);
+    }
+  }
   const robes = robesFor(s, code);
   if (robes) {
     robes.exhausted = true;
@@ -1590,6 +1615,16 @@ export function createGame(
       s,
       (list || STARTER_DECKS[p.code]).map((c) => instance(s, c)),
     );
+    // "Permanent" cards begin the game in play, outside the deck.
+    for (const c of p.deck.filter((x) => permanent(x.code)))
+      p.assets.push({
+        ...c,
+        exhausted: false,
+        uses: printedUses(c.code),
+        damage: 0,
+        horror: 0,
+      });
+    p.deck = p.deck.filter((x) => !permanent(x.code));
     // Endurance: "Starting. (You may begin the game with 1 copy of a
     // starting card in your opening hand.)"
     const starting = p.deck.findIndex((c) =>
@@ -3573,7 +3608,9 @@ function drain(s: GameState) {
             (n.damage > 0 || n.horror > 0) &&
             mayParticipate(s, p.code)
           ) {
-            const jim = p.assets.find((x) => x.code === C(60) && !x.exhausted);
+            const jim = p.assets.find(
+              (x) => [C(60), "60479"].includes(x.code) && !x.exhausted,
+            );
             if (jim)
               reactions.push(
                 eff("jim", { actor: p.code, id: jim.id, target: p.code }),
@@ -3676,6 +3713,14 @@ function drain(s: GameState) {
           (e.source === "retaliate" && enemy.exhausted)
         )
           break;
+        if (s.player.flags[`bend_${enemy.id}`]) {
+          log(
+            s,
+            `${card(enemy.code).name} cannot attack ${card(s.player.code).name} this round (Bend Blood).`,
+            "good",
+          );
+          break;
+        }
         // Dodge: "Play when an enemy attacks an investigator at your
         // location. Cancel that attack."
         const dodgers = survivors(s).filter(
@@ -3683,7 +3728,15 @@ function drain(s: GameState) {
             p.location === s.player.location &&
             mayParticipate(s, p.code) &&
             ((p.resources >= 1 && p.hand.some((c) => c.code === "60113")) ||
-              (p.resources >= 3 && p.hand.some((c) => c.code === "60414"))),
+              (p.resources >= 3 && p.hand.some((c) => c.code === "60414")) ||
+              // Blood Ward: "Play when a non-Elite enemy attacks an
+              // investigator at your location."
+              (p.resources >= 1 &&
+                p.hand.some((c) => c.code === "60472") &&
+                !card(enemy.code).traits?.includes("Elite")) ||
+              // Retribution: "Play when an enemy attacks an investigator at
+              // your location."
+              (p.resources >= 2 && p.hand.some((c) => c.code === "60473"))),
         );
         if (dodgers.length && !e.data?.dodgeAsked) {
           front(
@@ -3692,7 +3745,10 @@ function drain(s: GameState) {
               actor: "scenario",
               target: enemy.id,
               source: e.source,
-              data: { dodgers: dodgers.map((p) => p.code) },
+              data: {
+                dodgers: dodgers.map((p) => p.code),
+                victim: s.player.code,
+              },
             }),
             { ...e, data: { ...e.data, dodgeAsked: true } },
           );
@@ -4516,12 +4572,21 @@ function drain(s: GameState) {
         choice(
           s,
           "Jim Culver",
-          "After taking damage or horror, exhaust Jim Culver to draw 1 card.",
+          a.code === "60479"
+            ? "After taking damage or horror, exhaust Jim Culver to draw 1 card and gain 1 resource."
+            : "After taking damage or horror, exhaust Jim Culver to draw 1 card.",
           [
-            option("draw", "Exhaust · draw 1 card", [
-              eff("exhaust", { id: a.id }),
-              eff("draw"),
-            ]),
+            option(
+              "draw",
+              a.code === "60479"
+                ? "Exhaust · draw 1 card, gain 1 resource"
+                : "Exhaust · draw 1 card",
+              [
+                eff("exhaust", { id: a.id }),
+                eff("draw"),
+                ...(a.code === "60479" ? [eff("gain", { amount: 1 })] : []),
+              ],
+            ),
             option("skip", "Decline", []),
           ],
         );
@@ -4674,6 +4739,35 @@ function drain(s: GameState) {
       }
       case "secondSight": {
         const a = asset(s, e.id);
+        if (a?.code === "60481" && a.uses > 0) {
+          // Second Sight (5): "spend 1 charge to discover 1 additional clue
+          // at your location or 1 clue at a connecting location."
+          const spots = [
+            ...((s.locations.find((l) => l.code === e.target)?.clues || 0) > 0
+              ? [e.target!]
+              : []),
+            ...availableConnections(s).filter((c) => {
+              const l = s.locations.find((x) => x.code === c);
+              return l?.revealed && l.clues > 0;
+            }),
+          ];
+          if (spots.length)
+            choice(
+              s,
+              "Second Sight",
+              "Spend 1 charge to discover 1 additional clue here or 1 clue at a connecting location?",
+              [
+                ...spots.map((at) =>
+                  option(at, `Spend 1 charge · 1 clue at ${card(at).name}`, [
+                    eff("supply", { id: a.id }),
+                    eff("discover", { amount: 1, target: at }),
+                  ]),
+                ),
+                option("keep", "Keep the charge", []),
+              ],
+            );
+          break;
+        }
         if (
           a &&
           a.uses > 0 &&
@@ -4836,6 +4930,34 @@ function drain(s: GameState) {
         break;
       }
       case "investigationEnd": {
+        // Ultimate Sacrifice: "At the end of that phase, you are defeated and
+        // suffer 1 physical trauma."
+        const due = survivors(s).find((p) => p.flags.game_sacrificeDue);
+        if (due && !e.data?.sacrificed) {
+          front(s, eff("sacrificeEnd", { actor: due.code }), {
+            ...e,
+            data: { ...e.data, sacrificed: true },
+          });
+          break;
+        }
+        // Ultimate Sacrifice: "Play when the investigation phase ends."
+        const sacrificers = survivors(s).filter(
+          (p) =>
+            !p.flags.game_ultimate &&
+            mayParticipate(s, p.code) &&
+            p.hand.some((c) => c.code === "60480"),
+        );
+        if (sacrificers.length && !e.data?.ultimateAsked) {
+          front(
+            s,
+            eff("ultimateOffer", {
+              actor: "scenario",
+              data: { who: sacrificers.map((p) => p.code) },
+            }),
+            { ...e, data: { ...e.data, ultimateAsked: true } },
+          );
+          break;
+        }
         log(
           s,
           "The investigation phase ends. Resolve fire before the enemy phase.",
@@ -5534,7 +5656,7 @@ function drain(s: GameState) {
       case "meldTablet": {
         // Shadowmeld: "remove 1 charge from Shadowmeld (if you cannot, lose 1
         // action and discard this card)."
-        e.code = "60461";
+        e.code = asset(s, e.id)?.code || "60461";
         const a = asset(s, e.id);
         if (!a) break;
         if (a.uses > 0) {
@@ -5555,13 +5677,27 @@ function drain(s: GameState) {
         // "If you succeed, you may spend 1 charge to move to a connecting
         // location."
         const a = asset(s, e.id);
-        if (a && a.uses > 0 && availableConnections(s).length)
+        // Shadowmeld (5): "move to a location up to 2 connections away."
+        const reach =
+          a?.code === "60482"
+            ? s.locations
+                .filter(
+                  (l) =>
+                    l.active &&
+                    l.code !== s.player.location &&
+                    distance(s, s.player.location, l.code) <= 2,
+                )
+                .map((l) => l.code)
+            : availableConnections(s);
+        if (a && a.uses > 0 && reach.length)
           choice(
             s,
             "Shadowmeld",
-            "Spend 1 charge to move to a connecting location?",
+            a.code === "60482"
+              ? "Spend 1 charge to move to a location up to 2 connections away?"
+              : "Spend 1 charge to move to a connecting location?",
             [
-              ...availableConnections(s).map((c) =>
+              ...reach.map((c) =>
                 option(c, `Spend 1 charge · move to ${card(c).name}`, [
                   eff("supply", { id: a.id }),
                   eff("move", { target: c }),
@@ -6171,9 +6307,13 @@ function drain(s: GameState) {
             (p): p is Investigator =>
               !!p &&
               ((p.resources >= 1 && p.hand.some((c) => c.code === "60113")) ||
-                (p.resources >= 3 && p.hand.some((c) => c.code === "60414"))),
+                (p.resources >= 3 && p.hand.some((c) => c.code === "60414")) ||
+                (p.resources >= 1 && p.hand.some((c) => c.code === "60472")) ||
+                (p.resources >= 2 && p.hand.some((c) => c.code === "60473"))),
           );
         if (!en || !dodgers.length) break;
+        const victim = String(e.data?.victim || "");
+        const elite = !!card(en.code).traits?.includes("Elite");
         choice(
           s,
           "Dodge",
@@ -6221,6 +6361,77 @@ function drain(s: GameState) {
                   }),
                   eff("finishLimbo", { actor: p.code, data: { ids: [c.id] } }),
                 ]);
+              }),
+            // Blood Ward: "Cancel that attack and heal 2 damage from the
+            // targeted investigator."
+            ...dodgers
+              .filter(
+                (p) =>
+                  !elite &&
+                  p.resources >= 1 &&
+                  p.hand.some((x) => x.code === "60472"),
+              )
+              .map((p) => {
+                const c = p.hand.find((x) => x.code === "60472")!;
+                return option(
+                  `ward:${p.code}`,
+                  `${card(p.code).name} plays Blood Ward`,
+                  [
+                    eff("payEvent", { actor: p.code, id: c.id, amount: 1 }),
+                    eff("cancelAttack", {
+                      actor: "scenario",
+                      id: en.id,
+                      source: e.source,
+                    }),
+                    eff("healDamage", {
+                      actor: p.code,
+                      target: victim,
+                      amount: 2,
+                    }),
+                    ...daggerOffer(s, c.id, p),
+                    eff("finishLimbo", {
+                      actor: p.code,
+                      data: { ids: [c.id] },
+                    }),
+                  ],
+                );
+              }),
+            // Retribution: "You take all damage and horror from this attack.
+            // For each point of damage/horror taken, deal 1 damage to an
+            // enemy at your location."
+            ...dodgers
+              .filter(
+                (p) =>
+                  p.resources >= 2 && p.hand.some((x) => x.code === "60473"),
+              )
+              .map((p) => {
+                const c = p.hand.find((x) => x.code === "60473")!;
+                const dmg = card(en.code).enemy_damage || 0;
+                const hor = card(en.code).enemy_horror || 0;
+                return option(
+                  `retribution:${p.code}`,
+                  `${card(p.code).name} plays Retribution`,
+                  [
+                    eff("payEvent", { actor: p.code, id: c.id, amount: 2 }),
+                    eff("cancelAttack", {
+                      actor: "scenario",
+                      id: en.id,
+                      source: e.source,
+                    }),
+                    eff("damage", {
+                      actor: p.code,
+                      damage: dmg,
+                      horror: hor,
+                      source: en.code,
+                    }),
+                    eff("retribution", { actor: p.code, amount: dmg + hor }),
+                    ...daggerOffer(s, c.id, p),
+                    eff("finishLimbo", {
+                      actor: p.code,
+                      data: { ids: [c.id] },
+                    }),
+                  ],
+                );
               }),
             option("skip", "Let the attack happen", []),
           ],
@@ -8413,6 +8624,257 @@ function drain(s: GameState) {
           );
         break;
       }
+      case "daggerOffer": {
+        const dagger = asset(s, e.target);
+        const c = (s.limbo || []).find((x) => x.id === e.id);
+        if (!dagger || dagger.exhausted || !c) break;
+        choice(
+          s,
+          "Ritual Dagger",
+          `After you play ${card(c.code).name}, take 1 damage and exhaust Ritual Dagger to shuffle it into your deck instead of discarding it?`,
+          [
+            option("shuffle", "Take 1 damage · shuffle it into your deck", [
+              eff("daggerUse", { id: e.id, target: dagger.id }),
+              eff("damage", { damage: 1, source: "60475" }),
+            ]),
+            option("skip", "Discard it as usual", []),
+          ],
+        );
+        break;
+      }
+      case "daggerUse": {
+        const dagger = asset(s, e.target);
+        const c = (s.limbo || []).find((x) => x.id === e.id);
+        if (!dagger || !c) break;
+        dagger.exhausted = true;
+        c.returnToDeck = true;
+        log(
+          s,
+          `Ritual Dagger: ${card(c.code).name} will be shuffled into the deck.`,
+        );
+        break;
+      }
+      case "retribution": {
+        const n = e.amount || 0;
+        const here = s.enemies.filter(
+          (en) => en.location === s.player.location && !immune(en.code),
+        );
+        if (!n || !here.length || s.player.status !== "active") break;
+        if (here.length === 1) {
+          front(s, eff("enemyDamage", { id: here[0].id, amount: n }));
+          break;
+        }
+        choice(
+          s,
+          "Retribution",
+          `Deal 1 damage to an enemy at your location (${n} left).`,
+          here.map((en) =>
+            option(en.id, card(en.code).name, [
+              eff("enemyDamage", { id: en.id, amount: 1 }),
+              eff("retribution", { amount: n - 1 }),
+            ]),
+          ),
+        );
+        break;
+      }
+      case "bendBlood": {
+        const others = s.enemies.filter(
+          (en) =>
+            en.location === s.player.location &&
+            en.id !== e.target &&
+            !immune(en.code),
+        );
+        // Every enemy Bend Blood damaged cannot attack this investigator for
+        // the rest of the round.
+        const target = activeEnemy(s, e.target);
+        if (target && !immune(target.code))
+          s.player.flags[`bend_${target.id}`] = true;
+        for (const en of others) s.player.flags[`bend_${en.id}`] = true;
+        if (others.length)
+          front(
+            s,
+            ...others.map((en) => eff("enemyDamage", { id: en.id, amount: 1 })),
+          );
+        break;
+      }
+      case "curseDefeat": {
+        const a = asset(s, e.id);
+        if (a && a.doom && !activeEnemy(s, e.target)) {
+          a.doom--;
+          log(
+            s,
+            "Dread Curse of Azathoth: the attack defeats the enemy; remove 1 doom.",
+            "good",
+          );
+        }
+        break;
+      }
+      case "curseClear": {
+        const a = asset(s, e.id);
+        if (a && a.doom) {
+          log(s, `Dread Curse of Azathoth: remove all ${a.doom} doom.`, "good");
+          a.doom = 0;
+        }
+        break;
+      }
+      case "curse3": {
+        // Blood Curse (3): "deal 1 damage to a card with health at your
+        // location."
+        const at = s.player.location;
+        const targets = [
+          ...s.enemies
+            .filter((en) => en.location === at && !immune(en.code))
+            .map((en) => ({
+              id: en.id,
+              label: card(en.code).name,
+              hit: eff("enemyDamage", { id: en.id, amount: 1 }),
+            })),
+          ...survivors(s)
+            .filter((p) => p.location === at)
+            .flatMap((p) => [
+              {
+                id: p.code,
+                label: card(p.code).name,
+                hit: eff("damage", {
+                  actor: p.code,
+                  damage: 1,
+                  direct: true,
+                  source: "60477",
+                }),
+              },
+              ...p.assets
+                .filter((a) => card(a.code).health)
+                .map((a) => ({
+                  id: a.id,
+                  label: card(a.code).name,
+                  hit: eff("applyDamage", {
+                    source: "60477",
+                    data: { allocations: { [a.id]: { damage: 1, horror: 0 } } },
+                  }),
+                })),
+            ]),
+        ];
+        if (!targets.length) break;
+        choice(
+          s,
+          "Blood Curse",
+          "Deal 1 damage to a card with health at your location.",
+          targets.map((x) => option(x.id, x.label, [x.hit])),
+        );
+        break;
+      }
+      case "whispers": {
+        // Eldritch Whispers: "place up to 2 charges or 2 secrets among assets
+        // you control." One kind for both.
+        const n = e.amount || 0;
+        const kind = e.data?.kind as string | undefined;
+        const fits = s.player.assets.filter((a) => {
+          const k = usesKind(a.code);
+          return (k === "charges" || k === "secrets") && (!kind || k === kind);
+        });
+        if (!n || !fits.length) break;
+        choice(
+          s,
+          "Eldritch Whispers",
+          `Place ${n} more ${kind || "charge or secret"}${n === 1 ? "" : "s"} among assets you control.`,
+          [
+            ...fits.map((a) =>
+              option(
+                a.id,
+                `${card(a.code).name} · ${a.uses} ${usesKind(a.code)}`,
+                [
+                  eff("whisperPlace", { id: a.id }),
+                  eff("whispers", {
+                    amount: n - 1,
+                    data: { kind: usesKind(a.code) },
+                  }),
+                ],
+              ),
+            ),
+            option("done", "Place no more", []),
+          ],
+        );
+        break;
+      }
+      case "whisperPlace": {
+        const a = asset(s, e.id);
+        if (a) {
+          a.uses++;
+          log(
+            s,
+            `Eldritch Whispers places 1 ${usesKind(a.code)} on ${card(a.code).name}.`,
+          );
+        }
+        break;
+      }
+      case "ultimateOffer": {
+        const who = ((e.data?.who as string[]) || [])
+          .map((code) => party(s).find((p) => p.code === code))
+          .filter(
+            (p): p is Investigator =>
+              !!p && p.hand.some((c) => c.code === "60480"),
+          );
+        if (!who.length) break;
+        choice(
+          s,
+          "Ultimate Sacrifice",
+          "The investigation phase ends. Play Ultimate Sacrifice to repeat the investigation phase? At the end of that phase you are defeated and suffer 1 physical trauma.",
+          [
+            ...who.map((p) => {
+              const c = p.hand.find((x) => x.code === "60480")!;
+              return option(
+                p.code,
+                `${card(p.code).name} plays Ultimate Sacrifice`,
+                [
+                  eff("payEvent", { actor: p.code, id: c.id, amount: 0 }),
+                  eff("ultimate", { actor: p.code }),
+                  ...daggerOffer(s, c.id, p),
+                  eff("finishLimbo", { actor: p.code, data: { ids: [c.id] } }),
+                ],
+              );
+            }),
+            option("skip", "Let the phase end", []),
+          ],
+        );
+        break;
+      }
+      case "ultimate": {
+        // "Repeat the investigation phase."
+        s.player.flags.game_ultimate = true;
+        s.player.flags.game_sacrificeDue = true;
+        s.queue = s.queue.filter((q) => q.kind !== "investigationEnd");
+        for (const p of survivors(s)) {
+          p.actions = 3;
+          p.actionsTaken = 0;
+          p.turnEnded = false;
+          p.turnStarted = false;
+        }
+        const first =
+          survivors(s).find((p) => p.code === s.leadInvestigator) ||
+          survivors(s)[0];
+        log(
+          s,
+          `Ultimate Sacrifice: ${card(s.player.code).name} repeats the investigation phase.`,
+          "story",
+        );
+        if (first) {
+          focus(s, first.code);
+          s.turnInvestigator = first.code;
+        }
+        break;
+      }
+      case "sacrificeEnd": {
+        delete s.player.flags.game_sacrificeDue;
+        if (s.player.status !== "active") break;
+        s.player.physicalTrauma++;
+        log(
+          s,
+          `Ultimate Sacrifice: ${card(s.player.code).name} is defeated and suffers 1 physical trauma.`,
+          "bad",
+        );
+        elimination(s, "defeated");
+        break;
+      }
       case "contingencyOffer": {
         const suspended = s.queue.find((q) => q.kind === "resumeTest");
         const t = suspended?.data?.test as Test | undefined;
@@ -8982,7 +9444,10 @@ function makeRoom(
     slot === "Hand"
       ? 2 + Math.min(archivists, tomes) + Math.min(vests, firearms)
       : slot === "Arcane"
-        ? 2 + Math.min(spirits, spells)
+        ? 2 +
+          Math.min(spirits, spells) +
+          // Arcane Experience: "You have 1 additional arcane slot."
+          s.player.assets.filter((a) => a.code === "60478").length
         : 1;
   const threatSlots = s.player.threats
     .filter((c) => card(c).slot?.replace(/ x\d+$/, "") === slot)
@@ -9097,6 +9562,8 @@ function startFight(
   if (ignoreRetaliate || weapon?.ignoreRetaliate) test.ignoreRetaliate = true;
   // Polished Cane: "Add your agility to your combat for this attack."
   if (weapon?.ability === "cane") test.addedSkill = "agility";
+  // Ritual Dagger: "Add your [willpower] to your [combat] for this attack."
+  if (weapon?.ability === "dagger") test.addedSkill = "willpower";
   return test;
 }
 function perform(s: GameState, e: Effect) {
@@ -9159,6 +9626,11 @@ function perform(s: GameState, e: Effect) {
       if (!en) break;
       const a = asset(s, source);
       const weapon = a && WEAPONS[a.code];
+      // Dread Curse of Azathoth: "Place 1 doom on Dread Curse of Azathoth".
+      if (a && weapon?.ability === "azathoth") {
+        a.doom = (a.doom || 0) + 1;
+        log(s, "Dread Curse of Azathoth: 1 doom is placed on it.", "bad");
+      }
       if (a && weapon?.ability === "ra") {
         front(
           s,
@@ -9234,7 +9706,7 @@ function perform(s: GameState, e: Effect) {
           s,
           "evade",
           // Shadowmeld: "Evade (willpower)."
-          ["60461", "60409"].includes(asset(s, source)?.code || "")
+          ["60461", "60482", "60409"].includes(asset(s, source)?.code || "")
             ? "willpower"
             : "agility",
           card(en.code).enemy_evade || 0,
@@ -9245,11 +9717,13 @@ function perform(s: GameState, e: Effect) {
             ? Math.min(3, s.player.clues)
             : source === "60271"
               ? 3
-              : source === "60262" || source === "60366"
+              : asset(s, source)?.code === "60482"
                 ? 2
-                : source === "60564"
-                  ? 1
-                  : 0,
+                : source === "60262" || source === "60366"
+                  ? 2
+                  : source === "60564"
+                    ? 1
+                    : 0,
         );
       // Slip Away: "Add your [intellect] to your skill value for this
       // evasion attempt."
@@ -9726,7 +10200,11 @@ function perform(s: GameState, e: Effect) {
         break;
       }
       enterLimbo(s, c.id);
-      front(s, eff("finishLimbo", { data: { ids: [c.id] } }));
+      front(
+        s,
+        ...daggerOffer(s, c.id),
+        eff("finishLimbo", { data: { ids: [c.id] } }),
+      );
       log(s, `Played ${def.name}.`);
       switch (c.code) {
         case "12011":
@@ -10091,6 +10569,19 @@ function perform(s: GameState, e: Effect) {
               source: "60367",
               skill: "combat",
               amount: 2,
+            }),
+          );
+          break;
+        case "60483":
+          // Bend Blood: "Fight ([willpower]). You get +3 [willpower] and deal
+          // +1 damage for this attack."
+          front(
+            s,
+            eff("chooseFightTarget", {
+              source: "60483",
+              skill: "willpower",
+              amount: 3,
+              data: { extra: 1 },
             }),
           );
           break;
@@ -10677,7 +11168,7 @@ export function canAct(
   if (
     kind === "evade" &&
     source &&
-    !["60461", "60409"].includes(asset(s, source)?.code || "")
+    !["60461", "60482", "60409"].includes(asset(s, source)?.code || "")
   )
     return "Only Shadowmeld or Ineffable Truth can evade with an asset.";
   if (
@@ -10946,7 +11437,8 @@ export function canPlay(s: GameState, id: string): string | null {
   if (
     s.player.resources +
       eventSupplies(s, c.code) +
-      (robesFor(s, c.code) ? 1 : 0) <
+      (robesFor(s, c.code) ? 1 : 0) +
+      (ceremonial(s, c.code) && playCost(c.code, s) > 0 ? 1 : 0) <
     playCost(c.code, s)
   )
     return "Not enough resources.";
@@ -11065,7 +11557,7 @@ export function canPlay(s: GameState, id: string): string | null {
   if (c.code === "60466" && !spiritualTargets(s).length)
     return "No non-Elite enemy at your location or a connecting location.";
   if (
-    ["60367", "60378", "60261", "60273", "60266"].includes(c.code) &&
+    ["60367", "60378", "60483", "60261", "60273", "60266"].includes(c.code) &&
     !eventFightTargets(s).length
   )
     return "No enemy at your location to attack.";
@@ -11431,7 +11923,7 @@ function finishReveal(s: GameState) {
     );
   // Shadowmeld: "If you reveal a [tablet] token during this test, remove 1
   // charge from Shadowmeld (if you cannot, lose 1 action and discard this card)."
-  if (a?.code === "60461" && t.tokens.includes("tablet"))
+  if (a && ["60461", "60482"].includes(a.code) && t.tokens.includes("tablet"))
     tokenEffects.push(eff("meldTablet", { id: a.id }));
   if (tokenEffects.length) {
     // Token consequences precede final skill values and test results. A test
@@ -11614,6 +12106,15 @@ function resolve(s: GameState) {
           hit.code !== "60103" &&
           enemyHealth(s, hit) - hit.damage > base;
         if (nathaniel) s.player.flags[`nathaniel_${s.phase}`] = true;
+        // Bend Blood: "If you succeed, deal 1 damage to each other enemy at
+        // your location. Each enemy dealt damage by Bend Blood cannot attack
+        // you for the remainder of the round."
+        if (t.source === "60483")
+          after1.push(eff("bendBlood", { target: t.target }));
+        // Dread Curse of Azathoth: "If this attack defeats an enemy, remove 1
+        // doom from Dread Curse of Azathoth."
+        if (a?.code === "60474")
+          after1.push(eff("curseDefeat", { id: a.id, target: t.target }));
         const damage = immune(activeEnemy(s, t.target)?.code || "")
           ? 1
           : attackDamage(s, t) +
@@ -11687,7 +12188,7 @@ function resolve(s: GameState) {
         if (attachmentAt(s, t.source)?.a.code === "60562")
           effects.push(eff("decoyMove", { id: t.source }));
         const meld = asset(s, t.source);
-        if (meld?.code === "60461")
+        if (meld?.code === "60461" || meld?.code === "60482")
           effects.push(eff("meldMove", { id: meld.id }));
         // Ineffable Truth: "If you succeed, deal 1 damage to the evaded enemy."
         if (
@@ -11774,6 +12275,16 @@ function resolve(s: GameState) {
           ]),
         );
     for (const c of committed) {
+      // Blood Curse (3): "If this test is successful, deal 1 damage to a card
+      // with health at your location."
+      if (c.code === "60477")
+        results.push(
+          group("Blood Curse · deal 1 damage", [
+            eff("curse3", {
+              actor: commitOwner(s, c.id)?.code || s.player.code,
+            }),
+          ]),
+        );
       // Blood Curse: "If this skill test is successful, take 1 direct damage."
       if (c.code === "60467") {
         const owner = commitOwner(s, c.id)?.code || s.player.code;
@@ -12194,6 +12705,32 @@ function resolve(s: GameState) {
         group("Out the Door · lose 4 resources", [eff("gain", { amount: -4 })]),
       );
   }
+  // Eldritch Whispers: "If a symbol token is revealed during this test,
+  // place up to 2 charges or 2 secrets among assets you control."
+  if (t.tokens.some((x) => CHAOS_SYMBOLS.has(x)))
+    for (const c of committed)
+      if (c.code === "60471")
+        results.push(
+          group("Eldritch Whispers · place 2 charges or secrets", [
+            eff("whispers", {
+              actor: commitOwner(s, c.id)?.code || s.player.code,
+              amount: 2,
+            }),
+          ]),
+        );
+  // Dread Curse of Azathoth: "If a [skull] or [elder_thing] token is
+  // revealed during this test, remove all doom from this card."
+  const curse = asset(s, t.source);
+  if (
+    curse?.code === "60474" &&
+    t.tokens.some((x) => x === "skull" || x === "elder_thing") &&
+    curse.doom
+  )
+    results.push(
+      group("Dread Curse of Azathoth · remove all doom", [
+        eff("curseClear", { id: curse.id }),
+      ]),
+    );
   // Lockpicks: "If you do not succeed by at least 2, discard Lockpicks."
   const picks = asset(s, t.source);
   if (
@@ -13112,6 +13649,7 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60367",
           "60377",
           "60378",
+          "60483",
           "60462",
           "60463",
           "60466",

@@ -31,6 +31,10 @@ export const researched = (code: string) =>
 export const researchNotes = (notes: readonly string[]) => [
   ...new Set(notes.filter((n) => Object.values(RESEARCH_NOTES).includes(n))),
 ];
+/** "Permanent" cards begin the game in play and do not count toward the
+ * deck size: buying one adds it to the deck list without replacing a card. */
+export const permanent = (code: string) =>
+  /^Permanent\./.test(card(code).text || "");
 /** Signatures and weaknesses never leave a deck. */
 export const required = (code: string) =>
   !!card(code).subtype_code || /deck only\./i.test(card(code).text || "");
@@ -84,6 +88,12 @@ export function buy(
     entry.notes,
   ).find((c) => c.code === code);
   if (!choice) return entry;
+  if (permanent(code) && !choice.replaces)
+    return {
+      ...entry,
+      deck: [...entry.deck, code],
+      xp: entry.xp - choice.cost,
+    };
   const out = choice.replaces || remove;
   if (!out || !entry.deck.includes(out)) return entry;
   if (!choice.replaces && !removable(entry.deck).includes(out)) return entry;
@@ -96,9 +106,11 @@ export function buy(
  * signatures and weaknesses, and only starter or scripted upgrade cards. */
 export function validCampaignDeck(investigator: string, deck: unknown) {
   const starter = STARTER_DECKS[investigator];
-  if (!starter || !Array.isArray(deck) || deck.length !== starter.length)
-    return false;
+  if (!starter || !Array.isArray(deck)) return false;
   if (!deck.every((c) => typeof c === "string")) return false;
+  if (!deck.every((c) => card(c))) return false;
+  const extra = (deck as string[]).filter((c) => permanent(c)).length;
+  if (deck.length !== starter.length + extra) return false;
   const pool = UPGRADE_CARDS[investigator] || [];
   for (const code of new Set(deck as string[])) {
     if (!card(code)) return false;
