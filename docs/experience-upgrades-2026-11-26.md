@@ -24,13 +24,14 @@ makes the upgrade cards of the investigator decks playable, pack by pack.
 
 ## Scripted packs
 
-| Investigator    | Upgrade cards                                                 |
-| --------------- | ------------------------------------------------------------- |
-| Tommy Muldoon   | all 13 (60170–60182), see the Tommy Muldoon commit of 26 Nov. |
-| Carolyn Fern    | all 13 (60270–60282), below                                   |
-| André Patel     | all 13 (60372–60384), below                                   |
-| Marie Lambeau   | all 14 (60470–60483), below                                   |
-| the other eight | not yet                                                       |
+| Investigator      | Upgrade cards                                                 |
+| ----------------- | ------------------------------------------------------------- |
+| Tommy Muldoon     | all 13 (60170–60182), see the Tommy Muldoon commit of 26 Nov. |
+| Carolyn Fern      | all 13 (60270–60282), below                                   |
+| André Patel       | all 13 (60372–60384), below                                   |
+| Marie Lambeau     | all 14 (60470–60483), below                                   |
+| Miguel de la Cruz | all 13 (60570–60582), below                                   |
+| the other seven   | not yet                                                       |
 
 ## Carolyn Fern's upgrade cards
 
@@ -191,8 +192,27 @@ with tests:
 - Retribution against a lone enemy dealt one hit instead of 1 damage per
   point.
 
+## Miguel de la Cruz's upgrade cards
+
+| Card                        | At the table                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Extra Rations (1)**       | Fast: 1 supply and exhaust to heal 1 damage from Miguel or an Ally he controls. Discarded with its last supply.                                     |
+| **Field Dressing (1)**      | After a Creature or Monster enemy at his location is defeated, 2 resources: heal up to 3 damage among investigators and Allies there.               |
+| **Rough (1)**               | One wild icon more for every 2 damage on its owner, rounded up.                                                                                     |
+| **Canteen (2)**             | Fast: 1 supply and exhaust to heal 2 horror.                                                                                                        |
+| **Hunter's Instinct (2)**   | After he engages an enemy, 1 supply and exhaust: a level 0–2 event from his discard pile to his hand.                                               |
+| **Winchester Model 52 (2)** | Fight for 1 ammo at combat +3 for 2 damage; or discard it to fight at +3 and evade the enemy on success. Neither provokes an attack of opportunity. |
+| **Guerrilla Tactics (2)**   | Fight or evade at +2, also an enemy at a connecting location; on success 1 more damage to that enemy.                                               |
+| **Respite (2)**             | Only with no enemy at his location: up to 3 level 0 events or skills from his discard pile shuffled into his deck, then draw 1.                     |
+| **Rope Trap (2)**           | Attached Trap: when an enemy enters, exhaust to deal 1 damage, then a token is revealed; a skull or auto-fail discards the trap.                    |
+| **Levelheaded (3)**         | Starting. 1 resource: +1 willpower or agility, +2 on a test against a scenario card.                                                                |
+| **Longbow (3)**             | 1 arrow: fight at agility +2 for 3 damage, ignoring aloof. Action: replenish its arrow.                                                             |
+| **Makeshift Bomb (3)**      | Attached Trap: after an enemy or investigator enters, discard it to deal 3 damage to each enemy and investigator there.                             |
+| **Timely Intervention (3)** | Three wild icons; may be committed after the tokens are revealed on his own test.                                                                   |
+
 ## Verification
 
-`tests/carolyn-upgrades.test.ts`, `tests/andre-upgrades.test.ts` and
-`tests/marie-upgrades.test.ts` quote each card. The bots buy upgrades in
+`tests/carolyn-upgrades.test.ts`, `tests/andre-upgrades.test.ts`,
+`tests/marie-upgrades.test.ts` and `tests/miguel-upgrades.test.ts` quote each
+card. The bots buy upgrades in
 every other game and have unlocked the Researched cards in half of those.

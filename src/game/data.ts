@@ -211,6 +211,10 @@ export const UPGRADE_CARDS: Record<string, string[]> = Object.assign(
     "60451": Array.from({ length: 14 }, (_, i) => String(60470 + i)).flatMap(
       (c) => (["60474", "60478"].includes(c) ? [c] : [c, c]),
     ),
+    // Miguel de la Cruz's 13 upgrade cards, two copies each.
+    "60551": Array.from({ length: 13 }, (_, i) => String(60570 + i)).flatMap(
+      (c) => [c, c],
+    ),
   },
 );
 export const PLAYABLE_INVESTIGATORS = [

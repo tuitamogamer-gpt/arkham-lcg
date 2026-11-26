@@ -838,6 +838,22 @@ export function Game({
                 </Button>
               ))}
             {s.player.assets
+              .filter((x) => x.code === "60575")
+              .flatMap((x) =>
+                s.enemies
+                  .filter((e) => !canAct(s, "winchester", e.id, x.id))
+                  .map((e) => (
+                    <Button
+                      secondary
+                      key={`winchester-${x.id}-${e.id}`}
+                      onClick={() => a("winchester", e.id, x.id)}
+                    >
+                      Winchester Model 52 · discard it: fight{" "}
+                      {card(e.code).name} at +3, evade it on success · 1 action
+                    </Button>
+                  )),
+              )}
+            {s.player.assets
               .filter((x) => ["60359", "60374"].includes(x.code))
               .flatMap((x) =>
                 s.enemies
@@ -855,9 +871,17 @@ export function Game({
               )}
             {s.player.assets
               .filter((x) =>
-                ["60252", "60259", "60256", "60279", "60270", "60381"].includes(
-                  x.code,
-                ),
+                [
+                  "60252",
+                  "60259",
+                  "60256",
+                  "60279",
+                  "60270",
+                  "60381",
+                  "60570",
+                  "60573",
+                  "60580",
+                ].includes(x.code),
               )
               .map((x) => {
                 const kind = {
@@ -867,6 +891,9 @@ export function Game({
                   "60279": "bast",
                   "60270": "magnify",
                   "60381": "wellReady",
+                  "60570": "rations",
+                  "60573": "canteen",
+                  "60580": "longbow",
                 }[x.code]!;
                 const label = {
                   "60252":
@@ -876,6 +903,9 @@ export function Game({
                   "60279": `Words of Bast · 1 horror, 1 or 2 secrets: search the encounter deck · ${tomeSecrets(s, x)} secrets · 1 action`,
                   "60270": "Magnifying Glass · return it to your hand · Fast",
                   "60381": "Well Connected · ready it · 2 resources · Fast",
+                  "60570": `Extra Rations · heal 1 damage · ${x.uses} supplies · Fast`,
+                  "60573": `Canteen · heal 2 horror · ${x.uses} supplies · Fast`,
+                  "60580": `Longbow · replenish 1 arrow · ${x.uses} arrow · 1 action`,
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (
@@ -1552,7 +1582,7 @@ export function Game({
               {s.player.hand
                 .filter(
                   (c) =>
-                    c.code === "12081" &&
+                    ["12081", "60582"].includes(c.code) &&
                     !s.test!.committed.includes(c.id) &&
                     commitValue(s, c.id) > 0,
                 )

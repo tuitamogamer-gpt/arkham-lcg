@@ -13,7 +13,8 @@ export type UsesKind =
   | "renown"
   | "rumors"
   | "offerings"
-  | "keys";
+  | "keys"
+  | "arrows";
 
 export interface WeaponScript {
   skill: Skill;
@@ -40,7 +41,8 @@ export interface WeaponScript {
     | "thompson"
     | "ra"
     | "azathoth"
-    | "dagger";
+    | "dagger"
+    | "longbow";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
   /** Exhausted to fight. */
@@ -380,6 +382,9 @@ export const DISCARD_WHEN_EMPTY = new Set([
   // Lockpicks (1) and The Grapevine (2).
   "60372",
   "60374",
+  // Extra Rations and Hunter's Instinct (2).
+  "60570",
+  "60574",
   "60456",
   "60561",
   "60507",
@@ -395,9 +400,12 @@ export const HAND_SIZE_BONUS: Record<string, number> = {
 export const usesKind = (code: string): UsesKind | undefined =>
   WEAPONS[code]?.uses ||
   TOOLS[code]?.uses ||
-  (/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors|offerings|keys)\)/.exec(
+  ((/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors|offerings|keys)\)/.exec(
     card(code)?.text || "",
-  )?.[1] as UsesKind | undefined);
+  )?.[1] ||
+    (/Uses \(\d+ arrows?\)/.test(card(code)?.text || "")
+      ? "arrows"
+      : undefined)) as UsesKind | undefined);
 export const printedUses = (code: string) =>
   Number(/Uses \((\d+)/.exec(card(code)?.text || "")?.[1] || 0);
 /** Events offered automatically at their reaction window, never by hand. */
@@ -441,6 +449,8 @@ export const DAMAGE_SKILLS = new Set([C(25), "60169", "60119", "60176"]);
 // Fast events with no "during your turn" restriction: Premonition, and
 // Miguel de la Cruz's Decoy Trap, Glassing and Lie in Wait.
 export const ANY_WINDOW_EVENTS = new Set([C(64), "60562", "60563", "60566"]);
+/** Field Dressing is offered when its window opens. */
+REACTION_EVENTS.add("60571");
 
 // Carolyn Fern's upgrade cards.
 // Magnifying Glass (1): "You get +1 [intellect] while investigating."
@@ -501,4 +511,23 @@ TOOLS["60481"] = {
   bonus: 2,
   effect:
     "Investigate with willpower +2. On success, you may spend 1 charge to discover 1 additional clue here or 1 clue at a connecting location.",
+};
+
+// Miguel de la Cruz's upgrade cards.
+// Winchester Model 52: "Spend 1 ammo: Fight ([combat]). You get +3 [combat]
+// and deal +1 damage for this attack."
+WEAPONS["60575"] = {
+  skill: "combat",
+  bonus: 3,
+  uses: "ammo",
+  damage: "always",
+};
+// Longbow: "Spend 1 arrow: Fight ([agility]). You get +2 [agility] and deal
+// +2 damage for this attack. This attack ignores the aloof keyword."
+WEAPONS["60580"] = {
+  skill: "agility",
+  bonus: 2,
+  uses: "arrows",
+  spendOnUse: true,
+  ability: "longbow",
 };

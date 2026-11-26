@@ -69,8 +69,9 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       if (!canAct(s, kind, e.id))
         acts.push({ type: "act", kind, target: e.id });
     for (const a of s.player.assets)
-      if (!canAct(s, "fight", e.id, a.id))
-        acts.push({ type: "act", kind: "fight", target: e.id, source: a.id });
+      for (const kind of ["fight", "winchester"])
+        if (!canAct(s, kind, e.id, a.id))
+          acts.push({ type: "act", kind, target: e.id, source: a.id });
   }
   for (const a of s.player.assets)
     if (!canAct(s, "investigate", undefined, a.id))
@@ -88,6 +89,9 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "bast",
       "magnify",
       "wellReady",
+      "rations",
+      "canteen",
+      "longbow",
       "fame",
       "grandmere",
       "initiate",

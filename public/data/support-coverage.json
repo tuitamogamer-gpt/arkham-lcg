@@ -359,6 +359,19 @@
       "60481",
       "60482",
       "60483",
+      "60570",
+      "60571",
+      "60572",
+      "60573",
+      "60574",
+      "60575",
+      "60576",
+      "60577",
+      "60578",
+      "60579",
+      "60580",
+      "60581",
+      "60582",
       "12105",
       "12113",
       "12117",
@@ -1613,7 +1626,7 @@
     },
     {
       "path": "src/game/data.ts",
-      "sha256": "9981b862f0ac743d81490d55dbaccf864ca9d04f745694727fc9d6a92cbb6a21"
+      "sha256": "7c3731a60e542bb7782673c7af7ac195be318174909eb2cf427ad182769aee83"
     },
     {
       "path": "public/data/core-2026.json",
@@ -1637,7 +1650,7 @@
     },
     {
       "path": "public/data/investigator-decks.json",
-      "sha256": "6cdb0478e38b6d0ff7fc9afbc1f2433f0f4b5b28bd7c87aab336753d01df9869"
+      "sha256": "534d7ce4dfdbf109a7eb6a7d2bd238de3cbe6f6aa0b48c0e96296a202553ea86"
     }
   ],
   "limitations": [

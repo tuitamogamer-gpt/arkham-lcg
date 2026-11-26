@@ -86,7 +86,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
           { type: "resolve" },
           // Timely Intervention may be committed after the token.
           ...s.player.hand
-            .filter((c) => c.code === C(81))
+            .filter((c) => [C(81), "60582"].includes(c.code))
             .map((c) => ({ type: "commit", id: c.id }) as Action),
         ];
   if (s.status === "mulligan")
@@ -125,8 +125,9 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       if (!canAct(s, kind, e.id))
         acts.push({ type: "act", kind, target: e.id });
     for (const a of s.player.assets)
-      if (!canAct(s, "fight", e.id, a.id))
-        acts.push({ type: "act", kind: "fight", target: e.id, source: a.id });
+      for (const kind of ["fight", "winchester"])
+        if (!canAct(s, kind, e.id, a.id))
+          acts.push({ type: "act", kind, target: e.id, source: a.id });
   }
   for (const a of s.player.assets) {
     if (!canAct(s, "investigate", undefined, a.id))
@@ -150,6 +151,9 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "bast",
       "magnify",
       "wellReady",
+      "rations",
+      "canteen",
+      "longbow",
       "fame",
       "grandmere",
       "initiate",
