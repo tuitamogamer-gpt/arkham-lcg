@@ -441,3 +441,85 @@ test("Bend Blood fights at willpower +3 for 2 damage, hurts each other enemy, an
   s = settle(s);
   assert.equal(s.player.damage + s.player.horror, 0, "it cannot attack her");
 });
+
+test("review: an Exceptional card costs twice its level in experience", () => {
+  const starter = STARTER_DECKS[MARIE];
+  const curse = upgradeChoices(MARIE, starter, 10).find(
+    (c) => c.code === AZATHOTH,
+  )!;
+  assert.equal(curse.cost, 6);
+  assert.ok(
+    !upgradeChoices(MARIE, starter, 5).some((c) => c.code === AZATHOTH),
+  );
+  // André's Exceptional relics too.
+  const andre = upgradeChoices("60351", STARTER_DECKS["60351"], 20);
+  assert.equal(andre.find((c) => c.code === "60379")!.cost, 6);
+  assert.equal(andre.find((c) => c.code === "60384")!.cost, 10);
+});
+
+test("review: a Permanent card is never offered for discard", () => {
+  let s = ready();
+  equip(s, EXPERIENCE);
+  const flame = equip(s, FLAME);
+  s = resolve(s, { kind: "discardAssetChoice" } as Effect);
+  assert.deepEqual(
+    s.decision!.choices.map((c) => c.id),
+    [flame.id],
+  );
+});
+
+test("review: Ritual Dagger is offered when Marie protects a companion with Retribution", () => {
+  let s = ready([MARIE, C(1)]);
+  const [ret] = give(s, RETRIBUTION);
+  equip(s, DAGGER);
+  const daniela = party(s).find((p) => p.code === C(1))!;
+  daniela.location = s.player.location;
+  const hound = enemy(s, HELLHOUND, { engagedWith: C(1) });
+  s = resolve(s, {
+    kind: "attack",
+    actor: C(1),
+    id: hound.id,
+    source: "enemy",
+  } as Effect);
+  s = choose(s, `retribution:${MARIE}`);
+  while (s.decision && s.decision.title !== "Ritual Dagger")
+    s = choose(s, s.decision.choices.at(-1)!.id);
+  assert.equal(s.decision?.title, "Ritual Dagger");
+  s = choose(s, "shuffle");
+  s = settle(s);
+  const marie = party(s).find((p) => p.code === MARIE)!;
+  assert.ok(marie.deck.some((c) => c.id === ret.id));
+  // The attack still happened: Daniela was attacked, Marie took its damage.
+  const dani = party(s).find((p) => p.code === C(1))!;
+  assert.equal(dani.damage + dani.horror, 0);
+  assert.equal(dani.flags[`attacked_${hound.id}`], true);
+});
+
+test("review: Ceremonial Robes also discount a Spell played in the attack window", () => {
+  let s = ready();
+  equip(s, ROBES);
+  s.player.resources = 0;
+  s.player.damage = 2;
+  give(s, WARD);
+  const cantor = enemy(s, CANTOR);
+  s = resolve(s, {
+    kind: "attack",
+    actor: MARIE,
+    id: cantor.id,
+    source: "enemy",
+  } as Effect);
+  assert.equal(s.decision?.title, "Dodge", "Blood Ward costs 0 with the robes");
+  s = choose(s, `ward:${MARIE}`);
+  s = settle(s);
+  assert.equal(s.player.resources, 0);
+  assert.equal(s.player.flags.ceremonial, true);
+});
+
+test("review: Blood Curse (0) and Blood Curse (3) share the Max 1 committed limit", () => {
+  let s = ready();
+  const [low, high] = give(s, "60467", CURSE3);
+  s = step(s, { type: "act", kind: "investigate" });
+  s = step(s, { type: "commit", id: low.id });
+  s = step(s, { type: "commit", id: high.id });
+  assert.deepEqual(s.test!.committed, [low.id]);
+});

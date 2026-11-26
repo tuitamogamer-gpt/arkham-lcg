@@ -490,3 +490,10 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review found a negative action count after a Black Fan defeat at turn start, The Red Clock resolving after an ended turn, and Contingency skipped after Sacrificial Doll; all corrected with tests.
 - Verification: **984/984** tests, TypeScript; bots 400 games, 600 more in the review.
 - Next: Marie Lambeau's upgrade cards.
+
+## Marie Lambeau's upgrade cards — 26 November 2026
+
+- User said to continue. Marie Lambeau's 14 upgrade cards are scripted, among them Retribution, Ultimate Sacrifice, Ritual Dagger and the Permanent Arcane Experience, which begins the game in play outside the deck ([details](docs/experience-upgrades-2026-11-26.md)).
+- An independent review found nine errors, among them Exceptional cards costing single experience, Retribution canceling the attack, and Ultimate Sacrifice keeping phase limits; all corrected with tests.
+- Verification: **1004/1004** tests, TypeScript; bots 400 games, 250 more in the review.
+- Next: Miguel de la Cruz's upgrade cards.

@@ -8,7 +8,7 @@ makes the upgrade cards of the investigator decks playable, pack by pack.
 ## How experience is spent
 
 - An upgrade replaces its lower level copy of the same card and costs the
-  difference in level (at least 1). A new card replaces a level 0 card the
+  difference in level (at least 1); an Exceptional card costs twice as much. A new card replaces a level 0 card the
   player chooses and costs its level. The deck always keeps its size.
 - Signatures and weaknesses never leave a deck; at most two copies of a title,
   and never more copies than the pack holds.
@@ -167,6 +167,29 @@ Experience (Limit 1 per deck), and two of every other upgrade.
   because it is the same round.
 - **Ritual Dagger** is also offered for Spell events played in a reaction
   window (Blood Ward, Retribution, Ultimate Sacrifice).
+
+### Independent review of Marie's cards
+
+A second reader compared every card with the engine and played 250 bot games
+with fully upgraded Marie decks. It found nine rules errors, all corrected
+with tests:
+
+- **Exceptional** cards cost their level in experience instead of twice their
+  level. Dread Curse of Azathoth now costs 6; André's Black Fan 6 and Red
+  Clock 10.
+- A Permanent card could be chosen for the Hellhound's discard. Permanent
+  cards are never offered.
+- Ritual Dagger was missing when Marie played Retribution or Ultimate
+  Sacrifice for another investigator, and after Hypnotic Gaze.
+- Ceremonial Robes did not discount Spells played in the attack window.
+- Ultimate Sacrifice kept the first phase's "once per phase" and per-turn
+  limits and skipped the window before the first turn.
+- Blood Curse (0) and Blood Curse (3) could both be committed to one test;
+  "Max 1 committed" now compares titles.
+- Retribution canceled the attack. Now the attack still happens and Marie
+  takes its damage and horror, so reactions to the attack still occur.
+- Retribution against a lone enemy dealt one hit instead of 1 damage per
+  point.
 
 ## Verification
 

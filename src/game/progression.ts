@@ -31,6 +31,9 @@ export const researched = (code: string) =>
 export const researchNotes = (notes: readonly string[]) => [
   ...new Set(notes.filter((n) => Object.values(RESEARCH_NOTES).includes(n))),
 ];
+export const exceptional = (code: string) =>
+  !!(card(code) as { exceptional?: boolean }).exceptional ||
+  /^Exceptional\./.test(card(code).text || "");
 /** "Permanent" cards begin the game in play and do not count toward the
  * deck size: buying one adds it to the deck list without replacing a card. */
 export const permanent = (code: string) =>
@@ -65,7 +68,11 @@ export function upgradeChoices(
       .sort((a, b) => level(b) - level(a))[0];
     const titleCopies = deck.filter((c) => card(c).name === name).length;
     if (!lower && titleCopies >= 2) continue;
-    const cost = Math.max(1, level(code) - (lower ? level(lower) : 0));
+    // Exceptional: "costs twice the normal amount of experience".
+    const cost = Math.max(
+      1,
+      (level(code) - (lower ? level(lower) : 0)) * (exceptional(code) ? 2 : 1),
+    );
     if (cost <= xp) out.push({ code, cost, replaces: lower });
   }
   return out;

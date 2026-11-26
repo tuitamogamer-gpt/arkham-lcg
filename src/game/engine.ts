@@ -278,7 +278,11 @@ export function fastOptions(s: GameState): FastOption[] {
             0 &&
           !(
             card(c.code).text?.includes("Max 1 committed") &&
-            t.committed.some((id) => committedCard(s, id)?.code === c.code)
+            t.committed.some(
+              (id) =>
+                card(committedCard(s, id)?.code || "")?.name ===
+                card(c.code).name,
+            )
           )
         )
           add(
@@ -884,15 +888,34 @@ const robesFor = (s: GameState, code: string) =>
     : undefined;
 /** Ceremonial Robes (1): "Reduce the cost of the first Spell or Ritual card
  * you play each round by 1." */
-const ceremonial = (s: GameState, code: string) =>
+const ceremonial = (s: GameState, code: string, who = s.player) =>
   (hasTrait(code, "Spell") || hasTrait(code, "Ritual")) &&
-  !s.player.flags.ceremonial &&
-  s.player.assets.some((a) => a.code === "60470");
+  !who.flags.ceremonial &&
+  who.assets.some((a) => a.code === "60470");
+/** The cost of an event played from a reaction window, after Ceremonial
+ * Robes. */
+const windowCost = (
+  s: GameState,
+  who: Investigator,
+  code: string,
+  base: number,
+) => Math.max(0, base - (base > 0 && ceremonial(s, code, who) ? 1 : 0));
+/** Whether an investigator can pay for a reaction-window event in hand. */
+const canPayWindow = (
+  s: GameState,
+  who: Investigator,
+  code: string,
+  base: number,
+) =>
+  who.hand.some((c) => c.code === code) &&
+  who.resources >= windowCost(s, who, code, base);
 /** Ritual Dagger: "After you play a Spell event, take 1 damage and exhaust
  * Ritual Dagger: Shuffle that event into your deck instead of discarding
  * it." */
 function daggerOffer(s: GameState, id: string, who = s.player): Effect[] {
-  const c = (s.limbo || []).find((x) => x.id === id) || handCard(s, id);
+  const c =
+    (s.limbo || []).find((x) => x.id === id) ||
+    who.hand.find((x) => x.id === id);
   const code = c?.code || "";
   if (card(code)?.type_code !== "event" || !hasTrait(code, "Spell")) return [];
   const dagger = who.assets.find((a) => a.code === "60475" && !a.exhausted);
@@ -3731,12 +3754,12 @@ function drain(s: GameState) {
               (p.resources >= 3 && p.hand.some((c) => c.code === "60414")) ||
               // Blood Ward: "Play when a non-Elite enemy attacks an
               // investigator at your location."
-              (p.resources >= 1 &&
-                p.hand.some((c) => c.code === "60472") &&
+              (canPayWindow(s, p, "60472", 1) &&
                 !card(enemy.code).traits?.includes("Elite")) ||
               // Retribution: "Play when an enemy attacks an investigator at
               // your location."
-              (p.resources >= 2 && p.hand.some((c) => c.code === "60473"))),
+              canPayWindow(s, p, "60473", 2) ||
+              canPayWindow(s, p, "60414", 3)),
         );
         if (dodgers.length && !e.data?.dodgeAsked) {
           front(
@@ -3809,17 +3832,36 @@ function drain(s: GameState) {
         const ward = s.player.assets.find(
           (a) => a.code === "60106" && !a.exhausted && a.uses > 0,
         );
+        // Retribution: "You take all damage and horror from this attack."
+        const redirect = e.data?.redirect as string | undefined;
+        if (redirect)
+          log(
+            s,
+            `Retribution: ${card(redirect).name} takes the damage and horror of this attack.`,
+          );
         front(
           s,
           ...(ward &&
+          !redirect &&
           (card(enemy.code).enemy_damage || card(enemy.code).enemy_horror)
             ? [eff("fleshWard", { id: ward.id, source: enemy.code })]
             : []),
           eff("damage", {
+            ...(redirect ? { actor: redirect } : {}),
             source: enemy.code,
             damage: card(enemy.code).enemy_damage || 0,
             horror: card(enemy.code).enemy_horror || 0,
           }),
+          ...(redirect
+            ? [
+                eff("retribution", {
+                  actor: redirect,
+                  amount:
+                    (card(enemy.code).enemy_damage || 0) +
+                    (card(enemy.code).enemy_horror || 0),
+                }),
+              ]
+            : []),
           ...(enemy.code === C(122) && s.phase === "enemy"
             ? [eff("discardAssetChoice")]
             : []),
@@ -3896,6 +3938,14 @@ function drain(s: GameState) {
         enterLimbo(s, e.id!);
         // Same Old Thing's supplies pay for events first.
         let cost = e.amount || 0;
+        // Ceremonial Robes (1): the first Spell or Ritual each round.
+        if (code && ceremonial(s, code)) {
+          s.player.flags.ceremonial = true;
+          if (cost > 0) {
+            cost--;
+            log(s, `Ceremonial Robes: ${card(code).name} costs 1 less.`);
+          }
+        }
         for (const a of sameOldThings(s)) {
           const n = Math.min(cost, a.uses);
           if (!n || !code) continue;
@@ -4151,8 +4201,9 @@ function drain(s: GameState) {
       }
       case "discardAssetChoice": {
         // Premonition waits in play as an event, not an asset.
+        // Permanent cards cannot leave play.
         const assets = s.player.assets.filter(
-          (a) => card(a.code).type_code === "asset",
+          (a) => card(a.code).type_code === "asset" && !permanent(a.code),
         );
         if (assets.length)
           choice(
@@ -6308,8 +6359,9 @@ function drain(s: GameState) {
               !!p &&
               ((p.resources >= 1 && p.hand.some((c) => c.code === "60113")) ||
                 (p.resources >= 3 && p.hand.some((c) => c.code === "60414")) ||
-                (p.resources >= 1 && p.hand.some((c) => c.code === "60472")) ||
-                (p.resources >= 2 && p.hand.some((c) => c.code === "60473"))),
+                canPayWindow(s, p, "60472", 1) ||
+                canPayWindow(s, p, "60473", 2) ||
+                canPayWindow(s, p, "60414", 3)),
           );
         if (!en || !dodgers.length) break;
         const victim = String(e.data?.victim || "");
@@ -6321,23 +6373,25 @@ function drain(s: GameState) {
           [
             // Hypnotic Gaze: "Cancel that attack. Then, reveal a random token."
             ...dodgers
-              .filter(
-                (p) =>
-                  p.resources >= 3 && p.hand.some((x) => x.code === "60414"),
-              )
+              .filter((p) => canPayWindow(s, p, "60414", 3))
               .map((p) => {
                 const c = p.hand.find((x) => x.code === "60414")!;
                 return option(
                   `gaze:${p.code}`,
                   `${card(p.code).name} plays Hypnotic Gaze`,
                   [
-                    eff("payEvent", { actor: p.code, id: c.id, amount: 3 }),
+                    eff("payEvent", {
+                      actor: p.code,
+                      id: c.id,
+                      amount: 3,
+                    }),
                     eff("cancelAttack", {
                       actor: "scenario",
                       id: en.id,
                       source: e.source,
                     }),
                     eff("gazeToken", { actor: p.code, id: en.id }),
+                    ...daggerOffer(s, c.id, p),
                     eff("finishLimbo", {
                       actor: p.code,
                       data: { ids: [c.id] },
@@ -6365,12 +6419,7 @@ function drain(s: GameState) {
             // Blood Ward: "Cancel that attack and heal 2 damage from the
             // targeted investigator."
             ...dodgers
-              .filter(
-                (p) =>
-                  !elite &&
-                  p.resources >= 1 &&
-                  p.hand.some((x) => x.code === "60472"),
-              )
+              .filter((p) => !elite && canPayWindow(s, p, "60472", 1))
               .map((p) => {
                 const c = p.hand.find((x) => x.code === "60472")!;
                 return option(
@@ -6400,10 +6449,7 @@ function drain(s: GameState) {
             // For each point of damage/horror taken, deal 1 damage to an
             // enemy at your location."
             ...dodgers
-              .filter(
-                (p) =>
-                  p.resources >= 2 && p.hand.some((x) => x.code === "60473"),
-              )
+              .filter((p) => canPayWindow(s, p, "60473", 2))
               .map((p) => {
                 const c = p.hand.find((x) => x.code === "60473")!;
                 const dmg = card(en.code).enemy_damage || 0;
@@ -6413,18 +6459,14 @@ function drain(s: GameState) {
                   `${card(p.code).name} plays Retribution`,
                   [
                     eff("payEvent", { actor: p.code, id: c.id, amount: 2 }),
-                    eff("cancelAttack", {
+                    // The attack still happens; Marie takes its damage and
+                    // horror instead of the attacked investigator.
+                    eff("redirectAttack", {
                       actor: "scenario",
                       id: en.id,
-                      source: e.source,
+                      target: p.code,
+                      amount: dmg + hor,
                     }),
-                    eff("damage", {
-                      actor: p.code,
-                      damage: dmg,
-                      horror: hor,
-                      source: en.code,
-                    }),
-                    eff("retribution", { actor: p.code, amount: dmg + hor }),
                     ...daggerOffer(s, c.id, p),
                     eff("finishLimbo", {
                       actor: p.code,
@@ -8654,6 +8696,11 @@ function drain(s: GameState) {
         );
         break;
       }
+      case "redirectAttack": {
+        const q = s.queue.find((x) => x.kind === "attack" && x.id === e.id);
+        if (q) q.data = { ...q.data, redirect: e.target };
+        break;
+      }
       case "retribution": {
         const n = e.amount || 0;
         const here = s.enemies.filter(
@@ -8661,7 +8708,13 @@ function drain(s: GameState) {
         );
         if (!n || !here.length || s.player.status !== "active") break;
         if (here.length === 1) {
-          front(s, eff("enemyDamage", { id: here[0].id, amount: n }));
+          // "For each point ... deal 1 damage": n separate damages.
+          front(
+            s,
+            ...Array.from({ length: n }, () =>
+              eff("enemyDamage", { id: here[0].id, amount: 1 }),
+            ),
+          );
           break;
         }
         choice(
@@ -8848,19 +8901,20 @@ function drain(s: GameState) {
           p.actionsTaken = 0;
           p.turnEnded = false;
           p.turnStarted = false;
+          // A new phase and new turns: phase and turn limits start over.
+          for (const flag of Object.keys(p.flags))
+            if (
+              flag.endsWith("_investigation") ||
+              ["extraEvade", "extraEvent", "fanAction", "spent"].includes(flag)
+            )
+              delete p.flags[flag];
         }
-        const first =
-          survivors(s).find((p) => p.code === s.leadInvestigator) ||
-          survivors(s)[0];
         log(
           s,
           `Ultimate Sacrifice: ${card(s.player.code).name} repeats the investigation phase.`,
           "story",
         );
-        if (first) {
-          focus(s, first.code);
-          s.turnInvestigator = first.code;
-        }
+        front(s, eff("investigation", { actor: "scenario" }));
         break;
       }
       case "sacrificeEnd": {
@@ -13372,7 +13426,10 @@ function reduceCore(state: GameState, action: Action): GameState {
     }
     if (
       card(c.code).text?.includes("Max 1 committed") &&
-      s.test.committed.some((id) => committedCard(s, id)?.code === c.code)
+      s.test.committed.some(
+        (id) =>
+          card(committedCard(s, id)?.code || "")?.name === card(c.code).name,
+      )
     ) {
       s.error = "Only one copy may be committed to this test.";
       return s;
@@ -13460,7 +13517,7 @@ function reduceCore(state: GameState, action: Action): GameState {
           !(
             def.text?.includes("Max 1 committed") &&
             s.test.committed.some(
-              (id) => committedCard(s, id)?.code === top.code,
+              (id) => card(committedCard(s, id)?.code || "")?.name === def.name,
             )
           ) &&
           top.code !== "60304" &&
