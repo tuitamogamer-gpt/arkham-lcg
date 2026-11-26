@@ -24,7 +24,7 @@ export const SCRIPTED_DECK_INVESTIGATORS = [
 ];
 
 /** Investigators whose pack's upgrade cards are scripted too. */
-export const SCRIPTED_UPGRADES = ["60151"];
+export const SCRIPTED_UPGRADES = ["60151", "60251"];
 
 export function investigatorDeckCards(
   manifest,
@@ -83,7 +83,7 @@ export async function buildInvestigatorDecks(
     count: cards.length,
     sha256: createHash("sha256").update(body).digest("hex"),
     notes:
-      "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games.",
+      `Starter lists: the investigator, signature cards, the supplied basic weakness and the 30 deck cards, plus the upgrade cards of ${SCRIPTED_UPGRADES.length} packs (${SCRIPTED_UPGRADES.join(", ")}). Content remains property of Fantasy Flight Games.`,
   };
   await writeFile(resolve(dataDir, "investigator-decks.json"), body);
   await writeFile(

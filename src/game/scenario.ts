@@ -40,10 +40,10 @@ export const SPREADING_FLAMES = {
   agendaDoom: [3, 5, 10],
   acts: [C(109), C(110), C(111), C(112)],
   /** Group clue cost per investigator, and where it must be paid. */
-  actClueCost: { 1: { perInvestigator: 2 }, 3: { perInvestigator: 3, at: C(120) } } as Record<
-    number,
-    { perInvestigator: number; at?: string }
-  >,
+  actClueCost: {
+    1: { perInvestigator: 2 },
+    3: { perInvestigator: 3, at: C(120) },
+  } as Record<number, { perInvestigator: number; at?: string }>,
   actObjective: (act: number, partySize: number) =>
     [
       `Find ${2 * partySize} clues as a group. Advance at the end of the round.`,

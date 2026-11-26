@@ -155,6 +155,8 @@ export interface Test {
   success?: boolean;
   margin?: number;
   extraDamage?: number;
+  /** Additional clues discovered if the investigation succeeds. */
+  extraClues?: number;
   commitClosed?: boolean;
   /** Card-specific variant of a test, such as a weapon's follow-up attack. */
   variant?: string;

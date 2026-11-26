@@ -147,6 +147,8 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "psychology",
       "scroll",
       "occultRecords",
+      "bast",
+      "magnify",
       "fame",
       "grandmere",
       "initiate",

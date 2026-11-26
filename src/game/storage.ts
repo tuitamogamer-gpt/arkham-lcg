@@ -1,6 +1,10 @@
 import type { Difficulty, GameState, VisibleEvent } from "./types";
 import { card, cards as nativeCards, STARTER_DECKS } from "./data";
-import { validCampaignDeck, type CampaignDecks } from "./progression";
+import {
+  researchNotes,
+  validCampaignDeck,
+  type CampaignDecks,
+} from "./progression";
 import { SPREADING_FLAMES } from "./scenario";
 import { recordDiscoveries } from "./knowledge";
 // Legacy single-slot key from the first builds; migrated into a slot on load.
@@ -889,6 +893,11 @@ export function readCampaignDecks(): StoredCampaignDecks {
           xp: entry.xp,
           lastGame:
             typeof entry.lastGame === "string" ? entry.lastGame : undefined,
+          notes: Array.isArray(entry.notes)
+            ? researchNotes(
+                entry.notes.filter((n): n is string => typeof n === "string"),
+              )
+            : [],
         };
     }
     return out;

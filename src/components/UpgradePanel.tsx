@@ -3,6 +3,7 @@ import { card, STARTER_DECKS } from "../game/data";
 import {
   buy,
   removable,
+  researchNotes,
   upgradeChoices,
   type CampaignDecks,
 } from "../game/progression";
@@ -31,6 +32,11 @@ function startingDecks(s: GameState): StoredCampaignDecks {
       deck: [...deck],
       xp: credited ? carried : carried + p.xp,
       lastGame: s.id,
+      // The campaign log entries that unlock Researched cards stay recorded.
+      notes: researchNotes([
+        ...((same && kept.notes) || []),
+        ...s.campaign.notes,
+      ]),
     };
   }
   return out;
@@ -65,7 +71,12 @@ export function UpgradePanel({
       </p>
       {roster.map((p) => {
         const entry = decks[p.code];
-        const choices = upgradeChoices(p.code, entry.deck, entry.xp);
+        const choices = upgradeChoices(
+          p.code,
+          entry.deck,
+          entry.xp,
+          entry.notes,
+        );
         const spare = removable(entry.deck);
         const out = removing[p.code] || spare[0];
         return (

@@ -307,37 +307,77 @@ export interface CompanionSession {
   gameId: string;
   seatId?: string;
 }
-const companionQuery = (session: CompanionSession) => session.seatId
-  ? `?seat=${encodeURIComponent(session.seatId)}` : "";
+const companionQuery = (session: CompanionSession) =>
+  session.seatId ? `?seat=${encodeURIComponent(session.seatId)}` : "";
 export const listCompanionGames = () => request<unknown[]>("play/games");
 export const getCompanionGame = (session: CompanionSession) =>
   request<unknown>(`play/games/${session.gameId}${companionQuery(session)}`);
 export const getCompanionDecks = (session?: CompanionSession) =>
   request<unknown[]>(`play/decks${session ? companionQuery(session) : ""}`);
-export const answerCompanionGame = (session: CompanionSession, reply: unknown) =>
-  request<unknown>(`play/games/${session.gameId}/answer${companionQuery(session)}`, reply);
+export const answerCompanionGame = (
+  session: CompanionSession,
+  reply: unknown,
+) =>
+  request<unknown>(
+    `play/games/${session.gameId}/answer${companionQuery(session)}`,
+    reply,
+  );
 export const undoCompanionGame = (session: CompanionSession) =>
-  request<unknown>(`play/games/${session.gameId}/undo${companionQuery(session)}`, {});
+  request<unknown>(
+    `play/games/${session.gameId}/undo${companionQuery(session)}`,
+    {},
+  );
 export const getCompanionGameStep = (session: CompanionSession) =>
-  request<{ step: number }>(`play/games/${session.gameId}/step${companionQuery(session)}`);
+  request<{ step: number }>(
+    `play/games/${session.gameId}/step${companionQuery(session)}`,
+  );
 export const getCompanionEpicReady = (session: CompanionSession) =>
   request<import("../../scripts/companion-epic-ready.mjs").EpicReadyStatus>(
     `play/games/${session.gameId}/ready${companionQuery(session)}`,
   );
 export const markCompanionEpicReady = (session: CompanionSession) =>
   request<import("../../scripts/companion-epic-ready.mjs").EpicReadyStatus>(
-    `play/games/${session.gameId}/ready${companionQuery(session)}`, {},
+    `play/games/${session.gameId}/ready${companionQuery(session)}`,
+    {},
   );
-export const upgradeCompanionDeck = (session: CompanionSession, upgrade: unknown) =>
-  request<unknown>(`play/games/${session.gameId}/upgrade-deck${companionQuery(session)}`, upgrade);
-export const sendCompanionVentNote = (session: CompanionSession, note: unknown) =>
-  request<unknown>(`play/games/${session.gameId}/vent-note${companionQuery(session)}`, note);
+export const upgradeCompanionDeck = (
+  session: CompanionSession,
+  upgrade: unknown,
+) =>
+  request<unknown>(
+    `play/games/${session.gameId}/upgrade-deck${companionQuery(session)}`,
+    upgrade,
+  );
+export const sendCompanionVentNote = (
+  session: CompanionSession,
+  note: unknown,
+) =>
+  request<unknown>(
+    `play/games/${session.gameId}/vent-note${companionQuery(session)}`,
+    note,
+  );
 export interface CompanionPlayOptions {
   sourceRevision: string;
-  campaigns: { id: string; name: string; beta?: true; alpha?: true; returnTo?: { id: string; beta?: true; alpha?: true }; variants?: {key:string}[] }[];
-  scenarios: { id: string; name: string; beta?: true; alpha?: true; campaign?: string; variant?: "blobElse" | "mini"; standaloneDifficulties?: string[] }[];
+  campaigns: {
+    id: string;
+    name: string;
+    beta?: true;
+    alpha?: true;
+    returnTo?: { id: string; beta?: true; alpha?: true };
+    variants?: { key: string }[];
+  }[];
+  scenarios: {
+    id: string;
+    name: string;
+    beta?: true;
+    alpha?: true;
+    campaign?: string;
+    variant?: "blobElse" | "mini";
+    standaloneDifficulties?: string[];
+  }[];
 }
-export const getCompanionPlayOptions = () => request<CompanionPlayOptions>("play/options");
+export const getCompanionPlayOptions = () =>
+  request<CompanionPlayOptions>("play/options");
 export interface CompanionPresentation {
   sourceRevision: string;
   strings: Record<string, string>;
@@ -345,19 +385,21 @@ export interface CompanionPresentation {
   campaignSettings: Record<string, unknown[]>;
   sideStories: unknown[];
 }
-export const getCompanionPresentation = () => request<CompanionPresentation>("play/presentation");
+export const getCompanionPresentation = () =>
+  request<CompanionPresentation>("play/presentation");
 export interface CompanionCardDefinition {
   cardCode: string;
   art: string;
-  name: {title: string; subtitle?: string | null};
-  revealedName?: {title: string; subtitle?: string | null};
+  name: { title: string; subtitle?: string | null };
+  revealedName?: { title: string; subtitle?: string | null };
   cardType: string;
   doubleSided?: boolean;
   otherSide?: string;
   alternateCardCodes?: string[];
   customBack?: string;
 }
-export const getCompanionCardDefinitions = () => request<CompanionCardDefinition[]>("play/card-definitions");
+export const getCompanionCardDefinitions = () =>
+  request<CompanionCardDefinition[]>("play/card-definitions");
 export const createCompanionGame = (input: {
   name: string;
   campaignId?: string;

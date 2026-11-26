@@ -8,12 +8,29 @@ import { card, STARTER_DECKS, UPGRADE_CARDS } from "./data";
 export interface CampaignDeck {
   deck: string[];
   xp: number;
+  /** Campaign log entries that unlock Researched cards. */
+  notes?: string[];
 }
 export type CampaignDecks = Record<string, CampaignDeck>;
 
 const count = (deck: readonly string[], code: string) =>
   deck.filter((c) => c === code).length;
 const level = (code: string) => card(code).xp || 0;
+/** Scroll of the Pharaohs records this in the campaign log. */
+export const PHARAOHS_NOTE = "You have unearthed the secrets of the Pharaohs.";
+/** "Researched" cards may be purchased only once the campaign log holds the
+ * entry their card refers to. */
+export const RESEARCH_NOTES: Record<string, string> = {
+  "60279": PHARAOHS_NOTE,
+  "60280": PHARAOHS_NOTE,
+  "60281": PHARAOHS_NOTE,
+};
+export const researched = (code: string) =>
+  /^Researched\./.test(card(code).text || "");
+/** Campaign log entries a later game keeps. */
+export const researchNotes = (notes: readonly string[]) => [
+  ...new Set(notes.filter((n) => Object.values(RESEARCH_NOTES).includes(n))),
+];
 /** Signatures and weaknesses never leave a deck. */
 export const required = (code: string) =>
   !!card(code).subtype_code || /deck only\./i.test(card(code).text || "");
@@ -31,11 +48,13 @@ export function upgradeChoices(
   investigator: string,
   deck: readonly string[],
   xp: number,
+  notes: readonly string[] = [],
 ): UpgradeChoice[] {
   const pool = UPGRADE_CARDS[investigator] || [];
   const out: UpgradeChoice[] = [];
   for (const code of [...new Set(pool)]) {
     if (count(deck, code) >= count(pool, code)) continue;
+    if (researched(code) && !notes.includes(RESEARCH_NOTES[code])) continue;
     const name = card(code).name;
     const lower = [...new Set(deck)]
       .filter((c) => card(c).name === name && level(c) < level(code))
@@ -58,16 +77,19 @@ export function buy(
   code: string,
   remove?: string,
 ): CampaignDeck {
-  const choice = upgradeChoices(investigator, entry.deck, entry.xp).find(
-    (c) => c.code === code,
-  );
+  const choice = upgradeChoices(
+    investigator,
+    entry.deck,
+    entry.xp,
+    entry.notes,
+  ).find((c) => c.code === code);
   if (!choice) return entry;
   const out = choice.replaces || remove;
   if (!out || !entry.deck.includes(out)) return entry;
   if (!choice.replaces && !removable(entry.deck).includes(out)) return entry;
   const deck = [...entry.deck];
   deck.splice(deck.indexOf(out), 1, code);
-  return { deck, xp: entry.xp - choice.cost };
+  return { ...entry, deck, xp: entry.xp - choice.cost };
 }
 
 /** A deck this investigator may bring: the starter's size, the starter's

@@ -37,7 +37,8 @@ export interface WeaponScript {
     | "switchblade"
     | "azure"
     | "derringer"
-    | "thompson";
+    | "thompson"
+    | "ra";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
   /** Exhausted to fight. */
@@ -122,7 +123,8 @@ export interface ToolScript {
     | "lockpicks"
     | "compass"
     | "clairvoyance"
-    | "keyring";
+    | "keyring"
+    | "set";
   cost: string;
   effect: string;
   counter?: string;
@@ -426,3 +428,29 @@ export const DAMAGE_SKILLS = new Set([C(25), "60169", "60119", "60176"]);
 // Fast events with no "during your turn" restriction: Premonition, and
 // Miguel de la Cruz's Decoy Trap, Glassing and Lie in Wait.
 export const ANY_WINDOW_EVENTS = new Set([C(64), "60562", "60563", "60566"]);
+
+// Carolyn Fern's upgrade cards.
+// Magnifying Glass (1): "You get +1 [intellect] while investigating."
+STATIC_BONUSES["60270"] = { intellect: 1, onlyWhile: "investigate" };
+// Sharp Rhetoric: +1 intellect or willpower, +2 on an investigation or parley.
+BOOSTS["60277"] = BOOSTS[C(35)];
+// Scroll of the Pharaohs (Words of Ra): "Take 1 horror and spend 1 or 2
+// secrets: Fight ([intellect]). You get +3 [intellect] for this attack."
+WEAPONS["60280"] = {
+  skill: "intellect",
+  bonus: 3,
+  uses: "secrets",
+  ability: "ra",
+};
+// Scroll of the Pharaohs (Words of Set): "Take 1 horror and spend 1 or 2
+// secrets: Investigate ([intellect]). You get +3 [intellect]."
+TOOLS["60281"] = {
+  skill: "intellect",
+  bonus: 3,
+  uses: "secrets",
+  ability: "set",
+  cost: "1 action · 1 horror · 1 or 2 secrets",
+  effect:
+    "+3 intellect. On success, discover 1 additional clue for each secret spent.",
+  counter: "secrets",
+};

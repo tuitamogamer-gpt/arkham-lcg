@@ -1,6 +1,9 @@
 import type { Card } from "./types";
 import type { DeckSlot, StarterDeck } from "./catalog";
-import { parseCustomizationSheet, type CustomizationSheet } from "./customizations";
+import {
+  parseCustomizationSheet,
+  type CustomizationSheet,
+} from "./customizations";
 
 /** The imported catalogue retains several ArkhamDB fields beyond the core cards. */
 interface DeckCard extends Card {
@@ -1013,7 +1016,11 @@ export function validateDeck(
     if (sheet) {
       const previous = paidCustomizationSheets.get(card.name);
       if (previous !== undefined && previous !== sheet.canonicalSheet)
-        error("customization-sheet", `${card.name} must use the same customization sheet for every copy.`, card.code);
+        error(
+          "customization-sheet",
+          `${card.name} must use the same customization sheet for every copy.`,
+          card.code,
+        );
       if (previous === undefined) result.xp += sheet.totalXp;
       paidCustomizationSheets.set(card.name, sheet.canonicalSheet);
     } else if (isMyriad(card))
@@ -1498,17 +1505,39 @@ export function upgradeDeck(
   const customizationDeltas = new Map<string, number>();
   for (const slot of nextSlots) {
     const card = cards.get(slot.code);
-    if (!card?.customization_options || customizationDeltas.has(card.name)) continue;
-    const before = parseCustomizationSheet(card, options.customizations?.[card.code], cards);
-    const after = parseCustomizationSheet(card, nextOptions.customizations[card.code], cards);
+    if (!card?.customization_options || customizationDeltas.has(card.name))
+      continue;
+    const before = parseCustomizationSheet(
+      card,
+      options.customizations?.[card.code],
+      cards,
+    );
+    const after = parseCustomizationSheet(
+      card,
+      nextOptions.customizations[card.code],
+      cards,
+    );
     for (const entry of before.entries) {
-      const updated = after.entries.find(e => e.index === entry.index);
+      const updated = after.entries.find((e) => e.index === entry.index);
       if (!updated || updated.count < entry.count)
-        issues.push({ code: "customization-permanent", severity: "error", cardCode: card.code,
-          message: `${card.name}'s purchased customization boxes cannot be removed or refunded.` });
-      if (entry.active && entry.choices.length && updated && JSON.stringify(updated.choices) !== JSON.stringify(entry.choices))
-        issues.push({ code: "customization-choice-change", severity: "unsupported", cardCode: card.code,
-          message: `${card.name}'s recorded customization choices need their separate campaign resolution before changing.` });
+        issues.push({
+          code: "customization-permanent",
+          severity: "error",
+          cardCode: card.code,
+          message: `${card.name}'s purchased customization boxes cannot be removed or refunded.`,
+        });
+      if (
+        entry.active &&
+        entry.choices.length &&
+        updated &&
+        JSON.stringify(updated.choices) !== JSON.stringify(entry.choices)
+      )
+        issues.push({
+          code: "customization-choice-change",
+          severity: "unsupported",
+          cardCode: card.code,
+          message: `${card.name}'s recorded customization choices need their separate campaign resolution before changing.`,
+        });
     }
     const delta = Math.max(0, after.totalXp - before.totalXp);
     customizationDeltas.set(card.name, delta);

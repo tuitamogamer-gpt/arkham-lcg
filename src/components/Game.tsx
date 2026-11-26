@@ -101,6 +101,12 @@ const DECISION_CARDS: Record<string, string> = {
   "Private Practice": "60257",
   "Psychology Student": "60258",
   "Scroll of the Pharaohs": "60259",
+  // Carolyn Fern's upgrade cards.
+  Unflappable: "60271",
+  Hypnotize: "60274",
+  "Autopsy Report": "60276",
+  "Words of Bast": "60279",
+  "Commune with the Cosmos": "60282",
   "University Archivist": "60260",
   Psychoanalysis: "60264",
   "De-Escalate": "60265",
@@ -842,18 +848,24 @@ export function Game({
                   )),
               )}
             {s.player.assets
-              .filter((x) => ["60252", "60259", "60256"].includes(x.code))
+              .filter((x) =>
+                ["60252", "60259", "60256", "60279", "60270"].includes(x.code),
+              )
               .map((x) => {
                 const kind = {
                   "60252": "psychology",
                   "60259": "scroll",
                   "60256": "occultRecords",
+                  "60279": "bast",
+                  "60270": "magnify",
                 }[x.code]!;
                 const label = {
                   "60252":
                     "Experimental Psychology · test intellect (2) to heal 1 horror · 1 action",
                   "60259": `Scroll of the Pharaohs · deal 1 horror · ${x.uses} secrets · 1 action`,
                   "60256": `Occult Records · heal 2 horror · ${x.uses} secrets · Fast`,
+                  "60279": `Words of Bast · 1 horror, 1 or 2 secrets: search the encounter deck · ${x.uses} secrets · 1 action`,
+                  "60270": "Magnifying Glass · return it to your hand · Fast",
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

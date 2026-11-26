@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 401);
+  assert.equal(cards.length, 414);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -79,6 +79,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60165",
       "60172",
       "60173",
+      // Magnifying Glass (1).
+      "60270",
       // Switchblade, Leather Jacket, Daring Maneuver.
       "60307",
       "60310",
@@ -175,6 +177,11 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60255": 4,
       "60256": 3,
       "60259": 4,
+      // Typewriter and the three Researched Scrolls of the Pharaohs.
+      "60272": 3,
+      "60279": 4,
+      "60280": 4,
+      "60281": 4,
       // Center Stage, Fame, The Grapevine, Extravagant Ring.
       "60357": 3,
       "60358": 4,
@@ -282,6 +289,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Feed the Mind and Occult Invocation.
       "60209",
       "60217",
+      // Commune with the Cosmos.
+      "60282",
       // Jacqueline Fine's Spells.
       "60407",
       "60408",
@@ -310,6 +319,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12049",
       "12083",
       "12088",
+      // Magnifying Glass (1) and Typewriter.
+      "60270",
+      "60272",
       "60305",
       "60361",
       "60507",
@@ -345,7 +357,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 68);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 74);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")

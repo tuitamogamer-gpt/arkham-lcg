@@ -26,7 +26,8 @@ export function createEpicReadyGate(options: {
   };
   return {
     refresh(game: unknown, retry = false): Promise<void> {
-      if (disposed || state.status?.ready || (state.error && !retry)) return Promise.resolve();
+      if (disposed || state.status?.ready || (state.error && !retry))
+        return Promise.resolve();
       if (flight) return flight;
       const completed = nativeEpicSetupComplete(game);
       publish({ ...state, pending: true, error: "" });
@@ -40,16 +41,24 @@ export function createEpicReadyGate(options: {
           }
           publish({ status, pending: false, error: "" });
         } catch (cause) {
-          if (!disposed) publish({
-            ...state,
-            pending: false,
-            error: cause instanceof Error ? cause.message : "Could not confirm this group's readiness.",
-          });
+          if (!disposed)
+            publish({
+              ...state,
+              pending: false,
+              error:
+                cause instanceof Error
+                  ? cause.message
+                  : "Could not confirm this group's readiness.",
+            });
         }
       });
-      void flight.then(() => { flight = undefined; });
+      void flight.then(() => {
+        flight = undefined;
+      });
       return flight;
     },
-    dispose() { disposed = true; },
+    dispose() {
+      disposed = true;
+    },
   };
 }
