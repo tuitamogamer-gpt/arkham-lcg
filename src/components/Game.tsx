@@ -1118,7 +1118,7 @@ export function Game({
                         {card(e.code).enemy_evade}
                       </button>
                       {s.player.assets
-                        .filter((m) => m.code === "60461")
+                        .filter((m) => ["60461", "60409"].includes(m.code))
                         .map((m) => (
                           <button
                             key={`meld-${m.id}`}
@@ -1129,8 +1129,9 @@ export function Game({
                             }
                             onClick={() => a("evade", e.id, m.id)}
                           >
-                            <SkillIcon skill="willpower" size={14} /> Shadowmeld{" "}
-                            {card(e.code).enemy_evade} · {m.uses} charges
+                            <SkillIcon skill="willpower" size={14} />{" "}
+                            {card(m.code).name} {card(e.code).enemy_evade} ·{" "}
+                            {m.uses} charges
                           </button>
                         ))}
                       {(!e.engaged ||
@@ -1442,6 +1443,8 @@ export function Game({
                     (c) =>
                       commitValue(s, c.id) > 0 ||
                       s.test!.committed.includes(c.id) ||
+                      // Take Heart may be committed to any test.
+                      c.code === "60519" ||
                       // Reckless has no icons but may be committed alone.
                       (c.code === "60304" &&
                         commitOwner(s, c.id)?.code === s.player.code),

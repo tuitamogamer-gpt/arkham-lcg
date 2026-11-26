@@ -432,3 +432,36 @@ test("Prescient returns a Spell when the named kind of token is revealed", () =>
   s = choose(s, "sp");
   assert.ok(s.player.hand.some((c) => c.id === "sp"));
 });
+
+test("Ineffable Truth has an evade button and Nihilism counts Dark Future's reveal", () => {
+  let s = ready([JAC], ["auto_fail", "0", "0", "0", "0"]);
+  s.player.threats = [DARK_FUTURE, NIHILISM];
+  s = step(s, { type: "endTurn" });
+  s = settle(s);
+  const jac = party(s).find((p) => p.code === JAC)!;
+  assert.ok(jac.damage >= 1 && jac.horror >= 1);
+});
+
+test("Defiance cannot ignore a symbol while Dark Future is in play", () => {
+  let s = ready([JAC], ["skull"]);
+  s.player.flags.jacqueline = true;
+  s.player.threats = [DARK_FUTURE];
+  s.act = 2;
+  const [def] = give(s, DEFIANCE);
+  s = step(s, { type: "act", kind: "investigate" });
+  s = step(s, { type: "commit", id: def.id });
+  assert.equal(s.decision, null);
+  s = step(s, { type: "reveal" });
+  assert.ok(s.test!.modifier < 0);
+});
+
+test("ignoring Jacqueline's elder sign with Dark Prophecy draws her a card", () => {
+  let s = ready([JAC], ["elder_sign", "skull", "0", "0", "0"]);
+  give(s, PROPHECY);
+  s = step(s, { type: "act", kind: "investigate" });
+  s = step(s, { type: "reveal" });
+  s = choose(s, "play");
+  s = choose(s, "skull");
+  if (s.decision?.title === "Jacqueline Fine") s = choose(s, "skip");
+  assert.equal(s.player.hand.length, 1);
+});

@@ -1866,6 +1866,15 @@ const BAD_SYMBOLS = new Set([
  * [cultist], [tablet], [elder_thing], and [auto_fail] tokens." */
 const cannotCancel = (p: Investigator | undefined, token: string) =>
   !!p?.threats.includes("60403") && CHAOS_SYMBOLS.has(token);
+/** Nihilism: "Forced - After you reveal, cancel, or ignore an [auto_fail]
+ * token: Take 1 damage and 1 horror." */
+function nihilism(s: GameState, who: Investigator, tokens: string[]) {
+  if (who.threats.includes("60404") && tokens.includes("auto_fail"))
+    front(
+      s,
+      eff("damage", { actor: who.code, damage: 1, horror: 1, source: "60404" }),
+    );
+}
 /** Draw random tokens from the bag without returning them. */
 function drawTokens(s: GameState, n: number, pool = [...s.bag]) {
   const out: string[] = [];
@@ -6731,6 +6740,9 @@ function drain(s: GameState) {
         const performer = party(s).find((p) => p.code === suspended.actor);
         if (canceled.includes("elder_sign") && performer?.code === "60401")
           front(s, eff("drawOne", { actor: performer.code, amount: 1 }));
+        // Whoever cancelled or ignored an auto-fail answers to Nihilism (the
+        // performer's own case is counted when the test's tokens resolve).
+        if (s.player.code !== performer?.code) nihilism(s, s.player, canceled);
         break;
       }
       case "prophecyOffer": {
@@ -6770,12 +6782,16 @@ function drain(s: GameState) {
           `Revealed ${drawn.join(", ").replaceAll("_", " ")}. Choose the token to resolve.`,
           pickFrom.map((x) => {
             // Dark Future: symbol tokens cannot be ignored.
-            const forced = drawn.filter(
-              (y, j) =>
-                y !== x && cannotCancel(s.player, y) && drawn.indexOf(y) === j,
-            );
+            // Dark Future: symbol tokens cannot be ignored (each copy counts).
+            const rest = [...drawn];
+            rest.splice(rest.indexOf(x), 1);
+            const forced = rest.filter((y) => cannotCancel(s.player, y));
+            const ignored = [...rest];
+            for (const y of forced) ignored.splice(ignored.indexOf(y), 1);
             return option(x, `Resolve ${x.replaceAll("_", " ")}`, [
-              eff("jacKeep", { data: { kept: [x, ...forced], canceled: [] } }),
+              eff("jacKeep", {
+                data: { kept: [x, ...forced], canceled: ignored },
+              }),
             ]);
           }),
         );
@@ -6792,6 +6808,7 @@ function drain(s: GameState) {
           `Dark Future reveals ${drawn.join(", ").replaceAll("_", " ")}.`,
           "bad",
         );
+        nihilism(s, s.player, drawn);
         if (drawn.includes("elder_sign"))
           front(s, eff("removeThreat", { code: "60403" }));
         break;
@@ -6821,6 +6838,7 @@ function drain(s: GameState) {
         // [elder_thing], or [auto_fail] symbol, you must discard an Item or
         // Ally asset you control (if you cannot, take 1 damage)."
         const [token] = drawTokens(s, 1);
+        nihilism(s, s.player, token ? [token] : []);
         log(s, `Astral Travel reveals ${token?.replaceAll("_", " ")}.`);
         if (!token || !BAD_SYMBOLS.has(token)) break;
         const lose = s.player.assets.filter(
@@ -6847,6 +6865,7 @@ function drain(s: GameState) {
         // damage to itself."
         const en = activeEnemy(s, e.id);
         const [token] = drawTokens(s, 1);
+        nihilism(s, s.player, token ? [token] : []);
         log(s, `Hypnotic Gaze reveals ${token?.replaceAll("_", " ")}.`);
         if (en && token && BAD_SYMBOLS.has(token) && !immune(en.code))
           front(
@@ -6861,6 +6880,7 @@ function drain(s: GameState) {
       case "fatesToken": {
         // Parallel Fates: shuffle the top 4 encounter cards in on a symbol.
         const [token] = drawTokens(s, 1);
+        nihilism(s, s.player, token ? [token] : []);
         const top = s.encounterDeck.slice(0, 4);
         log(
           s,
@@ -6875,6 +6895,7 @@ function drain(s: GameState) {
         // additional 2 resources."
         const drawn = drawTokens(s, 3);
         const bad = drawn.filter((x) => BAD_SYMBOLS.has(x)).length;
+        nihilism(s, s.player, drawn);
         log(s, `Voice of Ra reveals ${drawn.join(", ").replaceAll("_", " ")}.`);
         if (bad) front(s, eff("gain", { amount: 2 * bad }));
         break;
@@ -11423,7 +11444,11 @@ function reduceCore(state: GameState, action: Action): GameState {
         mirror.uses--;
         t.early = true;
         t.tokens = [];
+        // The tokens belong to the performer's test (their elder sign).
+        const owner = s.player.code;
+        focus(s, window.actor);
         t.modifier = drawChain(s, t, [...s.bag]);
+        focus(s, owner);
         log(
           s,
           `Scrying Mirror reveals ${t.tokens.join(", ").replaceAll("_", " ")} before cards are committed.`,
@@ -11700,7 +11725,18 @@ function reduceCore(state: GameState, action: Action): GameState {
     // Defiance: "Before revealing chaos tokens for this test, choose one of
     // the following symbols." Prescient: "After you commit Prescient to a
     // skill test, name 'even,' 'odd,' or 'symbol.'"
-    if ((c.code === "60418" || c.code === "60419") && s.test) {
+    if (
+      c.code === "60418" &&
+      s.test &&
+      (owner.threats.includes("60403") || s.test.early)
+    )
+      log(
+        s,
+        s.test.early
+          ? "Defiance: the tokens are already revealed; no symbol can be chosen."
+          : "Defiance: Dark Future forbids ignoring symbol tokens.",
+      );
+    else if ((c.code === "60418" || c.code === "60419") && s.test) {
       const test = s.test;
       s.test = null;
       const names =
