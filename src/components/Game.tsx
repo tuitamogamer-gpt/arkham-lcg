@@ -833,7 +833,7 @@ export function Game({
                 </Button>
               ))}
             {s.player.assets
-              .filter((x) => x.code === "60359")
+              .filter((x) => ["60359", "60374"].includes(x.code))
               .flatMap((x) =>
                 s.enemies
                   .filter((e) => !canAct(s, "grapevine", x.id, e.id))
@@ -850,7 +850,9 @@ export function Game({
               )}
             {s.player.assets
               .filter((x) =>
-                ["60252", "60259", "60256", "60279", "60270"].includes(x.code),
+                ["60252", "60259", "60256", "60279", "60270", "60381"].includes(
+                  x.code,
+                ),
               )
               .map((x) => {
                 const kind = {
@@ -859,6 +861,7 @@ export function Game({
                   "60256": "occultRecords",
                   "60279": "bast",
                   "60270": "magnify",
+                  "60381": "wellReady",
                 }[x.code]!;
                 const label = {
                   "60252":
@@ -867,6 +870,7 @@ export function Game({
                   "60256": `Occult Records · heal 2 horror · ${tomeSecrets(s, x)} secrets · Fast`,
                   "60279": `Words of Bast · 1 horror, 1 or 2 secrets: search the encounter deck · ${tomeSecrets(s, x)} secrets · 1 action`,
                   "60270": "Magnifying Glass · return it to your hand · Fast",
+                  "60381": "Well Connected · ready it · 2 resources · Fast",
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

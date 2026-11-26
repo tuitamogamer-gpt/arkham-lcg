@@ -373,6 +373,9 @@ export const DISCARD_WHEN_EMPTY = new Set([
   "60357",
   "60358",
   "60359",
+  // Lockpicks (1) and The Grapevine (2).
+  "60372",
+  "60374",
   "60456",
   "60561",
   "60507",
@@ -419,6 +422,8 @@ export const REACTION_EVENTS = new Set([
   "60161",
   "60165",
   "60368",
+  // Right Under Their Noses (3).
+  "60382",
 ]);
 /** Events that stay in play attached to a Firearm asset the player controls. */
 export const FIREARM_UPGRADES = new Set(["60162", "60163", "60172"]);
@@ -454,3 +459,17 @@ TOOLS["60281"] = {
     "+3 intellect. On success, discover 1 additional clue for each secret spent.",
   counter: "secrets",
 };
+
+// André Patel's upgrade cards.
+// Lockpicks (1): "Uses (3 supplies). If you do not succeed by at least 2,
+// remove 1 supply from Lockpicks."
+TOOLS["60372"] = {
+  ...TOOLS["60361"],
+  uses: "supplies",
+  cost: "1 action · exhaust this card",
+  effect:
+    "Add your agility to your intellect. If you do not succeed by at least 2, remove 1 supply.",
+  counter: "supplies",
+};
+// Silver Tongue: +1 intellect or agility, +2 on an evasion or parley.
+BOOSTS["60380"] = BOOSTS[C(47)];

@@ -22,11 +22,12 @@ makes the upgrade cards of the investigator decks playable, pack by pack.
 
 ## Scripted packs
 
-| Investigator  | Upgrade cards                                                 |
-| ------------- | ------------------------------------------------------------- |
-| Tommy Muldoon | all 13 (60170–60182), see the Tommy Muldoon commit of 26 Nov. |
-| Carolyn Fern  | all 13 (60270–60282), below                                   |
-| the other ten | not yet                                                       |
+| Investigator   | Upgrade cards                                                 |
+| -------------- | ------------------------------------------------------------- |
+| Tommy Muldoon  | all 13 (60170–60182), see the Tommy Muldoon commit of 26 Nov. |
+| Carolyn Fern   | all 13 (60270–60282), below                                   |
+| André Patel    | all 13 (60372–60384), below                                   |
+| the other nine | not yet                                                       |
 
 ## Carolyn Fern's upgrade cards
 
@@ -81,7 +82,43 @@ kill) and played 400 bot games with a fully upgraded Carolyn. It found:
 - Autopsy Report was missing from the engine's lists of reactions on assets.
 - The Scroll and Occult Records buttons now count the Typewriter's secrets.
 
+## André Patel's upgrade cards
+
+The pack holds one copy each of the Exceptional relics (The Black Fan, The Red
+Clock) and two of every other upgrade.
+
+| Card                            | At the table                                                                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Lockpicks (1)**               | Investigate adding agility to intellect; unless he succeeds by 2 it loses 1 of its 3 supplies instead of being discarded. Discarded with its last supply.             |
+| **Out the Door (1)**            | Gains 4 resources when committed (it cannot be taken back); loses 4 if the test fails.                                                                                |
+| **The Grapevine (2)**           | Reaches an enemy up to 3 connections away, moves there, engages it and draws 1 card.                                                                                  |
+| **Marcus Sengstacke (2)**       | 1 additional resource in upkeep; 1 horror on Marcus after André fails. Shares the unique title with the level 0 Marcus.                                               |
+| **Clean Sweep (2)**             | Investigate with agility plus intellect; after the test, success or not, he may move to a connecting location.                                                        |
+| **Quick Exit (2)**              | Evade with agility plus willpower; on any success a non-Elite enemy does not ready in the next upkeep.                                                                |
+| **A Sudden Fall (2)**           | Fight with agility plus combat; +2 damage against an exhausted enemy.                                                                                                 |
+| **The Black Fan (3)**           | With 10+ resources +1 health and sanity; with 15+ one additional action on his turn; with 20+ +1 to each skill.                                                       |
+| **Silver Tongue (3)**           | Starting. 1 resource: +1 intellect or agility, +2 on an evasion or parley.                                                                                            |
+| **Well Connected (3)**          | Fast during a test: exhaust for +1 skill value per 4 resources. Fast: 2 resources ready it, once per round.                                                           |
+| **Right Under Their Noses (3)** | After a successful evasion, 2 resources: 1 clue at his location, and after a success by 2 or more 1 at a connecting location as well.                                 |
+| **Contingency (3)**             | Committed to a test against an enemy: after the reveal, 3 resources cancel the tokens and reveal again, as often as he pays.                                          |
+| **The Red Clock (5)**           | When his turn begins he may take its charges as resources, then 1 charge is placed: at 1 charge +4 to his next test, at 2 up to 3 moves, at 3 two additional actions. |
+
+### Rules decisions
+
+- **The Black Fan.** Health and sanity follow the resources at once: falling
+  below 10 with 7 damage defeats André. The additional action is given once
+  per turn, as soon as he has 15 resources on his turn.
+- **The Red Clock.** It resolves before the first action of his turn, like
+  other "when your turn begins" effects; he then chooses that action again.
+  The +4 applies to his next skill test, whenever it comes.
+- **Contingency** cancels every token revealed together, as Sacrificial Doll
+  does, and pays with the resources of whoever committed it. Under Dark Future
+  a symbol token cannot be canceled.
+- **Right Under Their Noses.** With both levels in hand, one choice offers the
+  plays of both.
+
 ## Verification
 
-`tests/carolyn-upgrades.test.ts` quotes each card. The bots buy upgrades in
+`tests/carolyn-upgrades.test.ts` and `tests/andre-upgrades.test.ts` quote each
+card. The bots buy upgrades in
 every other game and have unlocked the Researched cards in half of those.

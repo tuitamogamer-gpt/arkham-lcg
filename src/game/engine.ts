@@ -121,8 +121,14 @@ export const totalDoom = (s: GameState) =>
       n + (p.doom || 0) + p.assets.reduce((sum, a) => sum + (a.doom || 0), 0),
     0,
   );
-export const health = (s: GameState, p = s.player) => card(p.code).health || 7;
-export const sanity = (s: GameState, p = s.player) => card(p.code).sanity || 7;
+/** The Black Fan: "While you have 10+ resources, you get +1 health and +1
+ * sanity." */
+const fan = (p: Investigator, resources: number) =>
+  p.resources >= resources && p.assets.some((a) => a.code === "60379");
+export const health = (s: GameState, p = s.player) =>
+  (card(p.code).health || 7) + (fan(p, 10) ? 1 : 0);
+export const sanity = (s: GameState, p = s.player) =>
+  (card(p.code).sanity || 7) + (fan(p, 10) ? 1 : 0);
 export const enemyHealth = (s: GameState, e: Enemy) =>
   (card(e.code).health || 1) *
   (card(e.code).health_per_investigator ? partySize(s) : 1);
@@ -209,6 +215,7 @@ export function fastOptions(s: GameState): FastOption[] {
         ["bowl", "Offering Bowl · take 1 damage, gain 2 resources"],
         ["loner", "Loner · move to an empty connecting location"],
         ["magnify", "Magnifying Glass · return it to your hand"],
+        ["wellReady", "Well Connected · ready it · 2 resources"],
         ["relentless", "Relentless · discard it for its damage in resources"],
         ["lonnie", "Lonnie Ritter · heal 1 damage from an Item · 1 resource"],
         ["raven", "Mysterious Raven · 1 horror, discover 1 clue"],
@@ -236,6 +243,16 @@ export function fastOptions(s: GameState): FastOption[] {
             `stage:${a.id}`,
             `Center Stage · +${Number(p.flags.spent)} skill value · 1 renown`,
             { type: "act", kind: "centerStage", target: a.id },
+          );
+    // Well Connected: "Exhaust Well Connected: You get +1 skill value for
+    // this skill test for every 4 resources you have."
+    if (t && s.window.actor === p.code)
+      for (const a of p.assets)
+        if (a.code === "60381" && !a.exhausted && p.resources >= 4)
+          add(
+            `well:${a.id}`,
+            `Well Connected · +${Math.floor(p.resources / 4)} skill value`,
+            { type: "act", kind: "wellConnected", target: a.id },
           );
     // Police Dog: "During an attack or investigation at your location,
     // exhaust Police Dog: The performing investigator gets +1 skill value."
@@ -572,7 +589,10 @@ function timingEligible(s: GameState, g: TimingGroup) {
       );
     }
     case "noses":
-      return p.hand.some((c) => c.code === "60368") && p.resources >= 2;
+      return (
+        p.hand.some((c) => ["60368", "60382"].includes(c.code)) &&
+        p.resources >= 2
+      );
     default:
       return true;
   }
@@ -1331,7 +1351,9 @@ function assetPlayable(s: GameState, c: Instance, discount = 0) {
     s.player.resources >= Math.max(0, (def.cost || 0) - discount) &&
     !(
       def.is_unique &&
-      survivors(s).some((p) => p.assets.some((a) => a.code === c.code))
+      survivors(s).some((p) =>
+        p.assets.some((a) => card(a.code).name === def.name),
+      )
     ) &&
     !(def.text?.includes("Limit 1 per investigator") && has(s, c.code))
   );
@@ -1459,6 +1481,9 @@ export function stats(s: GameState, skill: Skill, kind = "", p = s.player) {
   // Grit Your Teeth: "+1 to each of your skills for the remainder of the
   // round."
   n += Number(p.flags.grit || 0);
+  // The Black Fan: "While you have 20+ resources, you get +1 to each of your
+  // skills."
+  if (fan(p, 20)) n += 1;
   // Encyclopedia: "+2 to a skill of your choice until the end of the phase."
   n += Number(p.flags[`ency_${skill}_${s.phase}`] || 0);
   return n;
@@ -1904,6 +1929,13 @@ function testStart(
   // investigating or parleying."
   if (["investigate", "parley"].includes(kind) && s.player.flags.onTheBeat)
     bonus += 3 * Number(s.player.flags.onTheBeat);
+  // The Red Clock: "you get +4 skill value for your next skill test."
+  const clock = Number(s.player.flags.game_redClock || 0);
+  if (clock) {
+    delete s.player.flags.game_redClock;
+    bonus += clock;
+    log(s, `The Red Clock: +${clock} skill value for this test.`);
+  }
   // Experimental Psychology: "That investigator gets +2 skill value to their
   // next skill test this round."
   const boosted = Number(s.player.flags.psych || 0);
@@ -5065,7 +5097,10 @@ function drain(s: GameState) {
             eff("gain", {
               // Marcus Sengstacke: "You gain 1 additional resource during the
               // upkeep phase."
-              amount: 1 + p.assets.filter((a) => a.code === "60362").length,
+              amount:
+                1 +
+                p.assets.filter((a) => ["60362", "60375"].includes(a.code))
+                  .length,
               actor: p.code,
             }),
           ),
@@ -7355,12 +7390,12 @@ function drain(s: GameState) {
         break;
       }
       case "marcus":
-        e.code = "60362";
+        e.code = asset(s, e.id)?.code || "60362";
         if (asset(s, e.id))
           front(
             s,
             eff("applyDamage", {
-              source: "60362",
+              source: e.code,
               data: { allocations: { [e.id!]: { damage: 0, horror: 1 } } },
             }),
           );
@@ -7406,14 +7441,14 @@ function drain(s: GameState) {
           );
         break;
       case "noses": {
+        // Right Under Their Noses: "Discover 1 clue at your location (if you
+        // succeeded by 2 or more, you may discover 1 clue at a connecting
+        // location, instead)." The level 3 copy discovers it "as well".
+        if (s.player.resources < 2) break;
         const c = s.player.hand.find((c) => c.code === "60368");
-        if (!c || s.player.resources < 2) break;
-        const play = (target: string) => [
-          eff("payEvent", { id: c.id, amount: 2 }),
-          eff("discover", { amount: 1, target }),
-          eff("finishLimbo", { data: { ids: [c.id] } }),
-          eff("noses", { amount: e.amount }),
-        ];
+        const c3 = s.player.hand.find((c) => c.code === "60382");
+        if (!c && !c3) break;
+        const here = location(s).clues > 0;
         const nearby =
           (e.amount || 0) >= 2
             ? availableConnections(s).filter((l) => {
@@ -7421,26 +7456,56 @@ function drain(s: GameState) {
                 return at.revealed && at.clues > 0;
               })
             : [];
-        if (!location(s).clues && !nearby.length) break;
+        const play = (id: string, targets: string[]) => [
+          eff("payEvent", { id, amount: 2 }),
+          ...targets.map((target) => eff("discover", { amount: 1, target })),
+          eff("finishLimbo", { data: { ids: [id] } }),
+          eff("noses", { amount: e.amount }),
+        ];
+        const options = [
+          ...(c && here
+            ? [
+                option(
+                  "here",
+                  "Play · discover 1 clue here",
+                  play(c.id, [s.player.location]),
+                ),
+              ]
+            : []),
+          ...(c
+            ? nearby.map((l) =>
+                option(
+                  l,
+                  `Play · discover 1 clue at ${card(l).name}`,
+                  play(c.id, [l]),
+                ),
+              )
+            : []),
+          ...(c3 && here
+            ? [
+                option(
+                  "x-here",
+                  "Play (3) · discover 1 clue here",
+                  play(c3.id, [s.player.location]),
+                ),
+              ]
+            : []),
+          ...(c3
+            ? nearby.map((l) =>
+                option(
+                  `x-${l}`,
+                  `Play (3) · discover 1 clue ${here ? "here and " : ""}at ${card(l).name}`,
+                  play(c3.id, [s.player.location, l]),
+                ),
+              )
+            : []),
+        ];
+        if (!options.length) break;
         choice(
           s,
           "Right Under Their Noses",
-          "You evaded an enemy. Pay 2 resources to discover 1 clue at your location, or at a connecting location if you succeeded by 2 or more.",
-          [
-            ...(location(s).clues
-              ? [
-                  option(
-                    "here",
-                    "Play · discover 1 clue here",
-                    play(s.player.location),
-                  ),
-                ]
-              : []),
-            ...nearby.map((l) =>
-              option(l, `Play · discover 1 clue at ${card(l).name}`, play(l)),
-            ),
-            option("skip", "Decline", []),
-          ],
+          "You evaded an enemy. Pay 2 resources to discover 1 clue at your location; if you succeeded by 2 or more, at a connecting location instead (level 0) or as well (level 3).",
+          [...options, option("skip", "Decline", [])],
         );
         break;
       }
@@ -8346,6 +8411,140 @@ function drain(s: GameState) {
           );
         break;
       }
+      case "contingencyOffer": {
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        const t = suspended?.data?.test as Test | undefined;
+        if (!t || s.player.resources < 3) break;
+        choice(
+          s,
+          "Contingency",
+          `Revealed ${t.tokens.map((x) => x.replaceAll("_", " ")).join(", ")}. Spend 3 resources to cancel it, return it to the chaos bag and reveal a new one?`,
+          [
+            option("cancel", "Spend 3 resources · reveal a new token", [
+              eff("contingencyUse", { data: e.data }),
+            ]),
+            option("keep", "Keep this token", []),
+          ],
+        );
+        break;
+      }
+      case "contingencyUse": {
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!suspended || s.player.resources < 3) break;
+        const t = suspended.data!.test as Test;
+        const payer = s.player.code;
+        spend(s, 3);
+        const canceled = t.tokens;
+        // The canceled tokens return to the bag; the new token is the
+        // performer's (their elder sign).
+        const performer = String(e.data?.performer || payer);
+        focus(s, performer);
+        t.tokens = [];
+        t.modifier = drawChain(s, t, [...s.bag]);
+        s.test = t;
+        t.margin = Math.max(0, testValue(s) + t.modifier) - t.difficulty;
+        t.success = t.margin >= 0;
+        s.test = null;
+        nihilism(s, s.player, canceled);
+        focus(s, payer);
+        log(
+          s,
+          `Contingency: 3 resources cancel ${canceled.join(", ").replaceAll("_", " ")}; ${t.tokens.join(", ").replaceAll("_", " ")} is revealed.`,
+        );
+        const again = contingencyOwnerFor(s, t, payer, performer);
+        if (again)
+          front(
+            s,
+            eff("contingencyOffer", { actor: payer, data: { performer } }),
+          );
+        break;
+      }
+      case "sweep2Move":
+        if (s.player.status === "active" && availableConnections(s).length)
+          choice(
+            s,
+            "Clean Sweep",
+            "After this test resolves, you may move to a connecting location.",
+            [
+              ...availableConnections(s).map((c) =>
+                option(c, `Move to ${card(c).name}`, [
+                  eff("move", { target: c }),
+                ]),
+              ),
+              option("stay", "Stay here", []),
+            ],
+          );
+        break;
+      case "redClock": {
+        // The Red Clock: "You may take all charges here, as resources.
+        // Place 1 charge here."
+        const a = asset(s, e.id);
+        if (!a || s.player.status !== "active") break;
+        const place = eff("clockCharge", { id: a.id });
+        if (a.uses > 0)
+          choice(
+            s,
+            "The Red Clock",
+            `After your turn begins you may take all ${a.uses} charge${a.uses === 1 ? "" : "s"} on The Red Clock as resources. Then 1 charge is placed on it.`,
+            [
+              option(
+                "take",
+                `Take ${a.uses} resource${a.uses === 1 ? "" : "s"}`,
+                [eff("clockTake", { id: a.id }), place],
+              ),
+              option("keep", "Keep the charges", [place]),
+            ],
+          );
+        else front(s, place);
+        break;
+      }
+      case "clockTake": {
+        const a = asset(s, e.id);
+        if (!a) break;
+        s.player.resources += a.uses;
+        log(s, `The Red Clock: take ${a.uses} charges as resources.`, "good");
+        a.uses = 0;
+        break;
+      }
+      case "clockCharge": {
+        const a = asset(s, e.id);
+        if (!a) break;
+        a.uses++;
+        // "If it has exactly..."
+        if (a.uses === 1) {
+          s.player.flags.game_redClock =
+            Number(s.player.flags.game_redClock || 0) + 4;
+          log(s, "The Red Clock: +4 skill value for your next skill test.");
+        } else if (a.uses === 2) {
+          log(s, "The Red Clock: you may move up to 3 times.");
+          front(s, eff("clockMove", { amount: 3 }));
+        } else if (a.uses === 3 && !s.player.turnEnded) {
+          s.player.actions += 2;
+          log(s, "The Red Clock: 2 additional actions this turn.", "good");
+        } else log(s, `The Red Clock holds ${a.uses} charges.`);
+        break;
+      }
+      case "clockMove": {
+        const n = e.amount || 0;
+        if (!n || s.player.status !== "active") break;
+        const to = availableConnections(s);
+        if (!to.length) break;
+        choice(
+          s,
+          "The Red Clock",
+          `You may move up to ${n} more time${n === 1 ? "" : "s"}.`,
+          [
+            ...to.map((c) =>
+              option(c, `Move to ${card(c).name}`, [
+                eff("move", { target: c }),
+                eff("clockMove", { amount: n - 1 }),
+              ]),
+            ),
+            option("stop", "Stop moving", []),
+          ],
+        );
+        break;
+      }
       case "pharaohSecrets": {
         // Scroll of the Pharaohs (Researched): "Take 1 horror and spend 1 or
         // 2 secrets". Both are costs, paid before the effect.
@@ -8701,6 +8900,7 @@ function drain(s: GameState) {
         break;
     }
     sweepAttachments(s);
+    blackFan(s);
     presentEffect(s, before, e);
   }
   if (
@@ -9050,6 +9250,9 @@ function perform(s: GameState, e: Effect) {
       // Slip Away: "Add your [intellect] to your skill value for this
       // evasion attempt."
       if (evasion && source === "60314") evasion.addedSkill = "intellect";
+      // Quick Exit (2): "Add your [willpower] to your [agility] for this
+      // test."
+      if (evasion && source === "60377") evasion.addedSkill = "willpower";
       break;
     }
     case "engage": {
@@ -9168,9 +9371,15 @@ function perform(s: GameState, e: Effect) {
       // time) along the shortest path to that enemy's location and engage it."
       const a = asset(s, target);
       if (!a) break;
+      const code = a.code;
       a.exhausted = true;
       useSupply(s, a);
-      front(s, eff("grapevineMove", { target: source }));
+      // The Grapevine (2): "... and engage it. Draw 1 card."
+      front(
+        s,
+        eff("grapevineMove", { target: source }),
+        ...(code === "60374" ? [eff("draw")] : []),
+      );
       break;
     }
     case "psychology": {
@@ -9195,6 +9404,17 @@ function perform(s: GameState, e: Effect) {
       spendSecret(s, a);
       a.exhausted = true;
       front(s, eff("scrollTarget", { id: a.id }));
+      break;
+    }
+    case "wellReady": {
+      // Well Connected: "Spend 2 resources: Ready Well Connected. (Limit
+      // once per round.)"
+      const a = asset(s, target);
+      if (!a) break;
+      spend(s, 2);
+      a.exhausted = false;
+      s.player.flags.wellReady = true;
+      log(s, "Well Connected is readied for 2 resources.");
       break;
     }
     case "magnify": {
@@ -9870,6 +10090,52 @@ function perform(s: GameState, e: Effect) {
             }),
           );
           break;
+        case "60378":
+          // A Sudden Fall (2): "Fight ([agility]). Add your [combat] to your
+          // [agility] for this test."
+          front(
+            s,
+            eff("chooseFightTarget", {
+              source: "60378",
+              skill: "agility",
+              amount: 0,
+              data: { added: "combat" },
+            }),
+          );
+          break;
+        case "60377": {
+          const ens = engaged(s);
+          const evade = (id: string) => [
+            eff("perform", { title: "evade", target: id, source: "60377" }),
+          ];
+          if (ens.length === 1) front(s, ...evade(ens[0].id));
+          else
+            choice(
+              s,
+              "Quick Exit",
+              "Choose an engaged enemy to evade.",
+              ens.map((en) => option(en.id, card(en.code).name, evade(en.id))),
+            );
+          break;
+        }
+        case "60376": {
+          // Clean Sweep (2): "Investigate ([agility]). Add your [intellect]
+          // to your [agility] for this test."
+          const test = testStart(
+            s,
+            "investigate",
+            "agility",
+            Math.max(
+              0,
+              (card(s.player.location).shroud || 0) - location(s).reduction,
+            ),
+            "Clean Sweep",
+            s.player.location,
+            "60376",
+          );
+          test.addedSkill = "intellect";
+          break;
+        }
         case "60512":
           s.player.flags.willToSurvive = true;
           log(
@@ -10281,6 +10547,7 @@ export function canAct(
       "lonnie",
       "raven",
       "magnify",
+      "wellReady",
     ].includes(kind) ||
     (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
@@ -10374,6 +10641,13 @@ export function canAct(
     if (!a || a.code !== "60109") return "Choose your Relentless.";
     if (!a.damage) return "Relentless holds no damage.";
   }
+  if (kind === "wellReady") {
+    const a = asset(s, target);
+    if (!a || a.code !== "60381") return "Choose your Well Connected.";
+    if (!a.exhausted) return "Well Connected is ready.";
+    if (s.player.resources < 2) return "Not enough resources.";
+    if (s.player.flags.wellReady) return "Limit once per round.";
+  }
   if (kind === "magnify") {
     const a = asset(s, target);
     if (!a || a.code !== "60270") return "Choose your Magnifying Glass (1).";
@@ -10417,15 +10691,17 @@ export function canAct(
   }
   if (kind === "grapevine") {
     const a = asset(s, target);
-    if (!a || a.code !== "60359") return "Choose your Grapevine.";
+    if (!a || !["60359", "60374"].includes(a.code))
+      return "Choose your Grapevine.";
     if (a.exhausted) return "The Grapevine is exhausted.";
     if (a.uses <= 0) return "The Grapevine has no rumors left.";
     const en = activeEnemy(s, source);
     if (!en) return "Choose an enemy.";
     if (!s.locations.find((l) => l.code === en.location)?.revealed)
       return "That enemy is not at a revealed location.";
-    if (distance(s, s.player.location, en.location) > 2)
-      return "That enemy is more than 2 connections away.";
+    const reach = a.code === "60374" ? 3 : 2;
+    if (distance(s, s.player.location, en.location) > reach)
+      return `That enemy is more than ${reach} connections away.`;
   }
   if (["psychology", "scroll", "occultRecords"].includes(kind)) {
     const a = asset(s, target);
@@ -10624,6 +10900,7 @@ const EVADE_EVENTS = new Set([
   C(37),
   C(79),
   "60262",
+  "60377",
   "60271",
   "60366",
   "60314",
@@ -10707,7 +10984,9 @@ export function canPlay(s: GameState, id: string): string | null {
     return "No connecting location to move to.";
   if (
     def.is_unique &&
-    survivors(s).some((p) => p.assets.some((a) => a.code === c.code))
+    survivors(s).some((p) =>
+      p.assets.some((a) => card(a.code).name === def.name),
+    )
   )
     return "A unique copy is already in play.";
   if (def.text?.includes("Limit 1 per investigator") && has(s, c.code))
@@ -10725,7 +11004,7 @@ export function canPlay(s: GameState, id: string): string | null {
     return "No clue on your location.";
   if (c.code === "60365" && !duesTargets(s).length)
     return "No non-Elite enemy here whose remaining health you can pay.";
-  if (c.code === "60366" && !engaged(s).length)
+  if (["60366", "60377"].includes(c.code) && !engaged(s).length)
     return "No engaged enemy to evade.";
   if (c.code === "60462" && !eventFightTargets(s).length)
     return "No enemy at your location to attack.";
@@ -10782,7 +11061,7 @@ export function canPlay(s: GameState, id: string): string | null {
   if (c.code === "60466" && !spiritualTargets(s).length)
     return "No non-Elite enemy at your location or a connecting location.";
   if (
-    ["60367", "60261", "60273", "60266"].includes(c.code) &&
+    ["60367", "60378", "60261", "60273", "60266"].includes(c.code) &&
     !eventFightTargets(s).length
   )
     return "No enemy at your location to attack.";
@@ -10988,7 +11267,52 @@ function reveal(s: GameState) {
     );
     return;
   }
+  // Contingency: "While Contingency is committed to a skill test targeting
+  // an enemy, after revealing chaos tokens, you may spend 3 resources to
+  // cancel a revealed token, return it to the chaos bag, and reveal a new
+  // one."
+  const contingent = contingencyOwner(s, t);
+  if (contingent) {
+    t.pending = true;
+    t.stage = "revealed";
+    t.margin = Math.max(0, testValue(s) + t.modifier) - t.difficulty;
+    t.success = t.margin >= 0;
+    const performer = s.player.code;
+    s.test = null;
+    front(
+      s,
+      eff("contingencyOffer", {
+        actor: contingent.code,
+        data: { performer },
+      }),
+      eff("resumeTest", { actor: performer, data: { test: t } }),
+    );
+    return;
+  }
   finishReveal(s);
+}
+/** The investigator who committed Contingency and can pay for it. */
+function contingencyOwner(s: GameState, t: Test) {
+  if (!activeEnemy(s, t.target)) return undefined;
+  if (t.tokens.some((x) => cannotCancel(s.player, x))) return undefined;
+  for (const id of t.committed)
+    if (committedCard(s, id)?.code === "60383") {
+      const owner = commitOwner(s, id);
+      if (owner && owner.resources >= 3) return owner;
+    }
+  return undefined;
+}
+/** After a Contingency redraw: may the same investigator pay again? */
+function contingencyOwnerFor(
+  s: GameState,
+  t: Test,
+  payer: string,
+  performer: string,
+) {
+  const owner = party(s).find((p) => p.code === payer);
+  if (!owner || owner.resources < 3 || !activeEnemy(s, t.target)) return false;
+  const who = party(s).find((p) => p.code === performer);
+  return !t.tokens.some((x) => cannotCancel(who, x));
 }
 function finishReveal(s: GameState) {
   const t = s.test!;
@@ -11124,7 +11448,13 @@ function attackDamage(s: GameState, t: Test) {
   // A Sudden Fall: "If the targeted enemy is exhausted, this attack deals +1
   // damage."
   const fall =
-    t.source === "60367" && activeEnemy(s, t.target)?.exhausted ? 1 : 0;
+    t.source === "60367" && activeEnemy(s, t.target)?.exhausted
+      ? 1
+      : // A Sudden Fall (2): "If the targeted enemy is exhausted, this
+        // attack deals +2 damage."
+        t.source === "60378" && activeEnemy(s, t.target)?.exhausted
+        ? 2
+        : 0;
   // Consume Life: "This attack deals +1 damage."
   const life = t.source === "60462" ? 1 : 0;
   // Switchblade: "If you succeed by 2 or more, this attack deals +1 damage."
@@ -11328,6 +11658,11 @@ function resolve(s: GameState) {
                 // next upkeep phase."
                 (["60366", "60314"].includes(t.source || "") &&
                   (t.margin || 0) >= 2 &&
+                  !immune(activeEnemy(s, t.target)?.code || "")) ||
+                // Quick Exit (2): "If you succeed and the evaded enemy is
+                // non-Elite, that enemy does not ready during the next
+                // upkeep phase."
+                (t.source === "60377" &&
                   !immune(activeEnemy(s, t.target)?.code || "")),
             },
           }),
@@ -11836,6 +12171,12 @@ function resolve(s: GameState) {
       results.push(
         group("Out the Door · lose 2 resources", [eff("gain", { amount: -2 })]),
       );
+    // Out the Door (1): "If this skill test fails, that investigator loses 4
+    // resources."
+    if (c.code === "60373" && !success)
+      results.push(
+        group("Out the Door · lose 4 resources", [eff("gain", { amount: -4 })]),
+      );
   }
   // Lockpicks: "If you do not succeed by at least 2, discard Lockpicks."
   const picks = asset(s, t.source);
@@ -11845,7 +12186,13 @@ function resolve(s: GameState) {
     !(success && (t.margin || 0) >= 2)
   )
     results.push(
-      group("Lockpicks · discarded", [eff("discardAsset", { id: picks.id })]),
+      picks.code === "60372"
+        ? group("Lockpicks · remove 1 supply", [
+            eff("supply", { id: picks.id }),
+          ])
+        : group("Lockpicks · discarded", [
+            eff("discardAsset", { id: picks.id }),
+          ]),
     );
   if (!success) {
     // Weight of the World: "Forced - When you fail a skill test while Weight
@@ -11875,7 +12222,9 @@ function resolve(s: GameState) {
       );
     // Marcus Sengstacke: "Forced - After you fail a skill test: Deal 1 horror
     // to Marcus Sengstacke."
-    for (const m of s.player.assets.filter((a) => a.code === "60362"))
+    for (const m of s.player.assets.filter((a) =>
+      ["60362", "60375"].includes(a.code),
+    ))
       results.push(
         group("Marcus Sengstacke · 1 horror", [eff("marcus", { id: m.id })], 1),
       );
@@ -11933,6 +12282,9 @@ function resolve(s: GameState) {
   }
   if (t.tokens.includes("elder_sign") && s.player.code === C(7))
     after.push(eff("freeMove", { source: "disengage" }));
+  // Clean Sweep (2): "After this test resolves, you may move to a connecting
+  // location."
+  if (t.source === "60376") after.push(eff("sweep2Move"));
   front(s, ...(retaliation ? [retaliation] : []), ...after);
   ordered(s, "Choose test reaction order", reactions);
   effects.push(...after1);
@@ -12015,7 +12367,7 @@ function turnStartFirst(s: GameState) {
     s.test ||
     s.decision ||
     s.queue.length ||
-    !s.player.threats.includes("60204")
+    (!s.player.threats.includes("60204") && !has(s, "60384"))
   )
     return false;
   beginTurn(s);
@@ -12035,6 +12387,10 @@ function beginTurn(s: GameState) {
   // Obsessive: "Forced - When your turn begins: Discard 1 non-weakness card
   // at random from your hand."
   if (s.player.threats.includes("60204")) front(s, eff("obsessive"));
+  // The Red Clock: "Forced - After your turn begins".
+  for (const clock of s.player.assets.filter((a) => a.code === "60384"))
+    enqueue(s, eff("redClock", { id: clock.id }));
+  blackFan(s);
   const a = has(s, C(72));
   if (a && (a.damage || a.horror)) front(s, eff("aleks", { id: a.id }));
 }
@@ -12042,6 +12398,33 @@ function spend(s: GameState, n: number) {
   s.player.resources -= n;
   if (n > 0 && s.player.threats.includes(C(103)))
     front(s, eff("damage", { damage: 1, source: C(103) }));
+}
+/** The Black Fan: "While you have 15+ resources, you may take an additional
+ * action during your turn." The action is given once per turn, as soon as
+ * the investigator has 15 resources on their turn. Losing resources lowers
+ * health and sanity at once. */
+function blackFan(s: GameState) {
+  const p = s.player;
+  if (p.status !== "active" || !p.assets.some((a) => a.code === "60379"))
+    return;
+  if (
+    fan(p, 15) &&
+    s.phase === "investigation" &&
+    p.turnStarted &&
+    !p.turnEnded &&
+    s.turnInvestigator === p.code &&
+    !p.flags.fanAction
+  ) {
+    p.flags.fanAction = true;
+    p.actions++;
+    log(s, "The Black Fan: an additional action this turn.", "good");
+  }
+  if (
+    !s.decision &&
+    !s.test &&
+    (p.damage >= health(s) || p.horror >= sanity(s))
+  )
+    checkDefeat(s);
 }
 function useSupply(s: GameState, a: Asset) {
   a.uses--;
@@ -12232,6 +12615,14 @@ function reduceCore(state: GameState, action: Action): GameState {
             : []),
         );
       }
+    } else if (a.type === "act" && a.kind === "wellConnected") {
+      const well = asset(s, a.target);
+      if (well && !well.exhausted && window.test) {
+        const bonus = Math.floor(s.player.resources / 4);
+        well.exhausted = true;
+        window.test.bonus += bonus;
+        log(s, `Well Connected: +${bonus} skill value for this test.`);
+      }
     } else if (a.type === "act" && a.kind === "centerStage") {
       const stage = asset(s, a.target);
       if (stage && window.test) {
@@ -12392,6 +12783,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         [
           C(67),
           "60370",
+          "60373",
           "60371",
           "60469",
           "60303",
@@ -12463,6 +12855,10 @@ function reduceCore(state: GameState, action: Action): GameState {
     if (c.code === "60370") {
       s.player.resources += 2;
       log(s, `Out the Door: ${card(s.player.code).name} gains 2 resources.`);
+    }
+    if (c.code === "60373") {
+      s.player.resources += 4;
+      log(s, `Out the Door: ${card(s.player.code).name} gains 4 resources.`);
     }
     // "Watch this!": "As an additional cost to commit "Watch this!" spend up
     // to 3 resources."
@@ -12694,6 +13090,8 @@ function reduceCore(state: GameState, action: Action): GameState {
           "60365",
           "60366",
           "60367",
+          "60377",
+          "60378",
           "60462",
           "60463",
           "60466",
@@ -12761,6 +13159,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "raven",
         "magnify",
         "bast",
+        "wellReady",
       ].includes(action.kind)
     )
       return state;
@@ -12810,6 +13209,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "lonnie",
         "raven",
         "magnify",
+        "wellReady",
       ].includes(action.kind) ||
       (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;

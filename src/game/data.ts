@@ -201,6 +201,11 @@ export const UPGRADE_CARDS: Record<string, string[]> = Object.assign(
     "60251": Array.from({ length: 13 }, (_, i) => String(60270 + i)).flatMap(
       (c) => [c, c],
     ),
+    // André Patel's 13 upgrade cards: one copy of each Exceptional relic
+    // (The Black Fan, The Red Clock), two of the others.
+    "60351": Array.from({ length: 13 }, (_, i) => String(60372 + i)).flatMap(
+      (c) => (["60379", "60384"].includes(c) ? [c] : [c, c]),
+    ),
   },
 );
 export const PLAYABLE_INVESTIGATORS = [

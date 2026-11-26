@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 414);
+  assert.equal(cards.length, 427);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -87,6 +87,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60313",
       // Right Under Their Noses.
       "60368",
+      "60382",
       // Hypnotic Gaze and Dark Prophecy.
       "60414",
       "60417",
@@ -140,6 +141,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12193",
       "60257",
       "60357",
+      // Well Connected.
+      "60381",
       // Loner.
       "60557",
     ],
@@ -187,6 +190,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60358": 4,
       "60359": 3,
       "60360": 3,
+      // Lockpicks (1) and The Grapevine (2).
+      "60372": 3,
+      "60374": 3,
       // Offering Bowl, Cosmic Flame, Second Sight, Shadowmeld.
       "60456": 3,
       "60459": 3,
@@ -264,6 +270,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60309",
       // Marcus Sengstacke.
       "60362",
+      "60375",
       // Familiar Spirit.
       "60410",
       // Arcane Initiate.
@@ -324,6 +331,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60272",
       "60305",
       "60361",
+      "60372",
       "60507",
       // Old Compass and Pocketknife.
       "60558",
@@ -357,7 +365,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 74);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 77);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
