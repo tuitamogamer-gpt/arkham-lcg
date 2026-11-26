@@ -381,3 +381,38 @@ test("Deduction discovers 1 additional clue on a successful investigation", () =
   s = settle(s);
   assert.equal(s.player.clues, 2);
 });
+
+test("Obsessive resolves before Harvey pays for the card he plays first", () => {
+  let s = ready();
+  s.player.threats = [OBSESSIVE];
+  s.player.turnStarted = false;
+  const [lab] = give(s, LAB);
+  s = step(s, { type: "play", id: lab.id });
+  // His only card was discarded when the turn began: nothing was paid.
+  assert.ok(s.player.discard.some((c) => c.id === lab.id));
+  assert.equal(s.player.resources, 10);
+  assert.equal(s.player.actions, 3);
+});
+
+test("losing Arcane Enlightenment asks to make room for the third Tome", () => {
+  let s = ready();
+  const ae = equip(s, ENLIGHTEN);
+  equip(s, CELAENO);
+  equip(s, FORBIDDEN);
+  equip(s, ENCYCLOPEDIA);
+  s = resolve(s, { kind: "discardAsset", id: ae.id } as Effect);
+  assert.match(s.decision?.title || "", /Make room/);
+});
+
+test("translating the Forbidden Tome is recorded in the campaign log", () => {
+  let s = ready();
+  s.player.flags.harvey = true;
+  filler(s, 9);
+  const tome = equip(s, FORBIDDEN, { uses: 1 });
+  s = step(s, { type: "act", kind: "forbiddenTome", target: tome.id });
+  while (s.decision && s.decision.title !== "Forbidden Tome")
+    s = choose(s, s.decision.choices[0].id);
+  s = choose(s, "record");
+  assert.ok(s.campaign.notes.includes("You have translated the tome."));
+  assert.ok(validSave(structuredClone(s)));
+});

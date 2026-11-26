@@ -1666,7 +1666,8 @@ function discardAsset(
     );
   }
   releaseSealed(s, a);
-  if (a.code === "60260") handSlotCheck(s, owner!);
+  // University Archivist and Arcane Enlightenment give a Tome hand slot.
+  if (["60260", "60205"].includes(a.code)) handSlotCheck(s, owner!);
   if (
     defeated &&
     a.code === C(16) &&
@@ -2949,7 +2950,7 @@ function drain(s: GameState) {
         if (owner && a) {
           owner.assets = owner.assets.filter((x) => x.id !== a.id);
           owner.hand.push({ id: a.id, code: a.code });
-          if (a.code === "60260") handSlotCheck(s, owner);
+          if (["60260", "60205"].includes(a.code)) handSlotCheck(s, owner);
           log(
             s,
             `${card(a.code).name} returns to ${card(owner.code).name}’s hand.`,
@@ -6089,7 +6090,7 @@ function drain(s: GameState) {
         break;
       }
       case "harvey": {
-        const who = party(s).find((p) => p.code === e.target);
+        const who = survivors(s).find((p) => p.code === e.target);
         if (s.player.flags.harvey || !who) break;
         choice(
           s,
@@ -6236,6 +6237,10 @@ function drain(s: GameState) {
         );
         break;
       }
+      case "campaignNote":
+        if (e.title && !s.campaign.notes.includes(e.title))
+          s.campaign.notes.push(e.title);
+        break;
       case "tomeTranslate": {
         // Forbidden Tome: "if you have 10 or more cards in your hand and
         // there are no secrets on Forbidden Tome, you may discard it to
@@ -6250,6 +6255,7 @@ function drain(s: GameState) {
             option("record", "Discard · translate the tome", [
               eff("discardAsset", { id: a.id }),
               eff("flag", { source: "game_translatedTome" }),
+              eff("campaignNote", { title: "You have translated the tome." }),
             ]),
             option("skip", "Keep it", []),
           ],
@@ -9795,6 +9801,26 @@ export function successChance(
   if (sealed) return passes(modifier(sealed)) ? 1 : 0;
   return walk(0);
 }
+/** Resolve "when your turn begins" effects (Obsessive) before the first
+ * action is chosen and paid for. Returns true when the turn just began. */
+function turnStartFirst(s: GameState) {
+  if (
+    s.player.turnStarted ||
+    s.phase !== "investigation" ||
+    s.status !== "playing" ||
+    s.player.status !== "active" ||
+    s.player.turnEnded ||
+    s.window ||
+    s.test ||
+    s.decision ||
+    s.queue.length ||
+    !s.player.threats.includes("60204")
+  )
+    return false;
+  beginTurn(s);
+  drain(s);
+  return true;
+}
 function beginTurn(s: GameState) {
   if (s.player.turnStarted) return;
   s.player.turnStarted = true;
@@ -10266,6 +10292,10 @@ function reduceCore(state: GameState, action: Action): GameState {
     return s;
   }
   if (action.type === "play") {
+    // Obsessive: "When your turn begins" comes before the card is paid for.
+    if (turnStartFirst(s)) {
+      if (!handCard(s, action.id)) return s;
+    }
     const reason = canPlay(s, action.id);
     if (reason) {
       s.error = reason;
@@ -10317,6 +10347,7 @@ function reduceCore(state: GameState, action: Action): GameState {
     return s;
   }
   if (action.type === "act") {
+    if (turnStartFirst(s) && (s.decision || s.queue.length)) return s;
     if (
       ![
         "resource",

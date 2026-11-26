@@ -56,6 +56,7 @@ import {
   commitCards,
   successChance,
   totalDoom,
+  playCost,
 } from "../game/engine";
 import type { Action, GameState } from "../game/types";
 import {
@@ -1170,7 +1171,7 @@ export function Game({
                         ? "Commit during a test"
                         : canPlay(s, c.id)?.includes("reaction")
                           ? "Reaction window"
-                          : `Play · ${(card(c.code).cost ?? 0) < 0 ? "X" : card(c.code).cost || 0} resources`
+                          : `Play · ${(card(c.code).cost ?? 0) < 0 ? "X" : playCost(c.code, s)} resources`
                     }
                     disabled={!!canPlay(s, c.id)}
                     title={canPlay(s, c.id) || `Play ${card(c.code).name}`}
@@ -1193,7 +1194,7 @@ export function Game({
                           <Coins size={13} aria-hidden="true" />
                           {(card(c.code).cost ?? 0) < 0
                             ? "X"
-                            : card(c.code).cost || 0}
+                            : playCost(c.code, s)}
                         </span>
                       </>
                     )}

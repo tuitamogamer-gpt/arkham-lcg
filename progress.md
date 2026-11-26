@@ -461,4 +461,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - Class teams now seat at most three, the class's own investigators first: Guardian is Daniela Reyes, Tommy Muldoon and Nathaniel Cho.
 - An independent review found Counterpunch missing after Dodge, Relentless doubling excess damage, Nathaniel's bonus wasted, and second copies of Glory and Counterpunch not offered; all corrected with tests.
 - Verification: **838/838** tests, TypeScript and the production build; the CI browser suites that use the standard build; bots more than 2,000 games.
-- Still open: Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella Clark.
+- Next: Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella Clark.
+
+## Harvey Walters, the twelfth investigator — 26 November 2026
+
+- User said to continue. **Harvey Walters** (60201) is playable with his released 33-card deck; the Seeker team is now Joe Diamond, Carolyn Fern and Harvey Walters. Card by card: [Harvey Walters](docs/harvey-walters-2026-11-26.md).
+- An independent review found Obsessive discarding the card being played after it was paid for, a missing hand-slot check when Arcane Enlightenment leaves play, Forbidden Tome not writing the campaign log, the printed cost shown for Extensive Research and Harvey's reaction offered for a defeated investigator; all corrected.
+- Verification: **862/862** tests, TypeScript and the production build; the standard CI browser suites; bots more than 2,000 games.
+- Still open: Winifred Habbamock, Jacqueline Fine and Stella Clark.
