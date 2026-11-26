@@ -156,6 +156,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "feedMind",
       "forbiddenTome",
       "lonnie",
+      "raven",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
@@ -447,6 +448,11 @@ const parties = [
   ["60401", "12001"],
   ["12010", "60451", "60401"],
   ["60401", "60301", "60101"],
+  // Stella Clark alone, in pairs, and in the whole Survivor class team.
+  ["60501"],
+  ["60501", "12004"],
+  ["12013", "60551", "60501"],
+  ["60501", "60401", "60201"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

@@ -12,7 +12,8 @@ export type UsesKind =
   | "secrets"
   | "renown"
   | "rumors"
-  | "offerings";
+  | "offerings"
+  | "keys";
 
 export interface WeaponScript {
   skill: Skill;
@@ -34,7 +35,8 @@ export interface WeaponScript {
     | "pocketknife"
     | "mauser"
     | "switchblade"
-    | "azure";
+    | "azure"
+    | "derringer";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
   /** Exhausted to fight. */
@@ -116,7 +118,8 @@ export interface ToolScript {
     | "chronicle"
     | "lockpicks"
     | "compass"
-    | "clairvoyance";
+    | "clairvoyance"
+    | "keyring";
   cost: string;
   effect: string;
   counter?: string;
@@ -190,6 +193,23 @@ TOOLS["60255"] = {
 // Marie Lambeau's deck reprints the core Cosmic Flame and Second Sight.
 WEAPONS["60459"] = WEAPONS[C(59)];
 TOOLS["60460"] = TOOLS[C(62)];
+// Stella Clark's deck.
+WEAPONS["60505"] = {
+  skill: "combat",
+  bonus: 2,
+  uses: "ammo",
+  damage: "always",
+  ability: "derringer",
+};
+TOOLS["60507"] = {
+  skill: "intellect",
+  bonus: 0,
+  uses: "keys",
+  ability: "keyring",
+  cost: "1 action",
+  effect: "Your location gets -2 shroud. On success remove 1 key.",
+  counter: "keys",
+};
 // Jacqueline Fine's deck.
 WEAPONS["60407"] = {
   skill: "willpower",
@@ -268,6 +288,8 @@ export const BOOSTS: Record<string, BoostScript> = {
   [C(63)]: { skills: ["willpower", "combat"], doubled: spellTest },
   // Nathaniel Cho's Physical Training.
   "60108": { skills: ["willpower", "combat"], doubled: () => false },
+  // Stella Clark's Scrapper.
+  "60511": { skills: ["combat", "agility"], doubled: () => false },
 };
 export function boostAmount(a: Asset, t: Test, sourceCode?: string): number {
   const boost = BOOSTS[a.code];
@@ -294,6 +316,8 @@ export const STATIC_BONUSES: Record<
   "60309": { combat: 1 },
   // Crystal Pendulum.
   "60411": { willpower: 1 },
+  // Granny Orne.
+  "60508": { willpower: 1 },
   // Boxing Gloves and Grete Wagner.
   "60105": { combat: 1, onlyWhile: "fight" },
   "60107": { combat: 1 },
@@ -312,6 +336,8 @@ export const REMOVABLE_THREATS = new Set([
   "60104",
   "60204",
   "60404",
+  "60503",
+  "60504",
 ]);
 /** Supply assets discarded when their last supply is spent. */
 export const DISCARD_WHEN_EMPTY = new Set([
@@ -322,6 +348,7 @@ export const DISCARD_WHEN_EMPTY = new Set([
   "60359",
   "60456",
   "60561",
+  "60507",
 ]);
 export const HAND_SIZE_BONUS: Record<string, number> = {
   [C(32)]: 2,
@@ -334,7 +361,7 @@ export const HAND_SIZE_BONUS: Record<string, number> = {
 export const usesKind = (code: string): UsesKind | undefined =>
   WEAPONS[code]?.uses ||
   TOOLS[code]?.uses ||
-  (/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors|offerings)\)/.exec(
+  (/Uses \(\d+ (ammo|charges|supplies|secrets|renown|rumors|offerings|keys)\)/.exec(
     card(code)?.text || "",
   )?.[1] as UsesKind | undefined);
 export const printedUses = (code: string) =>
@@ -346,6 +373,14 @@ export const REACTION_EVENTS = new Set([
   // Hypnotic Gaze and Dark Prophecy.
   "60414",
   "60417",
+  // Stella Clark: A Test of Will, Dumb Luck, Grit Your Teeth, Live and
+  // Learn, "Look what I found!", Oops!
+  "60513",
+  "60514",
+  "60515",
+  "60516",
+  "60517",
+  "60518",
   // Counterpunch, Dodge and Glory.
   "60112",
   "60113",

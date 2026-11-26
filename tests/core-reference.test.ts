@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 369);
+  assert.equal(cards.length, 388);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -87,6 +87,14 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60417",
       // Mirror Form.
       "60465",
+      // Stella Clark's Fast events.
+      "60512",
+      "60513",
+      "60514",
+      "60515",
+      "60516",
+      "60517",
+      "60518",
       // Decoy Trap, Glassing, Lie in Wait.
       "60562",
       "60563",
@@ -111,6 +119,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60419",
       // Blood Curse.
       "60467",
+      // Take Heart.
+      "60519",
       // On the Brink.
       "60569",
     ],
@@ -175,6 +185,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60106": 4,
       // Mauser C96.
       "60306": 5,
+      // .18 Derringer, Grimm's Fairy Tales, Old Keyring.
+      "60505": 2,
+      "60506": 4,
+      "60507": 2,
       // Scrying Mirror, Azure Flame, Clairvoyance, Ineffable Truth.
       "60406": 4,
       "60407": 4,
@@ -189,7 +203,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
   for (const c of cards.filter((c) => printedUses(c.code)))
     assert.match(
       usesKind(c.code) || "",
-      /^(ammo|charges|supplies|secrets|renown|rumors|offerings)$/,
+      /^(ammo|charges|supplies|secrets|renown|rumors|offerings|keys)$/,
     );
   assert.deepEqual(
     codes((_, traits) => traits.includes("Elite")),
@@ -239,6 +253,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60410",
       // Arcane Initiate.
       "60455",
+      // Granny Orne and Mysterious Raven.
+      "60508",
+      "60509",
       // Daniel Jameson and Hunting Dog.
       "60555",
       "60556",
@@ -287,6 +304,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12088",
       "60305",
       "60361",
+      "60507",
       // Old Compass and Pocketknife.
       "60558",
       "60559",
@@ -312,11 +330,12 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60306",
       "60307",
       "60363",
+      "60505",
       "60559",
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 60);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 64);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -344,6 +363,7 @@ test("the table shows the corrected printed wording from the refreshed Core data
     "60201",
     "60301",
     "60401",
+    "60501",
   ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });

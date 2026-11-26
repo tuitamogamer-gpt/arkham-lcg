@@ -174,6 +174,15 @@ const DECISION_CARDS: Record<string, string> = {
   "Dark Prophecy": "60417",
   Defiance: "60418",
   Prescient: "60419",
+  "Stella Clark": "60501",
+  "Stella’s elder sign": "60501",
+  "Granny Orne": "60508",
+  "Grimm's Fairy Tales": "60506",
+  "A Test of Will": "60513",
+  "Dumb Luck": "60514",
+  "Grit Your Teeth": "60515",
+  "Live and Learn": "60516",
+  "Oops!": "60518",
 };
 export function Game({
   game: s,
@@ -867,6 +876,7 @@ export function Game({
                   "60209",
                   "60210",
                   "60309",
+                  "60509",
                 ].includes(x.code),
               )
               .map((x) => {
@@ -880,6 +890,7 @@ export function Game({
                   "60209": "feedMind",
                   "60210": "forbiddenTome",
                   "60309": "lonnie",
+                  "60509": "raven",
                 }[x.code]!;
                 const label = {
                   "60452":
@@ -895,6 +906,8 @@ export function Game({
                   "60210": `Forbidden Tome · draw 1 card · ${x.uses} secrets · 1 action`,
                   "60309":
                     "Lonnie Ritter · heal 1 damage from an Item · 1 resource · Fast",
+                  "60509":
+                    "Mysterious Raven · discard, 1 horror, discover 1 clue · Fast",
                 }[x.code]!;
                 const reason = canAct(s, kind, x.id);
                 return (

@@ -26,10 +26,10 @@ test("native coverage includes the reachable starter/scenario pool, not all impo
   // 107 from the core set and its first scenario, 19 each in Tommy Muldoon's
   // and Carolyn Fern's decks, 21 in André Patel's, 19 each in Marie
   // Lambeau's, Miguel de la Cruz's, Nathaniel Cho's, Harvey Walters's and
-  // Winifred Habbamock's and Jacqueline Fine's.
-  assert.equal(NATIVE_SUPPORT_COUNT, 280);
-  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 280);
-  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 14);
+  // Winifred Habbamock's, Jacqueline Fine's and Stella Clark's.
+  assert.equal(NATIVE_SUPPORT_COUNT, 299);
+  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 299);
+  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 15);
   for (const code of NATIVE_SCRIPT_CODES) {
     assert.equal(nativeScriptCode(card(code)), code);
     assert.equal(nativeScriptCode(byCode.get(code)!), code);
@@ -107,7 +107,7 @@ test("a known code with amended rules and an imported unsupported card both fail
   assert.equal(nativeSupport(amended).supported, false);
   assert.match(nativeSupport(amended).reason!, /differs/);
   assert.equal(nativeScriptCode({ ...card("12038"), code: "12089" }), null);
-  const importedUnsupported = byCode.get("60501")!;
+  const importedUnsupported = byCode.get("90017")!;
   assert.equal(nativeScriptCode(importedUnsupported), null);
   assert.equal(isNativeInvestigator(importedUnsupported), false);
   assert.match(nativeSupport(importedUnsupported).reason!, /no verified/);

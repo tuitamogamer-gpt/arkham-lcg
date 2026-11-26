@@ -519,6 +519,10 @@ export function presentEffect(
     gazeToken: "Hypnotic Gaze",
     fatesToken: "Parallel Fates",
     raTokens: "Voice of Ra",
+    stellaAction: "Stella Clark",
+    grannyShift: "Granny Orne",
+    toEncounterTop: "Dumb Luck",
+    testOfWill: "A Test of Will",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
@@ -551,6 +555,7 @@ export function presentEffect(
     feedMind: "Feed the Mind",
     forbiddenTome: "Forbidden Tome",
     lonnie: "Lonnie Ritter",
+    raven: "Mysterious Raven",
   };
   let title =
     titles[e.kind] ||

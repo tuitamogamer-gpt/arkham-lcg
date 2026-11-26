@@ -407,9 +407,9 @@ export function InvestigatorLibrary({
         Public investigator printings are available to browse. The built-in
         table supports the five 2026 core investigators, Tommy Muldoon, Carolyn
         Fern, André Patel, Marie Lambeau, Miguel de la Cruz, Nathaniel Cho,
-        Harvey Walters, Winifred Habbamock and Jacqueline Fine in Spreading
-        Flames. Other investigators are available for browsing and deck
-        reference.
+        Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella Clark in
+        Spreading Flames. Other investigators are available for browsing and
+        deck reference.
       </p>
     </section>
   );

@@ -153,6 +153,21 @@ export const JACQUELINE_DECK = [
     c,
   ]),
 ];
+// Stella Clark's released starter deck: three copies of Neither Rain nor
+// Snow, her signature weakness Called by the Mists, the supplied basic
+// weakness Atychiphobia, then two copies of each of the fifteen level 0
+// cards.
+export const STELLA_DECK = [
+  "60502",
+  "60502",
+  "60502",
+  "60503",
+  "60504",
+  ...Array.from({ length: 15 }, (_, i) => String(60505 + i)).flatMap((c) => [
+    c,
+    c,
+  ]),
+];
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
@@ -170,6 +185,7 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60201": HARVEY_DECK,
     "60301": WINIFRED_DECK,
     "60401": JACQUELINE_DECK,
+    "60501": STELLA_DECK,
   },
 );
 export const PLAYABLE_INVESTIGATORS = [
@@ -187,6 +203,7 @@ export const PLAYABLE_INVESTIGATORS = [
   "60201",
   "60301",
   "60401",
+  "60501",
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [

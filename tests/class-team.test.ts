@@ -24,11 +24,7 @@ test("a class team is the class's own investigator, then the one who takes its c
     seeker: [{ code: "12004" }, { code: "60251" }, { code: "60201" }],
     rogue: [{ code: "12007" }, { code: "60351" }, { code: "60301" }],
     mystic: [{ code: "12010" }, { code: "60451" }, { code: "60401" }],
-    survivor: [
-      { code: "12013" },
-      { code: "60551" },
-      { code: "12001", guestLevel: 2 },
-    ],
+    survivor: [{ code: "12013" }, { code: "60551" }, { code: "60501" }],
   });
 });
 

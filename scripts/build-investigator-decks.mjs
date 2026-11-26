@@ -20,6 +20,7 @@ export const SCRIPTED_DECK_INVESTIGATORS = [
   "60201",
   "60301",
   "60401",
+  "60501",
 ];
 
 export function investigatorDeckCards(manifest, definitions, investigators) {

@@ -209,6 +209,7 @@ export function fastOptions(s: GameState): FastOption[] {
         ["loner", "Loner · move to an empty connecting location"],
         ["relentless", "Relentless · discard it for its damage in resources"],
         ["lonnie", "Lonnie Ritter · heal 1 damage from an Item · 1 resource"],
+        ["raven", "Mysterious Raven · 1 horror, discover 1 clue"],
       ])
         if (!canAct(view, kind, a.id))
           add(`${kind}:${a.id}`, label, { type: "act", kind, target: a.id });
@@ -466,7 +467,9 @@ function timingEligible(s: GameState, g: TimingGroup) {
       return s.enemies.some((en) => en.location === p.location);
     case "lookFound":
       return (
-        p.hand.some((c) => c.code === C(78)) && p.resources >= 2 && at.clues > 0
+        p.hand.some((c) => [C(78), "60517"].includes(c.code)) &&
+        p.resources >= 2 &&
+        at.clues > 0
       );
     case "gatherIntel":
       return p.hand.some((c) => c.code === C(36)) && p.resources >= 1;
@@ -525,6 +528,27 @@ function timingEligible(s: GameState, g: TimingGroup) {
       return p.code === "60201" && !p.flags.harvey;
     case "cigarette":
       return !!a && !a.exhausted;
+    case "stella":
+      return p.code === "60501" && !p.flags.stella;
+    case "grimm":
+      return !!a && !a.exhausted && a.uses > 0;
+    case "grit":
+      return p.hand.some((c) => c.code === "60515") && p.resources >= 1;
+    case "dumbLuck":
+      return (
+        p.hand.some((c) => c.code === "60514") &&
+        p.resources >= 2 &&
+        !!activeEnemy(s, e.id)
+      );
+    case "oops":
+      return (
+        p.hand.some((c) => c.code === "60518") &&
+        p.resources >= 2 &&
+        s.enemies.some(
+          (en) =>
+            en.id !== e.id && en.location === p.location && !immune(en.code),
+        )
+      );
     case "vault":
     case "whitton":
       return !!a && !a.exhausted;
@@ -1341,6 +1365,11 @@ const REACTIONS = new Set([
   "counterpunch",
   "harvey",
   "cigarette",
+  "stella",
+  "grimm",
+  "grit",
+  "dumbLuck",
+  "oops",
   "vault",
   "whitton",
   "disc",
@@ -1375,6 +1404,9 @@ export function stats(s: GameState, skill: Skill, kind = "", p = s.player) {
     )
       n += 1;
   }
+  // Grit Your Teeth: "+1 to each of your skills for the remainder of the
+  // round."
+  n += Number(p.flags.grit || 0);
   // Encyclopedia: "+2 to a skill of your choice until the end of the phase."
   n += Number(p.flags[`ency_${skill}_${s.phase}`] || 0);
   return n;
@@ -1782,6 +1814,10 @@ function testStart(
   source?: string,
   bonus = 0,
 ) {
+  // Called by the Mists: "Forced - After you initiate a skill test with a
+  // difficulty of 4 or higher: Take 1 damage."
+  if (difficulty >= 4 && s.player.threats.includes("60503"))
+    front(s, eff("damage", { damage: 1, source: "60503" }));
   // Experimental Psychology: "That investigator gets +2 skill value to their
   // next skill test this round."
   const boosted = Number(s.player.flags.psych || 0);
@@ -2889,7 +2925,7 @@ function drain(s: GameState) {
         break;
       }
       case "lookFound": {
-        const c = s.player.hand.find((c) => c.code === C(78));
+        const c = s.player.hand.find((c) => [C(78), "60517"].includes(c.code));
         if (c && s.player.resources >= 2 && location(s).clues)
           choice(
             s,
@@ -3739,6 +3775,49 @@ function drain(s: GameState) {
         }
         break;
       case "revelation": {
+        // A Test of Will: "Play when an investigator at your location draws a
+        // non-weakness treachery card."
+        const willers = survivors(s).filter(
+          (p) =>
+            p.location === s.player.location &&
+            p.resources >= 1 &&
+            mayParticipate(s, p.code) &&
+            p.hand.some((c) => c.code === "60513"),
+        );
+        if (
+          willers.length &&
+          !e.data?.willAsked &&
+          card(e.code!).type_code === "treachery" &&
+          !card(e.code!).subtype_code
+        ) {
+          choice(
+            s,
+            "A Test of Will",
+            `${card(e.code!).name} is drawn. Play A Test of Will (1 resource): test willpower (3) to cancel its revelation?`,
+            [
+              ...willers.map((p) => {
+                const c = p.hand.find((x) => x.code === "60513")!;
+                return option(
+                  p.code,
+                  `${card(p.code).name} plays A Test of Will`,
+                  [
+                    eff("payEvent", { actor: p.code, id: c.id, amount: 1 }),
+                    eff("testOfWill", { actor: p.code, code: e.code }),
+                    eff("finishLimbo", {
+                      actor: p.code,
+                      data: { ids: [c.id] },
+                    }),
+                    { ...e, data: { ...e.data, willAsked: true } },
+                  ],
+                );
+              }),
+              option("skip", "Let it resolve", [
+                { ...e, data: { ...e.data, willAsked: true } },
+              ]),
+            ],
+          );
+          break;
+        }
         // The card remains outside the discard until all revelation effects,
         // nested tests, and reactions complete. Surge begins after this boundary.
         front(
@@ -3750,6 +3829,14 @@ function drain(s: GameState) {
           }),
         );
         if (card(e.code!).text?.includes("Peril")) s.peril = s.player.code;
+        // A Test of Will succeeded: the revelation is cancelled.
+        if (s.flags[`willCanceled_${e.code}`]) {
+          delete s.flags[`willCanceled_${e.code}`];
+          log(s, `A Test of Will cancels ${card(e.code!).name}.`, "good");
+          if ([C(125), C(129)].includes(e.code!))
+            front(s, eff("discardCanceled", { code: e.code }));
+          break;
+        }
         const ward = s.player.hand.find((c) => c.code === C(65));
         if (
           ward &&
@@ -6792,6 +6879,210 @@ function drain(s: GameState) {
         if (bad) front(s, eff("gain", { amount: 2 * bad }));
         break;
       }
+      case "stellaSign": {
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!suspended) break;
+        choice(
+          s,
+          "Stella’s elder sign",
+          "Keep +1, or fail this test automatically to heal 1 damage and 1 horror?",
+          [
+            option("keep", "Keep +1", []),
+            option("fail", "Fail automatically · heal 1 damage and 1 horror", [
+              eff("stellaFail"),
+            ]),
+          ],
+        );
+        break;
+      }
+      case "stellaFail": {
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (suspended) (suspended.data!.test as Test).autoFail = true;
+        break;
+      }
+      case "stella":
+        if (s.player.flags.stella) break;
+        choice(
+          s,
+          "Stella Clark",
+          "You failed. Take an additional action during your turn this round?",
+          [
+            option("yes", "Take an additional action", [eff("stellaAction")]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      case "stellaAction":
+        s.player.flags.stella = true;
+        if (ownTurn(s)) s.player.actions++;
+        else s.player.flags.stellaLater = true;
+        log(
+          s,
+          "Stella Clark may take an additional action this round.",
+          "good",
+        );
+        break;
+      case "granny": {
+        const a = asset(s, e.id);
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!a || a.exhausted || !suspended) break;
+        choice(
+          s,
+          "Granny Orne",
+          "The test would fail. Exhaust Granny Orne to make it fail by 1 less or 1 more?",
+          [
+            option("less", "Fail by 1 less", [
+              eff("grannyShift", { id: a.id, amount: 1 }),
+            ]),
+            option("more", "Fail by 1 more", [
+              eff("grannyShift", { id: a.id, amount: -1 }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "grannyShift": {
+        const a = asset(s, e.id);
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!a || !suspended) break;
+        a.exhausted = true;
+        const t = suspended.data!.test as Test;
+        // The test still fails; only the amount changes.
+        t.bonus += e.amount || 0;
+        t.autoFail = true;
+        break;
+      }
+      case "grimm": {
+        const a = asset(s, e.id);
+        const who = survivors(s).find((p) => p.code === e.target);
+        if (!a || a.exhausted || a.uses <= 0 || !who) break;
+        choice(
+          s,
+          "Grimm's Fairy Tales",
+          `Exhaust and spend 1 secret to heal 1 horror from ${card(who.code).name}?`,
+          [
+            option("heal", "Heal 1 horror", [
+              eff("exhaust", { id: a.id }),
+              eff("supply", { id: a.id }),
+              eff("heal", { actor: who.code, horror: 1 }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "grit": {
+        const c = s.player.hand.find((x) => x.code === "60515");
+        if (!c || s.player.resources < 1) break;
+        choice(
+          s,
+          "Grit Your Teeth",
+          "Play Grit Your Teeth (1 resource) for +1 to each skill for the rest of the round?",
+          [
+            option("play", "Play Grit Your Teeth", [
+              eff("payEvent", { id: c.id, amount: 1 }),
+              eff("flag", { source: "grit" }),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "dumbLuck": {
+        const c = s.player.hand.find((x) => x.code === "60514");
+        const en = activeEnemy(s, e.id);
+        if (!c || !en || s.player.resources < 2) break;
+        choice(
+          s,
+          "Dumb Luck",
+          `Play Dumb Luck (2 resources) to put ${card(en.code).name} on top of the encounter deck?`,
+          [
+            option("play", "Play Dumb Luck", [
+              eff("payEvent", { id: c.id, amount: 2 }),
+              eff("toEncounterTop", { id: en.id }),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "toEncounterTop": {
+        const en = activeEnemy(s, e.id);
+        if (!en) break;
+        s.enemies = s.enemies.filter((x) => x.id !== en.id);
+        s.encounterDeck.unshift(en.code);
+        log(
+          s,
+          `${card(en.code).name} is placed on top of the encounter deck.`,
+          "good",
+        );
+        break;
+      }
+      case "oops": {
+        const c = s.player.hand.find((x) => x.code === "60518");
+        const others = s.enemies.filter(
+          (en) =>
+            en.id !== e.id &&
+            en.location === s.player.location &&
+            !immune(en.code),
+        );
+        if (!c || !others.length || s.player.resources < 2) break;
+        choice(
+          s,
+          "Oops!",
+          `Play Oops! (2 resources) to deal ${e.amount} damage to a different enemy here?`,
+          [
+            ...others.map((en) =>
+              option(en.id, `${card(en.code).name}`, [
+                eff("payEvent", { id: c.id, amount: 2 }),
+                eff("enemyDamage", { id: en.id, amount: e.amount || 1 }),
+                eff("finishLimbo", { data: { ids: [c.id] } }),
+              ]),
+            ),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "liveLearn": {
+        const c = s.player.hand.find((x) => x.code === "60516");
+        const t = e.data?.test as Test | undefined;
+        if (!c || !t || !retestLegal(s, t)) break;
+        choice(
+          s,
+          "Live and Learn",
+          "You failed. Play Live and Learn to attempt that test again with +2?",
+          [
+            option("play", "Play Live and Learn", [
+              eff("payEvent", { id: c.id, amount: 0 }),
+              eff("retestStart", { amount: 2, data: { test: t } }),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "testOfWill": {
+        // A Test of Will: "Test [willpower] (3). If you succeed, cancel that
+        // card's revelation effect."
+        testStart(
+          s,
+          "treachery",
+          "willpower",
+          3,
+          "A Test of Will",
+          undefined,
+          "60513",
+        );
+        s.flags[`willTest_${e.code}`] = true;
+        break;
+      }
+      case "ravenClue":
+        break;
       case "ringBoost": {
         e.code = "60360";
         const ring = asset(s, e.id);
@@ -8033,7 +8324,9 @@ function perform(s: GameState, e: Effect) {
         // Old Compass: "Your location gets -1 shroud for this investigation."
         (card(l.code).shroud || 0) -
           l.reduction -
-          (tool?.ability === "compass" ? 1 : 0),
+          (tool?.ability === "compass" ? 1 : 0) -
+          // Old Keyring: "Your location gets -2 shroud."
+          (tool?.ability === "keyring" ? 2 : 0),
         `Investigate ${card(l.code).name}`,
         l.code,
         source,
@@ -8328,6 +8621,19 @@ function perform(s: GameState, e: Effect) {
         s,
         eff("damage", { damage: 1, source: "60456" }),
         eff("gain", { amount: 2 }),
+      );
+      break;
+    }
+    case "raven": {
+      // Mysterious Raven: "Discard Mysterious Raven and take 1 horror:
+      // Discover 1 clue at your location."
+      const a = asset(s, target);
+      if (!a) break;
+      discardAsset(s, a.id);
+      front(
+        s,
+        eff("damage", { horror: 1, source: "60509" }),
+        eff("discover", { amount: 1 }),
       );
       break;
     }
@@ -8813,6 +9119,14 @@ function perform(s: GameState, e: Effect) {
             }),
           );
           break;
+        case "60512":
+          s.player.flags.willToSurvive = true;
+          log(
+            s,
+            "Will to Survive: no chaos token for the next test this turn.",
+            "good",
+          );
+          break;
         case "60413": {
           // Astral Travel: "Move to any revealed location and reveal a random
           // token from the chaos bag."
@@ -9214,6 +9528,7 @@ export function canAct(
       "loner",
       "relentless",
       "lonnie",
+      "raven",
     ].includes(kind) ||
     (kind === "move" && quadMoveAvailable(s));
   if (inWindow && !fast) return "Only Fast abilities are legal in this window.";
@@ -9289,6 +9604,11 @@ export function canAct(
     if (!a || a.code !== code) return "Choose the card you control.";
     if (a.exhausted) return `${card(a.code).name} is exhausted.`;
     if (a.uses <= 0) return `${card(a.code).name} has no secrets left.`;
+  }
+  if (kind === "raven") {
+    const a = asset(s, target);
+    if (!a || a.code !== "60509") return "Choose your Mysterious Raven.";
+    if (!location(s).clues) return "No clue on your location.";
   }
   if (kind === "lonnie") {
     const a = asset(s, target);
@@ -9795,6 +10115,16 @@ export function testValue(s: GameState) {
 }
 function reveal(s: GameState) {
   const t = s.test!;
+  // Will to Survive: "Do not reveal chaos tokens for the next skill test you
+  // perform this turn."
+  if (s.player.flags.willToSurvive && !t.early && !t.kept) {
+    delete s.player.flags.willToSurvive;
+    t.tokens = [];
+    t.modifier = 0;
+    log(s, "Will to Survive: no chaos token is revealed for this test.");
+    finishReveal(s);
+    return;
+  }
   // Scrying Mirror revealed the tokens before cards were committed.
   if (t.early) {
     finishReveal(s);
@@ -9941,6 +10271,21 @@ function finishReveal(s: GameState) {
     t.tokens.includes("cultist")
   )
     tokenEffects.push(eff("sightCultist", { id: a.id }));
+  // Stella Clark's elder sign: "+1. You may instead choose to automatically
+  // fail this skill test to heal 1 damage and 1 horror."
+  if (t.tokens.includes("elder_sign") && s.player.code === "60501")
+    tokenEffects.push(eff("stellaSign"));
+  // Granny Orne: "When an investigator at your location would fail a skill
+  // test, exhaust Granny Orne: That investigator fails by either 1 less or 1
+  // more."
+  if (!t.success)
+    for (const p of survivors(s).filter(
+      (x) => x.location === s.player.location,
+    ))
+      for (const a of p.assets.filter(
+        (x) => x.code === "60508" && !x.exhausted,
+      ))
+        tokenEffects.push(eff("granny", { actor: p.code, id: a.id }));
   // Nihilism: "Forced - After you reveal, cancel, or ignore an [auto_fail]
   // token: Take 1 damage and 1 horror."
   if (
@@ -10041,6 +10386,9 @@ function resolve(s: GameState) {
           (tool?.ability === "clairvoyance" ? 1 : 0) +
           // Pilfer: "If you succeed, discover 2 additional clues."
           (t.source === "60315" ? 2 : 0);
+        // Old Keyring: "If you succeed, remove 1 key from Old Keyring."
+        if (tool?.ability === "keyring" && a)
+          effects.push(eff("supply", { id: a.id }));
         // Glassing may discover 1 additional clue by discarding itself.
         if (attachmentAt(s, t.source)?.a.code === "60563")
           effects.push(
@@ -10230,6 +10578,13 @@ function resolve(s: GameState) {
           effects.push(eff("drawOne", { amount: Math.min(3, t.margin || 0) }));
         break;
     }
+    if (t.source === "60513")
+      for (const key of Object.keys(s.flags).filter((k) =>
+        k.startsWith("willTest_"),
+      )) {
+        delete s.flags[key];
+        s.flags[`willCanceled_${key.slice(9)}`] = true;
+      }
     // Establish Motive: "the performing investigator searches the top 6 cards
     // of their deck for an Insight event, draws it, and shuffles their deck."
     for (const c of committed)
@@ -10533,7 +10888,9 @@ function resolve(s: GameState) {
       retests.push(again(compass).effects[0]);
     // Rabbit's Foot: "After you fail a skill test, exhaust Rabbit's Foot:
     // Draw 1 card."
-    for (const a of s.player.assets.filter((x) => x.code === "60560"))
+    for (const a of s.player.assets.filter((x) =>
+      ["60560", "60510"].includes(x.code),
+    ))
       reactions.push(
         group("Rabbit’s Foot · draw 1 card", [eff("rabbit", { id: a.id })]),
       );
@@ -10552,6 +10909,92 @@ function resolve(s: GameState) {
     );
   if (!success && t.kind === "investigate" && Math.abs(t.margin || 0) <= 2)
     reactions.push(group("Look what I found!", [eff("lookFound")]));
+  if (!success) {
+    // Stella Clark: "After you fail a skill test: You may take an
+    // additional action during your turn this round. (Limit once per
+    // round.)"
+    if (s.player.code === "60501" && !s.player.flags.stella)
+      reactions.push(
+        group("Stella Clark · an additional action", [eff("stella")]),
+      );
+    // Atychiphobia: "Forced - After you fail a skill test: Take 1 horror."
+    if (s.player.threats.includes("60504"))
+      results.push(
+        group(
+          "Atychiphobia · take 1 horror",
+          [eff("damage", { horror: 1, source: "60504" })],
+          1,
+        ),
+      );
+    // Grimm's Fairy Tales: "After an investigator at your location fails a
+    // skill test by 2 or more ... heal 1 horror from that investigator."
+    if ((t.margin || 0) <= -2)
+      for (const p of survivors(s).filter(
+        (x) => x.location === s.player.location,
+      ))
+        for (const a of p.assets.filter((x) => x.code === "60506"))
+          reactions.push(
+            group(`Grimm's Fairy Tales · ${card(p.code).name}`, [
+              eff("grimm", { actor: p.code, id: a.id, target: s.player.code }),
+            ]),
+          );
+    // .18 Derringer: "If you fail, place 1 ammo on .18 Derringer."
+    const derringer = asset(s, t.source);
+    if (
+      t.kind === "fight" &&
+      derringer &&
+      WEAPONS[derringer.code]?.ability === "derringer"
+    )
+      results.push(
+        group(".18 Derringer · 1 ammo back", [
+          eff("addAmmo", { id: derringer.id, amount: 1 }),
+        ]),
+      );
+    // Grit Your Teeth: "Play after you fail a skill test."
+    reactions.push(group("Grit Your Teeth", [eff("grit")]));
+    // Dumb Luck: "Play after you fail a skill test by 2 or less during an
+    // evasion attempt against a non-Elite enemy."
+    const dodged = activeEnemy(s, t.target);
+    if (
+      t.kind === "evade" &&
+      Math.abs(t.margin || 0) <= 2 &&
+      dodged &&
+      !hasTrait(dodged.code, "Elite") &&
+      !dodged.owner &&
+      !immune(dodged.code)
+    )
+      reactions.push(group("Dumb Luck", [eff("dumbLuck", { id: dodged.id })]));
+    // Oops!: "Play after you fail a skill test by 2 or less while attacking
+    // an enemy engaged with you. Deal this attack's damage to a different
+    // enemy at your location."
+    if (
+      t.kind === "fight" &&
+      Math.abs(t.margin || 0) <= 2 &&
+      dodged?.engagedWith === s.player.code
+    )
+      reactions.push(
+        group("Oops!", [
+          eff("oops", { id: dodged.id, amount: attackDamage(s, t) }),
+        ]),
+      );
+    // Take Heart: "If this test fails, the performing investigator draws 2
+    // cards and gains 2 resources."
+    for (const c of committed)
+      if (c.code === "60519")
+        results.push(
+          group("Take Heart · draw 2, gain 2", [
+            eff("drawOne", { amount: 2 }),
+            eff("gain", { amount: 2 }),
+          ]),
+        );
+  }
+  // Stella Clark chose to fail automatically: "heal 1 damage and 1 horror."
+  if (t.autoFail && s.player.code === "60501")
+    results.push(
+      group("Stella’s elder sign · heal", [
+        eff("heal", { damage: 1, horror: 1 }),
+      ]),
+    );
   // André Patel: "After you succeed at a skill test by 2 or more during your
   // turn: You may take an additional action this turn. (Limit once per round.)"
   if (
@@ -10652,6 +11095,14 @@ function resolve(s: GameState) {
   // Elusive: after this enemy is attacked while it is ready.
   const attacked = t.kind === "fight" ? activeEnemy(s, t.target) : undefined;
   after.unshift(...retests);
+  // Live and Learn: "Play after a skill test you failed ends. Attempt that
+  // test again. You get +2 skill value for this test."
+  if (!success)
+    after.splice(
+      after.length,
+      0,
+      eff("liveLearn", { data: { test: { ...t, committed: [], tokens: [] } } }),
+    );
   if (attacked && elusive(attacked.code) && !attacked.exhausted)
     after.unshift(eff("elusive", { id: attacked.id, actor: "scenario" }));
   if (t.kind === "fight" && t.variant !== "twin45") {
@@ -10664,6 +11115,20 @@ function resolve(s: GameState) {
   front(s, ...(retaliation ? [retaliation] : []), ...after);
   ordered(s, "Choose test reaction order", reactions);
   effects.push(...after1);
+  // Neither Rain nor Snow: "If this skill test fails, cancel all effects of
+  // the failed test."
+  if (!success && committed.some((c) => c.code === "60502")) {
+    effects.length = 0;
+    retaliation = undefined;
+    for (let i = results.length - 1; i >= 0; i--)
+      if (/^(Tablet|Elder thing) ·/.test(results[i].label))
+        results.splice(i, 1);
+    log(
+      s,
+      "Neither Rain nor Snow cancels the effects of the failed test.",
+      "good",
+    );
+  }
   if (effects.length) results.unshift(group(t.title, effects));
   ordered(s, "Choose skill test result order", results);
 }
@@ -10737,6 +11202,11 @@ function beginTurn(s: GameState) {
   s.player.turnStarted = true;
   for (const p of party(s)) delete p.flags.woundedMove;
   s.turnInvestigator = s.player.code;
+  // Stella Clark's additional action earned before her turn.
+  if (s.player.flags.stellaLater) {
+    delete s.player.flags.stellaLater;
+    s.player.actions++;
+  }
   // Obsessive: "Forced - When your turn begins: Discard 1 non-weakness card
   // at random from your hand."
   if (s.player.threats.includes("60204")) front(s, eff("obsessive"));
@@ -10769,11 +11239,10 @@ export const commitCards = (s: GameState, p: Investigator) => [
 ];
 function refreshTest(s: GameState) {
   const t = s.test!;
+  const failed = t.tokens.includes("auto_fail") || t.autoFail;
   t.margin =
-    (t.tokens.includes("auto_fail")
-      ? 0
-      : Math.max(0, testValue(s) + t.modifier)) - t.difficulty;
-  t.success = !t.tokens.includes("auto_fail") && t.margin >= 0;
+    (failed ? 0 : Math.max(0, testValue(s) + t.modifier)) - t.difficulty;
+  t.success = !failed && t.margin >= 0;
 }
 function evadeEnemy(s: GameState, id: string, slippery = false) {
   const en = activeEnemy(s, id);
@@ -11105,8 +11574,10 @@ function reduceCore(state: GameState, action: Action): GameState {
     }
     // Reckless has no icons but may be committed to its owner's own test.
     const recklessCard =
-      committedCard(s, action.id)?.code === "60304" &&
-      commitOwner(s, action.id)?.code === s.player.code;
+      (committedCard(s, action.id)?.code === "60304" &&
+        commitOwner(s, action.id)?.code === s.player.code) ||
+      // Take Heart: "You may commit Take Heart to any type of test."
+      committedCard(s, action.id)?.code === "60519";
     if (commitValue(s, action.id) <= 0 && !recklessCard) return state;
     const c = committedCard(s, action.id)!;
     const owner = commitOwner(s, action.id)!;
@@ -11440,6 +11911,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "feedMind",
         "forbiddenTome",
         "lonnie",
+        "raven",
       ].includes(action.kind)
     )
       return state;
@@ -11487,6 +11959,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         "loner",
         "relentless",
         "lonnie",
+        "raven",
       ].includes(action.kind) ||
       (action.kind === "move" && quadMoveAvailable(s));
     if (action.kind === "move" && fast) s.flags.quad = true;
@@ -11556,6 +12029,7 @@ function reduceCore(state: GameState, action: Action): GameState {
     if (s.player.hand.some((c) => c.code === "60304"))
       returns.push(eff("reckless"));
     if (s.player.threats.includes("60403")) returns.push(eff("darkFuture"));
+    delete s.player.flags.willToSurvive;
     if (s.player.flags.prestidigitation) returns.push(eff("returnItem"));
     if (s.player.flags.shove) returns.push(eff("returnShove"));
     enqueue(s, ...returns, eff("nextTurn", { actor: "scenario" }));

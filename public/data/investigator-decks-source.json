@@ -47,9 +47,14 @@
       "code": "60401",
       "product": "jac",
       "deck": "Jacqueline Fine Starter Deck"
+    },
+    {
+      "code": "60501",
+      "product": "ste",
+      "deck": "Stella Clark Starter Deck"
     }
   ],
-  "count": 173,
-  "sha256": "808ab869ce25d7619860b5ca133e38f7a3148dd37848ebe6fb37dd06aaa7005c",
+  "count": 192,
+  "sha256": "62fed58d9fb216a7179b4528b275b8982e10a7d2dc3de2d97eae43b959ca8a53",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

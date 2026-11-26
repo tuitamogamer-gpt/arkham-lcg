@@ -174,6 +174,8 @@ export interface Test {
   pendulum?: { owner: string; n: number }[];
   /** Defiance: the symbol whose effects are ignored. */
   defiance?: string;
+  /** Stella Clark's elder sign: she chose to fail automatically. */
+  autoFail?: boolean;
   /** Prescient: the owner and the named kind of token. */
   prescient?: { owner: string; kind: string }[];
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
