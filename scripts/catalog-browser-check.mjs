@@ -163,8 +163,8 @@ await page
 await page
   .getByLabel("Filter investigators by deck availability")
   .selectOption("playable");
-// The five core investigators and eight with their own released decks.
-assert.equal(await page.locator(".investigator-choice").count(), 13);
+// The five core investigators and nine with their own released decks.
+assert.equal(await page.locator(".investigator-choice").count(), 14);
 await page
   .getByRole("button", { name: "Select Daniela Reyes", exact: true })
   .click();

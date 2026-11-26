@@ -513,6 +513,12 @@ export function presentEffect(
     daringBoost: "Daring Maneuver",
     reckless: "Reckless",
     readyAsset: "Mauser C96 readied",
+    jacKeep: "Jacqueline Fine",
+    darkFuture: "Dark Future",
+    astralToken: "Astral Travel",
+    gazeToken: "Hypnotic Gaze",
+    fatesToken: "Parallel Fates",
+    raTokens: "Voice of Ra",
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",

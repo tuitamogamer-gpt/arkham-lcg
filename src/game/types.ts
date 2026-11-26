@@ -160,6 +160,22 @@ export interface Test {
   variant?: string;
   /** Winifred Habbamock's draw was used on this test. */
   winifred?: boolean;
+  /** Jacqueline Fine and Dark Prophecy: offered, and the tokens kept. */
+  jacAsked?: boolean;
+  prophecyAsked?: boolean;
+  kept?: string[];
+  /** Tokens set aside by those effects (out of the bag for this test). */
+  drawn?: string[];
+  /** Tokens revealed early by Scrying Mirror. */
+  early?: boolean;
+  /** Ritual Candles already added. */
+  candled?: boolean;
+  /** Crystal Pendulum guesses: the owner and the number named. */
+  pendulum?: { owner: string; n: number }[];
+  /** Defiance: the symbol whose effects are ignored. */
+  defiance?: string;
+  /** Prescient: the owner and the named kind of token. */
+  prescient?: { owner: string; kind: string }[];
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
   ignoreRetaliate?: boolean;
   /** The printed and paid bonus the test started with, for "attempt that

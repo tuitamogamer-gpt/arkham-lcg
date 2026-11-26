@@ -188,11 +188,11 @@ function Guide({ onExpanded }: { onExpanded: () => void }) {
             Choose from Joe Diamond, Daniela Reyes, Trish Scarborough, Dexter
             Drake and Isabelle Barnes with their official 2026 starter decks,
             and Tommy Muldoon, Carolyn Fern, André Patel, Marie Lambeau, Miguel
-            de la Cruz, Nathaniel Cho, Harvey Walters and Winifred Habbamock
-            with their released investigator decks. Each investigator has a
-            separate hand, deck, resources, clues, health, sanity, and
-            three-action turn. Trish also has her extra evade action, and Miguel
-            his extra action to play an event.
+            de la Cruz, Nathaniel Cho, Harvey Walters, Winifred Habbamock and
+            Jacqueline Fine with their released investigator decks. Each
+            investigator has a separate hand, deck, resources, clues, health,
+            sanity, and three-action turn. Trish also has her extra evade
+            action, and Miguel his extra action to play an event.
           </p>
           <p>
             Finish an investigator’s turn before changing seats. You may choose
@@ -439,7 +439,7 @@ export default function App() {
             : {
                 status: "campaign selection",
                 available:
-                  "Spreading Flames · 1–3 investigators · Joe, Daniela, Trish, Dexter, Isabelle, Tommy, Carolyn, André, Marie, Miguel, Nathaniel, Harvey, Winifred",
+                  "Spreading Flames · 1–3 investigators · Joe, Daniela, Trish, Dexter, Isabelle, Tommy, Carolyn, André, Marie, Miguel, Nathaniel, Harvey, Winifred, Jacqueline",
               }),
       });
     window.advanceTime = async () => {};
@@ -1433,7 +1433,8 @@ export default function App() {
             <span>BUILD 0.2.0</span>
             <p>
               Spreading Flames · Joe, Daniela, Trish, Dexter, Isabelle, Tommy,
-              Carolyn, André, Marie, Miguel, Nathaniel, Harvey and Winifred
+              Carolyn, André, Marie, Miguel, Nathaniel, Harvey, Winifred and
+              Jacqueline
               <br />
               Collection snapshot ·{" "}
               {new Date(`${catalog.asOf}T00:00:00Z`).toLocaleDateString(

@@ -42,9 +42,14 @@
       "code": "60301",
       "product": "win",
       "deck": "Winifred Habbamock Starter Deck"
+    },
+    {
+      "code": "60401",
+      "product": "jac",
+      "deck": "Jacqueline Fine Starter Deck"
     }
   ],
-  "count": 154,
-  "sha256": "a8f50402cd7c1398c387b52156a722ff5659edd8d94915692f8f9f48b15a1553",
+  "count": 173,
+  "sha256": "808ab869ce25d7619860b5ca133e38f7a3148dd37848ebe6fb37dd06aaa7005c",
   "notes": "Level 0 starter lists only: the investigator, signature cards, the supplied basic weakness and the 30 deck cards. Upgrade cards in the same packs are not scripted. Content remains property of Fantasy Flight Games."
 }

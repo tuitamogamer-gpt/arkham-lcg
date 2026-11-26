@@ -33,11 +33,14 @@ export interface WeaponScript {
     | "cane"
     | "pocketknife"
     | "mauser"
-    | "switchblade";
+    | "switchblade"
+    | "azure";
   /** No Fight action of its own: it only fires through its reaction. */
   reactionOnly?: boolean;
   /** Exhausted to fight. */
   exhausts?: boolean;
+  /** One use is spent when the attack is made. */
+  spendOnUse?: boolean;
 }
 export const WEAPONS: Record<string, WeaponScript> = {
   [C(2)]: { skill: "combat", bonus: 2, damage: "attackedThisTurn" },
@@ -112,7 +115,8 @@ export interface ToolScript {
     | "secondSight"
     | "chronicle"
     | "lockpicks"
-    | "compass";
+    | "compass"
+    | "clairvoyance";
   cost: string;
   effect: string;
   counter?: string;
@@ -186,6 +190,26 @@ TOOLS["60255"] = {
 // Marie Lambeau's deck reprints the core Cosmic Flame and Second Sight.
 WEAPONS["60459"] = WEAPONS[C(59)];
 TOOLS["60460"] = TOOLS[C(62)];
+// Jacqueline Fine's deck.
+WEAPONS["60407"] = {
+  skill: "willpower",
+  bonus: 0,
+  uses: "charges",
+  damage: "always",
+  ability: "azure",
+  spendOnUse: true,
+};
+TOOLS["60408"] = {
+  skill: "willpower",
+  bonus: 0,
+  uses: "charges",
+  spendOnUse: true,
+  ability: "clairvoyance",
+  cost: "1 action · 1 charge",
+  effect:
+    "Investigate with willpower. On success discover 1 additional clue. An elder sign, +1 or 0 costs 1 horror.",
+  counter: "charges",
+};
 // Winifred Habbamock's deck. Lockpicks is André Patel's card again.
 WEAPONS["60306"] = {
   skill: "combat",
@@ -268,6 +292,8 @@ export const STATIC_BONUSES: Record<
   "60555": { agility: 1 },
   // Lonnie Ritter.
   "60309": { combat: 1 },
+  // Crystal Pendulum.
+  "60411": { willpower: 1 },
   // Boxing Gloves and Grete Wagner.
   "60105": { combat: 1, onlyWhile: "fight" },
   "60107": { combat: 1 },
@@ -285,6 +311,7 @@ export const REMOVABLE_THREATS = new Set([
   "60454",
   "60104",
   "60204",
+  "60404",
 ]);
 /** Supply assets discarded when their last supply is spent. */
 export const DISCARD_WHEN_EMPTY = new Set([
@@ -316,6 +343,9 @@ export const printedUses = (code: string) =>
 export const REACTION_EVENTS = new Set([
   // Daring Maneuver.
   "60313",
+  // Hypnotic Gaze and Dark Prophecy.
+  "60414",
+  "60417",
   // Counterpunch, Dodge and Glory.
   "60112",
   "60113",

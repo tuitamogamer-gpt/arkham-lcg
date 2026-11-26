@@ -11,7 +11,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 350);
+  assert.equal(cards.length, 369);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -82,6 +82,9 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60313",
       // Right Under Their Noses.
       "60368",
+      // Hypnotic Gaze and Dark Prophecy.
+      "60414",
+      "60417",
       // Mirror Form.
       "60465",
       // Decoy Trap, Glassing, Lie in Wait.
@@ -104,6 +107,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12094",
       // Easy Street.
       "60369",
+      // Prescient.
+      "60419",
       // Blood Curse.
       "60467",
       // On the Brink.
@@ -170,6 +175,11 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60106": 4,
       // Mauser C96.
       "60306": 5,
+      // Scrying Mirror, Azure Flame, Clairvoyance, Ineffable Truth.
+      "60406": 4,
+      "60407": 4,
+      "60408": 3,
+      "60409": 3,
       // Encyclopedia, Feed the Mind, Forbidden Tome.
       "60208": 5,
       "60209": 3,
@@ -225,6 +235,8 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60309",
       // Marcus Sengstacke.
       "60362",
+      // Familiar Spirit.
+      "60410",
       // Arcane Initiate.
       "60455",
       // Daniel Jameson and Hunting Dog.
@@ -245,6 +257,13 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Feed the Mind and Occult Invocation.
       "60209",
       "60217",
+      // Jacqueline Fine's Spells.
+      "60407",
+      "60408",
+      "60409",
+      "60413",
+      "60414",
+      "60416",
       // Marie Lambeau's Spells.
       "60459",
       "60460",
@@ -297,7 +316,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 56);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 60);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")
@@ -324,6 +343,7 @@ test("the table shows the corrected printed wording from the refreshed Core data
     "60101",
     "60201",
     "60301",
+    "60401",
   ])
     assert.ok(card(code).text?.split("[elder_sign] effect: ")[1], code);
 });

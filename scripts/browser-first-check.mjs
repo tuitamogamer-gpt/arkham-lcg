@@ -61,29 +61,29 @@ try {
   );
   await classTeams
     .getByRole("button", {
-      name: "Mystic class team: Dexter Drake, Marie Lambeau and Isabelle Barnes",
+      name: "Mystic class team: Dexter Drake, Marie Lambeau and Jacqueline Fine",
       exact: true,
     })
     .click();
   assert.deepEqual(await seated(), [
     "Select Dexter Drake",
-    "Select Isabelle Barnes",
     "Select Marie Lambeau",
+    "Select Jacqueline Fine",
   ]);
   assert.equal(await lead.inputValue(), "12010");
   assert.equal(
     await teamNote.innerText(),
-    "Mystic team: Dexter Drake (Mystic) leads; Marie Lambeau (Mystic) joins; Isabelle Barnes (Survivor, Mystic cards up to level 2) joins.",
+    "Mystic team: Dexter Drake (Mystic) leads; Marie Lambeau (Mystic) joins; Jacqueline Fine (Mystic) joins.",
   );
   assert.match(
     await page.locator(".party-setup-heading").innerText(),
     /3 \/ 3 selected/,
   );
-  await lead.selectOption("12013");
+  await lead.selectOption("60401");
   assert.equal(await classTeam("Mystic").getAttribute("aria-pressed"), "true");
   assert.equal(
     await teamNote.innerText(),
-    "Mystic team: Isabelle Barnes (Survivor, Mystic cards up to level 2) leads; Dexter Drake (Mystic) joins; Marie Lambeau (Mystic) joins.",
+    "Mystic team: Jacqueline Fine (Mystic) leads; Dexter Drake (Mystic) joins; Marie Lambeau (Mystic) joins.",
     "the note follows the seats after the lead changes",
   );
   await page

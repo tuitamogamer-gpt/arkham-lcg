@@ -442,6 +442,11 @@ const parties = [
   ["60301", "12013"],
   ["12007", "60351", "60301"],
   ["60301", "60201", "60551"],
+  // Jacqueline Fine alone, in pairs, and in the whole Mystic class team.
+  ["60401"],
+  ["60401", "12001"],
+  ["12010", "60451", "60401"],
+  ["60401", "60301", "60101"],
 ];
 const difficulties = ["easy", "standard", "hard", "expert"] as const;
 const label = (a: Action) =>

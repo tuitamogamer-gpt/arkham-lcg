@@ -90,7 +90,16 @@ export function tableProblems(s: GameState): string[] {
         (name === "Hand"
           ? 2 + Math.min(archivists, tomeHands)
           : name === "Arcane"
-            ? 2
+            ? // Familiar Spirit: one more arcane slot for a Spell.
+              2 +
+              Math.min(
+                p.assets.filter((a) => a.code === "60410").length,
+                p.assets.filter(
+                  (a) =>
+                    slot(a.code) === "Arcane" &&
+                    card(a.code).traits?.includes("Spell"),
+                ).length,
+              )
             : 1)
       )
         problems.push(`${p.code} uses ${n} ${name} slots`);

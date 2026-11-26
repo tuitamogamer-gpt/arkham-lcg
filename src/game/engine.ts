@@ -266,6 +266,31 @@ export function fastOptions(s: GameState): FastOption[] {
             `Isabelle · commit ${card(c.code).name} from the discard pile · 1 horror`,
             { type: "act", kind: "isabelle", target: c.id },
           );
+    // Scrying Mirror and Crystal Pendulum: "After a skill test at your
+    // location begins".
+    if (
+      t &&
+      s.window.timing === "beforeCommit" &&
+      p.location === party(s).find((x) => x.code === s.window!.actor)?.location
+    )
+      for (const a of p.assets) {
+        if (a.code === "60406" && !a.exhausted && a.uses > 0 && !t.early)
+          add(
+            `mirror:${a.id}`,
+            "Scrying Mirror · reveal the token before committing · 1 secret",
+            {
+              type: "act",
+              kind: "scryingMirror",
+              target: a.id,
+            },
+          );
+        if (a.code === "60411" && !a.exhausted)
+          add(`pendulum:${a.id}`, "Crystal Pendulum · name a number", {
+            type: "act",
+            kind: "pendulum",
+            target: a.id,
+          });
+      }
     // Winifred Habbamock: "If 2 different non-weakness cards you control are
     // committed to this skill test: Draw 1 card. (Limit once per test.)"
     if (
@@ -759,8 +784,20 @@ const eventSupplies = (s: GameState, code: string) =>
     ? sameOldThings(s).reduce((n, a) => n + a.uses, 0)
     : 0;
 /** Pay a card's printed cost, events first from Same Old Thing supplies. */
+/** Robes of Endless Night: "When you play a Spell card, exhaust Robes of
+ * Endless Night: Reduce the cost of that card by 1." */
+const robesFor = (s: GameState, code: string) =>
+  hasTrait(code, "Spell") && playCost(code, s) > 0
+    ? s.player.assets.find((a) => a.code === "60412" && !a.exhausted)
+    : undefined;
 function payCost(s: GameState, code: string) {
   let cost = playCost(code, s);
+  const robes = robesFor(s, code);
+  if (robes) {
+    robes.exhausted = true;
+    cost--;
+    log(s, `Robes of Endless Night: ${card(code).name} costs 1 less.`);
+  }
   if (card(code).type_code === "event")
     for (const a of sameOldThings(s)) {
       const n = Math.min(cost, a.uses);
@@ -901,6 +938,9 @@ function drawChain(s: GameState, t: Test, remaining: string[], first?: string) {
       [token] = remaining.splice(index, 1);
     }
     t.tokens.push(token);
+    // Defiance: "Ignore the effects of the chosen symbol during this test
+    // (including its modifier)."
+    if (token === t.defiance) break;
     if (token === "auto_fail") break;
     if (token === "elder_sign") {
       mod += elderValue(s.player.code);
@@ -1705,6 +1745,14 @@ function discardAsset(
   releaseSealed(s, a);
   // University Archivist and Arcane Enlightenment give a Tome hand slot.
   if (["60260", "60205"].includes(a.code)) handSlotCheck(s, owner!);
+  // Familiar Spirit leaving play: its Spell slot is gone.
+  if (a.code === "60410") {
+    const held = owner!.assets.find(
+      (x) => card(x.code).slot?.replace(/ x\d+$/, "") === "Arcane",
+    );
+    if (held)
+      front(s, eff("checkSlots", { actor: owner!.code, code: held.code }));
+  }
   if (
     defeated &&
     a.code === C(16) &&
@@ -1769,6 +1817,34 @@ function testStart(
     });
   }
   return test;
+}
+/** "A [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol". */
+const BAD_SYMBOLS = new Set([
+  "skull",
+  "cultist",
+  "tablet",
+  "elder_thing",
+  "auto_fail",
+]);
+/** Dark Future: "You cannot cancel or ignore [elder_sign], [skull],
+ * [cultist], [tablet], [elder_thing], and [auto_fail] tokens." */
+const cannotCancel = (p: Investigator | undefined, token: string) =>
+  !!p?.threats.includes("60403") && CHAOS_SYMBOLS.has(token);
+/** Draw random tokens from the bag without returning them. */
+function drawTokens(s: GameState, n: number, pool = [...s.bag]) {
+  const out: string[] = [];
+  for (let i = 0; i < n && pool.length; i++)
+    out.push(...pool.splice(Math.floor(random(s) * pool.length), 1));
+  return out;
+}
+/** Jacqueline Fine at the performer's location, able to use her reaction. */
+function jacquelineFor(s: GameState) {
+  const j = survivors(s).find(
+    (p) => p.code === "60401" && p.location === s.player.location,
+  );
+  if (!j || !mayParticipate(s, j.code)) return undefined;
+  const arbiter = j.assets.find((a) => a.code === "60402" && !a.exhausted);
+  return !j.flags.jacqueline || arbiter ? j : undefined;
 }
 /** Arrogance: "You must commit Arrogance to each eligible skill test you
  * perform." Committed when the test opens. */
@@ -2569,6 +2645,7 @@ function drain(s: GameState) {
         s.test = e.data!.test as unknown as Test;
         s.testInProgress = true;
         if (s.test.pending) finishReveal(s);
+        else if (e.data?.reveal) reveal(s);
         else if (s.test.stage === "revealed") {
           refreshTest(s);
           logTestResult(s);
@@ -3101,6 +3178,8 @@ function drain(s: GameState) {
             "60454",
             "60104",
             "60204",
+            "60403",
+            "60404",
           ].includes(c.code)
         ) {
           removeHand(s, c.id, false);
@@ -3412,8 +3491,8 @@ function drain(s: GameState) {
           (p) =>
             p.location === s.player.location &&
             mayParticipate(s, p.code) &&
-            p.resources >= 1 &&
-            p.hand.some((c) => c.code === "60113"),
+            ((p.resources >= 1 && p.hand.some((c) => c.code === "60113")) ||
+              (p.resources >= 3 && p.hand.some((c) => c.code === "60414"))),
         );
         if (dodgers.length && !e.data?.dodgeAsked) {
           front(
@@ -5720,7 +5799,9 @@ function drain(s: GameState) {
               ["asset", "event"].includes(card(c.code).type_code)
             : e.source === "60101"
               ? card(c.code).type_code === "event"
-              : hasTrait(c.code, "Trick") || hasTrait(c.code, "Trap"),
+              : e.source === "60419"
+                ? hasTrait(c.code, "Spell")
+                : hasTrait(c.code, "Trick") || hasTrait(c.code, "Trap"),
         );
         if (!fits.length) break;
         choice(
@@ -5729,7 +5810,9 @@ function drain(s: GameState) {
             ? "Do-or-Die"
             : e.source === "60101"
               ? "Nathaniel’s elder sign"
-              : "Miguel’s elder sign",
+              : e.source === "60419"
+                ? "Prescient"
+                : "Miguel’s elder sign",
           e.source === "60568"
             ? "Choose a Survivor asset or event in your discard pile and add it to your hand."
             : e.source === "60101"
@@ -5739,7 +5822,9 @@ function drain(s: GameState) {
             ...[...new Map(fits.map((c) => [c.code, c])).values()].map((c) =>
               option(c.id, card(c.code).name, [eff("recover", { id: c.id })]),
             ),
-            ...(e.source === "60551" ? [option("skip", "Decline", [])] : []),
+            ...(["60551", "60419"].includes(e.source || "")
+              ? [option("skip", "Decline", [])]
+              : []),
           ],
         );
         break;
@@ -5833,7 +5918,9 @@ function drain(s: GameState) {
           .map((code) => party(s).find((p) => p.code === code))
           .filter(
             (p): p is Investigator =>
-              !!p && p.resources >= 1 && p.hand.some((c) => c.code === "60113"),
+              !!p &&
+              ((p.resources >= 1 && p.hand.some((c) => c.code === "60113")) ||
+                (p.resources >= 3 && p.hand.some((c) => c.code === "60414"))),
           );
         if (!en || !dodgers.length) break;
         choice(
@@ -5841,18 +5928,49 @@ function drain(s: GameState) {
           "Dodge",
           `${card(en.code).name} attacks. Play Dodge (1 resource) to cancel that attack?`,
           [
-            ...dodgers.map((p) => {
-              const c = p.hand.find((x) => x.code === "60113")!;
-              return option(p.code, `${card(p.code).name} plays Dodge`, [
-                eff("payEvent", { actor: p.code, id: c.id, amount: 1 }),
-                eff("cancelAttack", {
-                  actor: "scenario",
-                  id: en.id,
-                  source: e.source,
-                }),
-                eff("finishLimbo", { actor: p.code, data: { ids: [c.id] } }),
-              ]);
-            }),
+            // Hypnotic Gaze: "Cancel that attack. Then, reveal a random token."
+            ...dodgers
+              .filter(
+                (p) =>
+                  p.resources >= 3 && p.hand.some((x) => x.code === "60414"),
+              )
+              .map((p) => {
+                const c = p.hand.find((x) => x.code === "60414")!;
+                return option(
+                  `gaze:${p.code}`,
+                  `${card(p.code).name} plays Hypnotic Gaze`,
+                  [
+                    eff("payEvent", { actor: p.code, id: c.id, amount: 3 }),
+                    eff("cancelAttack", {
+                      actor: "scenario",
+                      id: en.id,
+                      source: e.source,
+                    }),
+                    eff("gazeToken", { actor: p.code, id: en.id }),
+                    eff("finishLimbo", {
+                      actor: p.code,
+                      data: { ids: [c.id] },
+                    }),
+                  ],
+                );
+              }),
+            ...dodgers
+              .filter(
+                (p) =>
+                  p.resources >= 1 && p.hand.some((x) => x.code === "60113"),
+              )
+              .map((p) => {
+                const c = p.hand.find((x) => x.code === "60113")!;
+                return option(p.code, `${card(p.code).name} plays Dodge`, [
+                  eff("payEvent", { actor: p.code, id: c.id, amount: 1 }),
+                  eff("cancelAttack", {
+                    actor: "scenario",
+                    id: en.id,
+                    source: e.source,
+                  }),
+                  eff("finishLimbo", { actor: p.code, data: { ids: [c.id] } }),
+                ]);
+              }),
             option("skip", "Let the attack happen", []),
           ],
         );
@@ -6433,6 +6551,245 @@ function drain(s: GameState) {
           "bad",
         );
         front(s, eff("gain", { amount: -2 }));
+        break;
+      }
+      case "jacOffer": {
+        const who = party(s).find((p) => p.code === e.target);
+        choice(
+          s,
+          "Jacqueline Fine",
+          `${card(e.target!).name} would reveal a chaos token. Reveal 2 additional tokens and cancel 2 of them (or 1 auto-fail)?`,
+          [
+            option("use", "Reveal 3, cancel 2", [
+              eff("jacDraw", { target: who?.code }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "jacDraw": {
+        // "Reveal 2 additional tokens. Of the revealed tokens, choose and
+        // cancel 2 non-[auto_fail] tokens, or 1 [auto_fail] token. (Limit
+        // once per round.)" Arbiter of Fates: "This use of her ability does
+        // not count towards its limit."
+        e.code = "60401";
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!suspended) break;
+        const t = suspended.data!.test as Test;
+        if (s.player.flags.jacqueline) {
+          const arbiter = s.player.assets.find(
+            (a) => a.code === "60402" && !a.exhausted,
+          );
+          if (!arbiter) break;
+          arbiter.exhausted = true;
+          log(
+            s,
+            "Arbiter of Fates: this use does not count towards Jacqueline's limit.",
+          );
+        } else s.player.flags.jacqueline = true;
+        const drawn = drawTokens(s, 3);
+        t.drawn = drawn;
+        const holder = party(s).find((p) => p.code === e.target);
+        const can = (x: string) => !cannotCancel(s.player, x);
+        const opts: ReturnType<typeof option>[] = [];
+        drawn.forEach((keep, i) => {
+          const others = drawn.filter((_, j) => j !== i);
+          if (others.every((x) => x !== "auto_fail" && can(x)))
+            opts.push(
+              option(
+                `keep:${i}`,
+                `Keep ${keep.replaceAll("_", " ")}, cancel ${others.join(" and ").replaceAll("_", " ")}`,
+                [eff("jacKeep", { data: { kept: [keep], canceled: others } })],
+              ),
+            );
+        });
+        const fail = drawn.indexOf("auto_fail");
+        if (fail >= 0 && can("auto_fail")) {
+          const rest = drawn.filter((_, j) => j !== fail);
+          opts.push(
+            option(
+              "fail",
+              `Cancel the auto-fail, keep ${rest.join(" and ").replaceAll("_", " ")}`,
+              [
+                eff("jacKeep", {
+                  data: { kept: rest, canceled: ["auto_fail"] },
+                }),
+              ],
+            ),
+          );
+        }
+        if (!opts.length)
+          opts.push(
+            option("all", "Nothing can be canceled: resolve all three", [
+              eff("jacKeep", { data: { kept: drawn, canceled: [] } }),
+            ]),
+          );
+        choice(
+          s,
+          "Jacqueline Fine",
+          `Revealed ${drawn.join(", ").replaceAll("_", " ")} for ${card(holder?.code || s.player.code).name}.`,
+          opts,
+        );
+        break;
+      }
+      case "jacKeep": {
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!suspended) break;
+        const t = suspended.data!.test as Test;
+        t.kept = e.data!.kept as string[];
+        const canceled = (e.data!.canceled as string[]) || [];
+        // Jacqueline's elder sign: "If this effect is canceled or ignored,
+        // draw 1 card."
+        const performer = party(s).find((p) => p.code === suspended.actor);
+        if (canceled.includes("elder_sign") && performer?.code === "60401")
+          front(s, eff("drawOne", { actor: performer.code, amount: 1 }));
+        break;
+      }
+      case "prophecyOffer": {
+        const c = s.player.hand.find((x) => x.code === "60417");
+        if (!c || s.player.resources < 1) break;
+        choice(
+          s,
+          "Dark Prophecy",
+          "Play Dark Prophecy (1 resource): reveal 5 tokens and choose one to resolve?",
+          [
+            option("play", "Play Dark Prophecy", [
+              eff("payEvent", { id: c.id, amount: 1 }),
+              eff("prophecyDraw"),
+              eff("finishLimbo", { data: { ids: [c.id] } }),
+            ]),
+            option("skip", "Decline", []),
+          ],
+        );
+        break;
+      }
+      case "prophecyDraw": {
+        // Dark Prophecy: "Reveal 5 chaos tokens instead of 1. Choose one of
+        // those tokens with a [skull], [cultist], [tablet], [elder_thing], or
+        // [auto_fail] symbol to resolve, and ignore the rest."
+        e.code = "60417";
+        const suspended = s.queue.find((q) => q.kind === "resumeTest");
+        if (!suspended) break;
+        const t = suspended.data!.test as Test;
+        const drawn = drawTokens(s, 5);
+        t.drawn = drawn;
+        t.jacAsked = true;
+        const bad = drawn.filter((x) => BAD_SYMBOLS.has(x));
+        const pickFrom = [...new Set(bad.length ? bad : drawn)];
+        choice(
+          s,
+          "Dark Prophecy",
+          `Revealed ${drawn.join(", ").replaceAll("_", " ")}. Choose the token to resolve.`,
+          pickFrom.map((x) => {
+            // Dark Future: symbol tokens cannot be ignored.
+            const forced = drawn.filter(
+              (y, j) =>
+                y !== x && cannotCancel(s.player, y) && drawn.indexOf(y) === j,
+            );
+            return option(x, `Resolve ${x.replaceAll("_", " ")}`, [
+              eff("jacKeep", { data: { kept: [x, ...forced], canceled: [] } }),
+            ]);
+          }),
+        );
+        break;
+      }
+      case "darkFuture": {
+        // Dark Future: "Forced - At the end of your turn: Reveal 5 random
+        // tokens from the chaos bag. If an [elder_sign] symbol is revealed,
+        // discard Dark Future."
+        e.code = "60403";
+        const drawn = drawTokens(s, 5);
+        log(
+          s,
+          `Dark Future reveals ${drawn.join(", ").replaceAll("_", " ")}.`,
+          "bad",
+        );
+        if (drawn.includes("elder_sign"))
+          front(s, eff("removeThreat", { code: "60403" }));
+        break;
+      }
+      case "pendulumName":
+        choice(
+          s,
+          "Crystal Pendulum",
+          "Name a number. If this test succeeds or fails by exactly that much, draw 1 card.",
+          [0, 1, 2, 3, 4, 5].map((n) =>
+            option(String(n), String(n), [
+              eff("pendulumSet", { amount: n, target: e.target }),
+            ]),
+          ),
+        );
+        break;
+      case "pendulumSet": {
+        // The test waits in its player window until the choice is made.
+        const t = s.queue.find((q) => q.kind === "resumeWindow")?.data
+          ?.window as PlayerWindow | undefined;
+        if (t?.test)
+          (t.test.pendulum ||= []).push({ owner: e.target!, n: e.amount || 0 });
+        break;
+      }
+      case "astralToken": {
+        // Astral Travel: "If you reveal a [skull], [cultist], [tablet],
+        // [elder_thing], or [auto_fail] symbol, you must discard an Item or
+        // Ally asset you control (if you cannot, take 1 damage)."
+        const [token] = drawTokens(s, 1);
+        log(s, `Astral Travel reveals ${token?.replaceAll("_", " ")}.`);
+        if (!token || !BAD_SYMBOLS.has(token)) break;
+        const lose = s.player.assets.filter(
+          (a) => hasTrait(a.code, "Item") || hasTrait(a.code, "Ally"),
+        );
+        if (!lose.length)
+          front(s, eff("damage", { damage: 1, source: "60413" }));
+        else
+          choice(
+            s,
+            "Astral Travel",
+            "Discard an Item or Ally asset you control.",
+            lose.map((a) =>
+              option(a.id, card(a.code).name, [
+                eff("discardAsset", { id: a.id }),
+              ]),
+            ),
+          );
+        break;
+      }
+      case "gazeToken": {
+        // Hypnotic Gaze: "If it has a [skull], [cultist], [tablet],
+        // [elder_thing], or [auto_fail] symbol, deal the attacking enemy's
+        // damage to itself."
+        const en = activeEnemy(s, e.id);
+        const [token] = drawTokens(s, 1);
+        log(s, `Hypnotic Gaze reveals ${token?.replaceAll("_", " ")}.`);
+        if (en && token && BAD_SYMBOLS.has(token) && !immune(en.code))
+          front(
+            s,
+            eff("enemyDamage", {
+              id: en.id,
+              amount: card(en.code).enemy_damage || 0,
+            }),
+          );
+        break;
+      }
+      case "fatesToken": {
+        // Parallel Fates: shuffle the top 4 encounter cards in on a symbol.
+        const [token] = drawTokens(s, 1);
+        const top = s.encounterDeck.slice(0, 4);
+        log(
+          s,
+          `Parallel Fates looks at ${top.map((c) => card(c).name).join(", ")} and reveals ${token?.replaceAll("_", " ")}.`,
+        );
+        if (token && BAD_SYMBOLS.has(token)) shuffle(s, s.encounterDeck);
+        break;
+      }
+      case "raTokens": {
+        // Voice of Ra: "Reveal 3 random tokens. For each [skull], [cultist],
+        // [tablet], [elder_thing], or [auto_fail] symbol revealed, gain an
+        // additional 2 resources."
+        const drawn = drawTokens(s, 3);
+        const bad = drawn.filter((x) => BAD_SYMBOLS.has(x)).length;
+        log(s, `Voice of Ra reveals ${drawn.join(", ").replaceAll("_", " ")}.`);
+        if (bad) front(s, eff("gain", { amount: 2 * bad }));
         break;
       }
       case "ringBoost": {
@@ -7530,11 +7887,17 @@ function makeRoom(
   const archivists = s.player.assets.filter((a) =>
     ["60260", "60205"].includes(a.code),
   ).length;
+  // Familiar Spirit: "You have 1 additional arcane slot, which can only be
+  // used to hold a Spell asset."
+  const spells = [...conflicts.map((a) => a.code), ...(incoming ? [code] : [])]
+    .filter((c) => hasTrait(c, "Spell"))
+    .reduce((n, c) => n + occupied(c), 0);
+  const spirits = s.player.assets.filter((a) => a.code === "60410").length;
   const cap =
     slot === "Hand"
       ? 2 + Math.min(archivists, tomes)
       : slot === "Arcane"
-        ? 2
+        ? 2 + Math.min(spirits, spells)
         : 1;
   const threatSlots = s.player.threats
     .filter((c) => card(c).slot?.replace(/ x\d+$/, "") === slot)
@@ -7685,7 +8048,7 @@ function perform(s: GameState, e: Effect) {
       if (!en) break;
       const a = asset(s, source);
       const weapon = a && WEAPONS[a.code];
-      if (a && weapon?.uses === "ammo") a.uses--;
+      if (a && (weapon?.uses === "ammo" || weapon?.spendOnUse)) a.uses--;
       if (a && weapon?.exhausts) a.exhausted = true;
       if (a && weapon?.ability === "cleaver") {
         front(s, eff("cleaverBonus", { id: a.id, target: en.id }));
@@ -7744,13 +8107,18 @@ function perform(s: GameState, e: Effect) {
     }
     case "evade": {
       const en = activeEnemy(s, target);
+      // Ineffable Truth: "Spend 1 charge: Evade."
+      const truth = asset(s, source);
+      if (en && truth?.code === "60409") truth.uses--;
       const evasion =
         en &&
         testStart(
           s,
           "evade",
           // Shadowmeld: "Evade (willpower)."
-          asset(s, source)?.code === "60461" ? "willpower" : "agility",
+          ["60461", "60409"].includes(asset(s, source)?.code || "")
+            ? "willpower"
+            : "agility",
           card(en.code).enemy_evade || 0,
           `Evade ${card(en.code).name}`,
           en.id,
@@ -8445,6 +8813,33 @@ function perform(s: GameState, e: Effect) {
             }),
           );
           break;
+        case "60413": {
+          // Astral Travel: "Move to any revealed location and reveal a random
+          // token from the chaos bag."
+          const places = s.locations.filter(
+            (l) => l.active && l.revealed && l.code !== s.player.location,
+          );
+          choice(
+            s,
+            "Astral Travel",
+            "Move to any revealed location.",
+            places.map((l) =>
+              option(l.code, card(l.code).name, [
+                eff("move", { target: l.code }),
+                eff("astralToken"),
+              ]),
+            ),
+          );
+          break;
+        }
+        case "60415":
+          front(s, eff("fatesToken"));
+          break;
+        case "60416":
+          s.player.resources += 1;
+          log(s, "Voice of Ra: gain 1 resource.", "good");
+          front(s, eff("raTokens"));
+          break;
         case "60312":
           // Cheap Shot: "Fight. Add your [agility] value to your skill value
           // for this attack."
@@ -8919,8 +9314,18 @@ export function canAct(
     if (discardable(s).length < 3)
       return "Discard 3 cards from your hand to discard Called to Guinée.";
   }
-  if (kind === "evade" && source && asset(s, source)?.code !== "60461")
-    return "Only Shadowmeld can evade with an asset.";
+  if (
+    kind === "evade" &&
+    source &&
+    !["60461", "60409"].includes(asset(s, source)?.code || "")
+  )
+    return "Only Shadowmeld or Ineffable Truth can evade with an asset.";
+  if (
+    kind === "evade" &&
+    asset(s, source)?.code === "60409" &&
+    asset(s, source)!.uses <= 0
+  )
+    return "Ineffable Truth has no charges.";
   if (kind === "fame") {
     const a = asset(s, target);
     if (!a || a.code !== "60358") return "Choose your Fame.";
@@ -9064,7 +9469,10 @@ export function canAct(
         return `${card(a.code).name} only fires after an enemy attacks you.`;
       if (WEAPONS[a.code].exhausts && a.exhausted)
         return `${card(a.code).name} is exhausted.`;
-      if (WEAPONS[a.code].uses === "ammo" && a.uses <= 0)
+      if (
+        (WEAPONS[a.code].uses === "ammo" || WEAPONS[a.code].spendOnUse) &&
+        a.uses <= 0
+      )
         return `${card(a.code).name} is out of ammunition.`;
     }
   }
@@ -9166,7 +9574,12 @@ export function canPlay(s: GameState, id: string): string | null {
     return "This event will be offered automatically at its reaction window.";
   if (!["asset", "event"].includes(def.type_code))
     return "This card cannot be played.";
-  if (s.player.resources + eventSupplies(s, c.code) < playCost(c.code, s))
+  if (
+    s.player.resources +
+      eventSupplies(s, c.code) +
+      (robesFor(s, c.code) ? 1 : 0) <
+    playCost(c.code, s)
+  )
     return "Not enough resources.";
   const fast = def.text?.startsWith("Fast.");
   if (inWindow && (!fast || (!ownTurn(s) && !ANY_WINDOW_EVENTS.has(c.code))))
@@ -9231,6 +9644,13 @@ export function canPlay(s: GameState, id: string): string | null {
     return TRAPS.has(c.code)
       ? "Limit 1 Trap per location."
       : "Limit 1 Hidden Shelter per location.";
+  if (
+    c.code === "60413" &&
+    !s.locations.some(
+      (l) => l.active && l.revealed && l.code !== s.player.location,
+    )
+  )
+    return "No other revealed location to travel to.";
   if (["60314", "60316"].includes(c.code) && !engaged(s).length)
     return "No engaged enemy to evade.";
   if (c.code === "60312" && !eventFightTargets(s).length)
@@ -9375,6 +9795,52 @@ export function testValue(s: GameState) {
 }
 function reveal(s: GameState) {
   const t = s.test!;
+  // Scrying Mirror revealed the tokens before cards were committed.
+  if (t.early) {
+    finishReveal(s);
+    return;
+  }
+  // Dark Prophecy: "Play when you would reveal a chaos token."
+  if (
+    !t.prophecyAsked &&
+    !t.kept &&
+    s.player.resources >= 1 &&
+    s.player.hand.some((c) => c.code === "60417")
+  ) {
+    t.prophecyAsked = true;
+    s.test = null;
+    front(
+      s,
+      eff("prophecyOffer"),
+      eff("resumeTest", { data: { test: t, reveal: true } }),
+    );
+    return;
+  }
+  // Jacqueline Fine: "When an investigator at your location would reveal
+  // any number of chaos tokens: Reveal 2 additional tokens."
+  const jac = !t.kept && !t.jacAsked ? jacquelineFor(s) : undefined;
+  if (jac) {
+    t.jacAsked = true;
+    s.test = null;
+    front(
+      s,
+      eff("jacOffer", { actor: jac.code, target: s.player.code }),
+      eff("resumeTest", { data: { test: t, reveal: true } }),
+    );
+    return;
+  }
+  if (t.kept) {
+    // The tokens Jacqueline or Dark Prophecy left to resolve.
+    const pool = [...s.bag];
+    for (const x of t.drawn || []) {
+      const i = pool.indexOf(x);
+      if (i >= 0) pool.splice(i, 1);
+    }
+    t.tokens = [];
+    t.modifier = t.kept.reduce((n, x) => n + drawChain(s, t, pool, x), 0);
+    finishReveal(s);
+    return;
+  }
   const remaining = [...s.bag];
   const premonition = sealedPremonition(s);
   let first: string | undefined;
@@ -9416,6 +9882,24 @@ function reveal(s: GameState) {
 function finishReveal(s: GameState) {
   const t = s.test!;
   delete t.pending;
+  // Ritual Candles: "After a [skull], [cultist], [tablet], or [elder_thing]
+  // symbol is revealed during a test you are performing: You get +1 skill
+  // value for this test."
+  if (
+    !t.candled &&
+    t.tokens.some(
+      (x) =>
+        ["skull", "cultist", "tablet", "elder_thing"].includes(x) &&
+        x !== t.defiance,
+    )
+  ) {
+    t.candled = true;
+    const candles = s.player.assets.filter((a) => a.code === "60405").length;
+    if (candles) {
+      t.bonus += candles;
+      log(s, `Ritual Candles: +${candles} skill value for this test.`);
+    }
+  }
   t.margin =
     (t.tokens.includes("auto_fail")
       ? 0
@@ -9457,6 +9941,28 @@ function finishReveal(s: GameState) {
     t.tokens.includes("cultist")
   )
     tokenEffects.push(eff("sightCultist", { id: a.id }));
+  // Nihilism: "Forced - After you reveal, cancel, or ignore an [auto_fail]
+  // token: Take 1 damage and 1 horror."
+  if (
+    s.player.threats.includes("60404") &&
+    (t.tokens.includes("auto_fail") || (t.drawn || []).includes("auto_fail"))
+  )
+    tokenEffects.push(eff("damage", { damage: 1, horror: 1, source: "60404" }));
+  // Azure Flame, Clairvoyance and Ineffable Truth: "If an [elder_sign], "+1,"
+  // or "0" token is revealed": 1 damage, 1 horror or 1 resource.
+  const spell = asset(s, t.source);
+  if (
+    spell &&
+    ["60407", "60408", "60409"].includes(spell.code) &&
+    t.tokens.some((x) => ["elder_sign", "+1", "0"].includes(x))
+  )
+    tokenEffects.push(
+      spell.code === "60407"
+        ? eff("damage", { damage: 1, source: "60407" })
+        : spell.code === "60408"
+          ? eff("damage", { horror: 1, source: "60408" })
+          : eff("gain", { amount: -1 }),
+    );
   // Shadowmeld: "If you reveal a [tablet] token during this test, remove 1
   // charge from Shadowmeld (if you cannot, lose 1 action and discard this card)."
   if (a?.code === "60461" && t.tokens.includes("tablet"))
@@ -9531,6 +10037,8 @@ function resolve(s: GameState) {
           committed.filter((c) => [C(39), "60267", "60219"].includes(c.code))
             .length +
           (tool?.ability === "fingerprint" ? 1 : 0) +
+          // Clairvoyance: "discover 1 additional clue at this location."
+          (tool?.ability === "clairvoyance" ? 1 : 0) +
           // Pilfer: "If you succeed, discover 2 additional clues."
           (t.source === "60315" ? 2 : 0);
         // Glassing may discover 1 additional clue by discarding itself.
@@ -9670,6 +10178,12 @@ function resolve(s: GameState) {
         const meld = asset(s, t.source);
         if (meld?.code === "60461")
           effects.push(eff("meldMove", { id: meld.id }));
+        // Ineffable Truth: "If you succeed, deal 1 damage to the evaded enemy."
+        if (
+          meld?.code === "60409" &&
+          !immune(activeEnemy(s, t.target)?.code || "")
+        )
+          effects.push(eff("enemyDamage", { id: t.target, amount: 1 }));
         // Right Under Their Noses: "Play after you successfully evade an enemy."
         reactions.push(
           group("Right Under Their Noses", [
@@ -9859,12 +10373,13 @@ function resolve(s: GameState) {
         break;
     }
     for (const token of t.tokens)
-      if (token === "tablet")
+      if (token === "tablet" && t.defiance !== "tablet")
         results.push(
           group("Tablet · take 1 damage", [eff("damage", { damage: 1 })]),
         );
     if (
       t.tokens.includes("elder_thing") &&
+      t.defiance !== "elder_thing" &&
       (hardDifficulty(s) || margin >= 2)
     ) {
       results.push(
@@ -9911,6 +10426,32 @@ function resolve(s: GameState) {
         ),
       );
   }
+  // Crystal Pendulum: "If this test succeeds by that number or fails by that
+  // number, draw 1 card."
+  for (const guess of t.pendulum || [])
+    if (Math.abs(t.margin || 0) === guess.n)
+      results.push(
+        group(`Crystal Pendulum · ${card(guess.owner).name} draws 1 card`, [
+          eff("drawOne", { actor: guess.owner, amount: 1 }),
+        ]),
+      );
+  // Prescient: "if a chaos token of the named type was revealed during this
+  // test, you may return a Spell card from your discard pile to your hand."
+  const seen = [...t.tokens, ...(t.drawn || [])];
+  for (const named of t.prescient || [])
+    if (
+      seen.some((x) =>
+        named.kind === "symbol"
+          ? CHAOS_SYMBOLS.has(x)
+          : !CHAOS_SYMBOLS.has(x) &&
+            Math.abs(Number(x)) % 2 === (named.kind === "even" ? 0 : 1),
+      )
+    )
+      results.push(
+        group("Prescient · return a Spell", [
+          eff("returnFromDiscard", { actor: named.owner, source: "60419" }),
+        ]),
+      );
   // Winifred Habbamock's elder sign: "+1. After this test ends, for every 2
   // points you succeeded by, return a card you committed to this test to
   // your hand."
@@ -10403,6 +10944,28 @@ function reduceCore(state: GameState, action: Action): GameState {
         log(s, `Center Stage: +${bonus} skill value for this test.`);
         useSupply(s, stage);
       }
+    } else if (a.type === "act" && a.kind === "scryingMirror") {
+      // "Perform the 'reveal chaos token' step of the test now (before
+      // committing cards), instead of after committing cards."
+      const mirror = asset(s, a.target);
+      const t = window.test;
+      if (mirror && t) {
+        mirror.exhausted = true;
+        mirror.uses--;
+        t.early = true;
+        t.tokens = [];
+        t.modifier = drawChain(s, t, [...s.bag]);
+        log(
+          s,
+          `Scrying Mirror reveals ${t.tokens.join(", ").replaceAll("_", " ")} before cards are committed.`,
+        );
+      }
+    } else if (a.type === "act" && a.kind === "pendulum") {
+      const pendulum = asset(s, a.target);
+      if (pendulum && window.test) {
+        pendulum.exhausted = true;
+        front(s, eff("pendulumName", { target: selected.actor }));
+      }
     } else if (a.type === "act" && a.kind === "winifred") {
       if (window.test) {
         window.test.winifred = true;
@@ -10524,9 +11087,16 @@ function reduceCore(state: GameState, action: Action): GameState {
         s.limbo?.some(
           (c) => c.id === action.id && (c.returnToDeck || c.locked),
         ) ||
-        [C(67), "60370", "60371", "60469", "60303", "60318"].includes(
-          committedCard(s, action.id)?.code || "",
-        )
+        [
+          C(67),
+          "60370",
+          "60371",
+          "60469",
+          "60303",
+          "60318",
+          "60418",
+          "60419",
+        ].includes(committedCard(s, action.id)?.code || "")
       )
         return state;
       s.test.committed = s.test.committed.filter((id) => id !== action.id);
@@ -10655,6 +11225,43 @@ function reduceCore(state: GameState, action: Action): GameState {
         owner.deck.push(...weaknesses);
         shuffle(s, owner.deck);
       }
+    }
+    // Defiance: "Before revealing chaos tokens for this test, choose one of
+    // the following symbols." Prescient: "After you commit Prescient to a
+    // skill test, name 'even,' 'odd,' or 'symbol.'"
+    if ((c.code === "60418" || c.code === "60419") && s.test) {
+      const test = s.test;
+      s.test = null;
+      const names =
+        c.code === "60418"
+          ? ["skull", "cultist", "tablet", "elder_thing"]
+          : ["even", "odd", "symbol"];
+      choice(
+        s,
+        card(c.code).name,
+        c.code === "60418"
+          ? "Choose a symbol: ignore its effects during this test, including its modifier."
+          : "Name even, odd or symbol.",
+        names.map((x) =>
+          option(x, x.replaceAll("_", " "), [
+            eff("resumeTest", {
+              actor: s.player.code,
+              data: {
+                test:
+                  c.code === "60418"
+                    ? { ...test, defiance: x }
+                    : {
+                        ...test,
+                        prescient: [
+                          ...(test.prescient || []),
+                          { owner: owner.code, kind: x },
+                        ],
+                      },
+              },
+            }),
+          ]),
+        ),
+      );
     }
     // Torrent of Power: "As an additional cost to commit Torrent of Power to
     // a skill test, spend up to 3 charges from among assets you control."
@@ -10948,6 +11555,7 @@ function reduceCore(state: GameState, action: Action): GameState {
     // turn: Reveal it and lose 2 resources."
     if (s.player.hand.some((c) => c.code === "60304"))
       returns.push(eff("reckless"));
+    if (s.player.threats.includes("60403")) returns.push(eff("darkFuture"));
     if (s.player.flags.prestidigitation) returns.push(eff("returnItem"));
     if (s.player.flags.shove) returns.push(eff("returnShove"));
     enqueue(s, ...returns, eff("nextTurn", { actor: "scenario" }));

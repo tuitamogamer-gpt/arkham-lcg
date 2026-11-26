@@ -168,6 +168,12 @@ const DECISION_CARDS: Record<string, string> = {
   "Mauser C96": "60306",
   "Daring Maneuver": "60313",
   Nimble: "60317",
+  "Jacqueline Fine": "60401",
+  "Crystal Pendulum": "60411",
+  "Astral Travel": "60413",
+  "Dark Prophecy": "60417",
+  Defiance: "60418",
+  Prescient: "60419",
 };
 export function Game({
   game: s,
