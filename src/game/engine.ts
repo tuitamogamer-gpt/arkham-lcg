@@ -1558,19 +1558,20 @@ function enemyDamage(s: GameState, id: string, n: number, credit = true) {
     );
   // Relentless: "When you deal excess damage to an enemy, exhaust
   // Relentless: Place that excess damage on Relentless."
-  if (credit && n > left)
-    for (const a of s.player.assets.filter(
-      (x) => x.code === "60109" && !x.exhausted,
-    ))
-      triggers.push(
-        group("Relentless · keep the excess damage", [
-          eff("relentless", {
-            actor: s.player.code,
-            id: a.id,
-            amount: n - left,
-          }),
-        ]),
-      );
+  // The excess is placed on one Relentless only.
+  const relentless = s.player.assets.find(
+    (x) => x.code === "60109" && !x.exhausted,
+  );
+  if (credit && n > left && relentless)
+    triggers.push(
+      group("Relentless · keep the excess damage", [
+        eff("relentless", {
+          actor: s.player.code,
+          id: relentless.id,
+          amount: n - left,
+        }),
+      ]),
+    );
   if (credit && n > 0 && s.player.threats.includes(C(3))) {
     s.player.flags.game_harmsWay =
       Number(s.player.flags.game_harmsWay || 0) + 1;
@@ -5710,8 +5711,28 @@ function drain(s: GameState) {
           (q) => q.kind === "attack" && q.id === e.id,
         );
         if (i < 0) break;
-        s.queue.splice(i, 1);
+        const [canceled] = s.queue.splice(i, 1);
         log(s, "Dodge cancels the attack.", "good");
+        // Counterpunch: "Play after an enemy attacks you, even if that attack
+        // was canceled."
+        if (canceled.actor && canceled.actor !== "scenario")
+          front(
+            s,
+            eff("orderEffects", {
+              actor: "scenario",
+              title: "Choose attack reaction order",
+              data: {
+                groups: [
+                  group("Counterpunch", [
+                    eff("counterpunch", {
+                      actor: canceled.actor,
+                      target: e.id,
+                    }),
+                  ]),
+                ],
+              },
+            }),
+          );
         // An enemy attacking during the enemy phase still exhausts.
         if (e.source === "enemy")
           front(s, eff("exhaustEnemy", { id: e.id, actor: "scenario" }));
@@ -5734,6 +5755,8 @@ function drain(s: GameState) {
                 skill: "combat",
               }),
               eff("finishLimbo", { data: { ids: [c.id] } }),
+              // Another copy may answer the same attack.
+              eff("counterpunch", { target: en.id }),
             ]),
             option("skip", "Decline", []),
           ],
@@ -5842,6 +5865,8 @@ function drain(s: GameState) {
               eff("payEvent", { id: c.id, amount: 1 }),
               eff("drawOne", { amount: 2 }),
               eff("finishLimbo", { data: { ids: [c.id] } }),
+              // Another copy may answer the same defeat.
+              eff("glory"),
             ]),
             option("skip", "Decline", []),
           ],
@@ -8868,10 +8893,19 @@ function resolve(s: GameState) {
         // Nathaniel Cho: "When you deal damage to an enemy by an event or a
         // fight ability on an event: Deal 1 additional damage. (Limit once
         // per phase.)"
+        // Used only when it adds damage: not against an enemy the attack
+        // already defeats, nor against Tommy Malloy (1 damage at a time).
+        const hit = activeEnemy(s, t.target);
+        const base =
+          attackDamage(s, t) +
+          committed.filter((c) => DAMAGE_SKILLS.has(c.code)).length;
         const nathaniel =
           s.player.code === "60101" &&
           card(t.source || "")?.type_code === "event" &&
-          !s.player.flags[`nathaniel_${s.phase}`];
+          !s.player.flags[`nathaniel_${s.phase}`] &&
+          !!hit &&
+          hit.code !== "60103" &&
+          enemyHealth(s, hit) - hit.damage > base;
         if (nathaniel) s.player.flags[`nathaniel_${s.phase}`] = true;
         const damage = immune(activeEnemy(s, t.target)?.code || "")
           ? 1

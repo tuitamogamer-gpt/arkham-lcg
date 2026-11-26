@@ -309,15 +309,15 @@ test("Relentless keeps excess damage and pays it out as resources", () => {
   assert.equal(foe(s, cantor), undefined);
   assert.equal(
     inPlay(s, RELENTLESS)!.damage,
-    2,
-    "3 damage against 1 remaining",
+    1,
+    "2 damage against 1 remaining",
   );
   s = step(s, {
     type: "act",
     kind: "relentless",
     target: inPlay(s, RELENTLESS)!.id,
   });
-  assert.equal(s.player.resources, 12);
+  assert.equal(s.player.resources, 11);
   assert.equal(inPlay(s, RELENTLESS), undefined);
 });
 
@@ -454,4 +454,66 @@ test("Vicious Blow adds 1 damage to a successful attack", () => {
   s = finishTest(s, blow.id);
   s = settle(s);
   assert.equal(foe(s, hound)!.damage, 2);
+});
+
+test("Counterpunch is still offered after Dodge cancels the attack", () => {
+  let s = ready([NAT], ["0"]);
+  const hound = enemy(s, HELLHOUND);
+  give(s, DODGE, COUNTER);
+  s = resolve(s, { kind: "attack", id: hound.id, source: "enemy" } as Effect);
+  assert.equal(s.decision?.title, "Dodge");
+  s = choose(s, NAT);
+  assert.equal(s.decision?.title, "Counterpunch");
+  s = choose(s, "play");
+  assert.equal(s.test?.target, hound.id);
+  assert.equal(s.player.damage, 0);
+});
+
+test("two copies of Relentless cannot both keep the same excess damage", () => {
+  let s = ready([NAT], ["0"]);
+  equip(s, RELENTLESS);
+  equip(s, RELENTLESS);
+  enemy(s, CANTOR, { damage: 1 });
+  const [slayer] = give(s, SLAYER);
+  s = step(s, { type: "play", id: slayer.id });
+  s = finishTest(s);
+  s = settle(s);
+  const held = s.player.assets
+    .filter((a) => a.code === RELENTLESS)
+    .reduce((n, a) => n + a.damage, 0);
+  assert.equal(held, 1, "Monster Slayer's 2 damage against 1 remaining");
+});
+
+test("Nathaniel keeps his bonus when an event attack would defeat the enemy anyway", () => {
+  let s = ready([NAT], ["0"]);
+  enemy(s, CANTOR, { damage: 1 });
+  const [clean, slayer] = give(s, CLEAN, SLAYER);
+  s = step(s, { type: "play", id: clean.id });
+  s = finishTest(s);
+  s = settle(s);
+  assert.equal(s.player.flags["nathaniel_investigation"], undefined);
+  const hound = enemy(s, HELLHOUND);
+  s = step(s, { type: "play", id: slayer.id });
+  s = finishTest(s);
+  s = settle(s);
+  assert.equal(foe(s, hound), undefined, "1 + 1 + Nathaniel's 1");
+});
+
+test("a second Glory may answer the same defeat", () => {
+  let s = ready([NAT], ["0"]);
+  const cantor = enemy(s, CANTOR, { damage: 1 });
+  give(s, GLORY, GLORY);
+  s.player.deck = Array.from({ length: 8 }, (_, i) => ({
+    id: `d${i}`,
+    code: C(89),
+  }));
+  s = step(s, { type: "act", kind: "fight", target: cantor.id });
+  s = finishTest(s);
+  let glories = 0;
+  for (let n = 0; s.decision && n < 10; n++) {
+    if (s.decision.title === "Glory") glories++;
+    s = choose(s, s.decision.choices[0].id);
+  }
+  assert.equal(glories, 2);
+  assert.equal(s.player.hand.length, 4);
 });

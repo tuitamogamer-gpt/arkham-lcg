@@ -78,7 +78,7 @@ export function ClassTeamPicker({
       >
         {chosen
           ? describeTeam(chosen, party)
-          : "One click seats every playable investigator who uses that class's cards. You control them all."}
+          : "One click seats up to three playable investigators who use that class's cards, the class's own first. You control them all."}
       </p>
     </>
   );

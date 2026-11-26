@@ -73,7 +73,7 @@ function team(playerClass: PlayerClass): ClassTeamMember[] {
 /**
  * Every playable investigator who uses a class's cards: the investigators of
  * that class first, then those of another class whose Deckbuilding Options
- * reach into it. In the 2026 core set that is two investigators per class.
+ * reach into it, at most three (one party).
  */
 export const CLASS_TEAMS: Readonly<
   Record<PlayerClass, readonly ClassTeamMember[]>

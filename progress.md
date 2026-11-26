@@ -454,3 +454,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - The bots found that the invariants did not know Feline Hybrid engages only Miguel. An independent review found ten problems, all corrected: Hidden Shelter resolving in the next round, Miguel's additional action not provoking attacks of opportunity, Daniel Jameson retrying against an enemy that had moved, gaps in immunity, Glassing ignoring an immune enemy, Knapsack and a full location, attached cards after elimination, Same Old Thing in reaction windows, Traps outside Miguel's turn.
 - Verification: **814/814** tests, TypeScript and the production build; the eight standard CI browser suites; bots more than 3,000 games.
 - Still open: the packs' upgrade cards.
+
+## Nathaniel Cho, the eleventh investigator — 26 November 2026
+
+- User said to continue. The investigator decks' upgrade cards cannot be used in Spreading Flames (no deck upgrades with experience), so the next playable content is the five 2019 Investigator Starter Decks in the catalog. **Nathaniel Cho** (60101) is playable with his released 33-card deck. Card by card: [Nathaniel Cho](docs/nathaniel-cho-2026-11-26.md).
+- Class teams now seat at most three, the class's own investigators first: Guardian is Daniela Reyes, Tommy Muldoon and Nathaniel Cho.
+- An independent review found Counterpunch missing after Dodge, Relentless doubling excess damage, Nathaniel's bonus wasted, and second copies of Glory and Counterpunch not offered; all corrected with tests.
+- Verification: **838/838** tests, TypeScript and the production build; the CI browser suites that use the standard build; bots more than 2,000 games.
+- Still open: Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella Clark.
