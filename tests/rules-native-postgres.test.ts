@@ -43,7 +43,11 @@ test("macOS PostgreSQL selects its local fallback without changing compiler flag
   assert.equal(postgresSnprintfSource(source, "linux"), source);
 });
 
-test("the macOS fallback compiles and runs with an unavailable conflicting SDK declaration", async () => {
+// This native integration exercises the POSIX cc driver and an SDK declaration
+// using GCC/Clang attributes. The source transformation tests run everywhere.
+test("the macOS fallback compiles and runs with an unavailable conflicting SDK declaration", {
+  skip: process.platform === "win32" && "Requires a POSIX cc toolchain",
+}, async () => {
   const directory = await mkdtemp(join(tmpdir(), "chronicle-postgres-sdk-"));
   try {
     const input = join(directory, "snprintf.c");

@@ -1,7 +1,7 @@
 // Original data-only adapter. The pinned game's text/settings remain private
 // runtime resources; no upstream implementation is copied into Chronicle.
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
-import { resolve, dirname, relative } from 'node:path';
+import { resolve, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const presentationRevision = '03a7f1e74925744f021f6e8fe0e39945d2c3a833';
@@ -16,7 +16,8 @@ export async function readLocaleTree(frontend) {
   const cache = new Map();
   const read = async path => {
     if (cache.has(path)) return cache.get(path);
-    if (!/^en(?:\/|\.ts$)/.test(relative(resolve(root, 'locales'), path))) throw new Error('Only pinned English locale resources may be read.');
+    const localePath = relative(resolve(root, 'locales'), path);
+    if (localePath !== 'en.ts' && !localePath.startsWith(`en${sep}`)) throw new Error('Only pinned English locale resources may be read.');
     const source = await readFile(path, 'utf8');
     if (path.endsWith('.json')) { const value = JSON.parse(source); cache.set(path, value); return value; }
     const imports = new Map([['homebrewMessages', {}]]);

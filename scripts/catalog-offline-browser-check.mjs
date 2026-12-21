@@ -57,12 +57,15 @@ assert.match(
   await page.locator(".archive-count").innerText(),
   /62 cards found/,
 );
-await page.getByRole("button", { name: "Next", exact: true }).click();
+await page
+  .getByRole("navigation", { name: "Card pages (top)" })
+  .getByRole("button", { name: "Next", exact: true })
+  .click();
 assert.equal(await page.locator(".collection-card").count(), 14);
 await page
   .getByRole("button", { name: "Products & expansions", exact: true })
   .click();
-await page.getByLabel("Search cards").fill("Children of Blood");
+await page.getByLabel("Search products").fill("Children of Blood");
 assert.equal(await page.locator(".collection-products article").count(), 1);
 await page.screenshot({ path: `${out}/product-offline.png` });
 assert.deepEqual(errors, []);

@@ -1,0 +1,4 @@
+# catalog-source.json records the exact sizes and SHA-256 of these files.
+/public/data/core-2026.json text eol=lf
+/public/data/source.json text eol=lf
+/public/data/cards-*.json text eol=lf

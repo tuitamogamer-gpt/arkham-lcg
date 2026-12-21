@@ -1,0 +1,851 @@
+/* The campus has one set of cards and controls, whether laid out as a
+   physical map or an itinerary. Keep the companion table independent. */
+.in-game .game-page:has(.campus) .table-main {
+  background:
+    radial-gradient(ellipse at 48% 0, #29525555, transparent 70%),
+    repeating-linear-gradient(120deg, #c7c89803 0 1px, transparent 1px 4px),
+    #132624;
+  border-color: #c4a7727a;
+}
+.in-game .campus.location-board {
+  margin-top: 0;
+  border: 1px solid #ceaf737a;
+  background:
+    linear-gradient(#04181799, #071919bc),
+    url("/art/miskatonic.webp") center / cover,
+    #101e1e;
+  box-shadow:
+    inset 0 0 0 4px #09191870,
+    inset 0 0 60px #081312d9;
+  container-type: inline-size;
+}
+.campus-header,
+.campus-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-inline: 16px;
+  color: #e6d5a9;
+}
+.campus-header {
+  min-height: 46px;
+}
+.campus-header strong,
+.campus-here {
+  font-family: var(--engraved, var(--font-reading));
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.campus-count {
+  padding-inline-start: 10px;
+  margin-inline-start: 6px;
+  border-left: 1px solid #d9c69355;
+  font-size: 14px;
+  color: #d2e2d8;
+  white-space: nowrap;
+}
+.campus-views {
+  display: flex;
+  margin-left: auto;
+  background: #061e1ded;
+  border: 1px solid #c9b47a69;
+  border-radius: 5px;
+}
+.campus-views button,
+.campus-legend span,
+.campus-route button span,
+.campus-route strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.campus-views button {
+  background: transparent;
+  border: none;
+  font: 500 14px/1 var(--font-reading);
+  padding: 7px 11px;
+  color: #e5d8b6;
+  border-radius: 3px;
+}
+.campus-views button[aria-pressed="true"] {
+  background: #dfcd9f;
+  color: #102521;
+}
+.campus-views button:hover {
+  box-shadow: inset 0 0 0 1px #fbe2aa;
+}
+.campus .location-card {
+  position: relative;
+}
+.campus .campus-tokens {
+  display: contents;
+}
+.in-game .campus .location-caption h3 {
+  color: #fff0ce;
+  font: 600 16px/1 var(--font-reading);
+  text-shadow: 0 1px 4px #02110f;
+  max-height: none;
+}
+.in-game .campus .location-inspect {
+  width: 27px;
+  height: 27px;
+  color: #f0d8a3;
+  border-color: #d9c48975;
+  background: #0a1c1bf2;
+}
+.in-game .campus .location-inspect:hover {
+  background: #30504a;
+  border-color: #f1dba8;
+}
+.in-game .campus .location-meta {
+  font-size: 13px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  gap: 7px;
+}
+.in-game .campus .map-location .location-meta > span {
+  color: #cee4d8;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.in-game .campus .map-location .location-meta > .map-enemy-count {
+  color: #ffb798;
+}
+
+/* Opening room. The illustrated scene stays visible to the right. */
+.in-game .location-board.campus-room {
+  background:
+    linear-gradient(90deg, #0614189c, #0614187d 42%, transparent 69%),
+    url("/art/chronicle/dormitory.webp") center / cover,
+    #0d1f20;
+}
+.campus-room .campus-header {
+  margin-inline: 6%;
+  padding-top: 9px;
+}
+.campus-room .map-stage {
+  inset: 44px 0 20px;
+  display: flex;
+  align-items: center;
+}
+.in-game .location-board.campus-room .map-stage .map-location {
+  width: clamp(112px, 19cqw, 174px);
+  position: relative;
+  margin-inline-start: 6%;
+  transform: none;
+}
+.campus-room .campus-info {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + clamp(34px, 6cqw, 65px));
+  width: clamp(190px, 36cqw, 345px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  color: #fff1d1;
+  text-shadow: 0 2px 9px #02110f;
+}
+.campus-room .campus-here {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #ebcd8e;
+}
+.campus-here::after {
+  content: "";
+  display: inline-block;
+  width: 33px;
+  height: 1px;
+  background: #d0b5749e;
+}
+.in-game .campus-room .location-caption {
+  display: contents;
+}
+.in-game .campus-room .location-caption h3 {
+  font: 400 clamp(30px, 5.5cqw, 51px)/1.03 var(--font-display);
+  text-align: left;
+  margin-block: 7px 10px;
+}
+.campus-flavor {
+  font: italic 18px/1.28 var(--font-reading);
+  max-width: 23ch;
+  text-wrap: balance;
+  color: #f0e5d0;
+  margin: 0 0 14px;
+}
+.in-game .campus-room .location-meta {
+  font-size: 17px;
+  font-weight: 600;
+}
+.in-game .campus-room .location-inspect {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  order: 1;
+  width: auto;
+  min-height: 37px;
+  border-radius: 4px;
+  margin-top: 17px;
+  padding: 6px 13px;
+  font-size: 15px;
+  gap: 8px;
+}
+.campus .location-meta span + span:not(.map-enemy-count)::before {
+  content: "·";
+  margin-right: 7px;
+}
+
+/* Graph. Keep dotted links to unconnected places dimmer. */
+.campus-graph .map-stage {
+  inset: 49px 16px 29px;
+}
+.in-game .campus-graph .map-lines line {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+  stroke-dasharray: 6 6;
+  stroke-opacity: 1;
+  opacity: 0.6;
+}
+.in-game .campus-graph .map-lines line.nearby {
+  stroke: #a5ead3;
+  opacity: 1;
+}
+.in-game .campus-graph .map-location {
+  width: clamp(66px, min(18cqw, 6vw), 99px);
+}
+.in-game .campus-graph.act-2 .map-location {
+  width: clamp(72px, 20cqw, 142px);
+}
+.in-game .campus-graph .map-location.connected .location-card {
+  outline: 2px solid #80c5b7;
+}
+.in-game .campus-graph .map-location .you-marker,
+.campus-move-tag {
+  position: absolute;
+  inset: 5px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: inline-flex;
+  gap: 4px;
+  justify-content: center;
+  align-items: center;
+  font: 600 13px/1 var(--font-reading);
+  letter-spacing: normal;
+  border-radius: 3px;
+  pointer-events: none;
+  padding: 4px 8px;
+  background: #143833fa;
+  color: #daffed;
+  border: 1px solid #75c6ae;
+  box-shadow: 0 2px 6px #08160fc2;
+}
+.in-game .campus-graph .map-location .you-marker {
+  inset: 4px auto auto 50%;
+  font-size: 10px;
+  white-space: nowrap;
+  color: #152821;
+  background: #f1ddaf;
+  border-color: #f7e4b7;
+}
+.in-game .campus-graph .location-card:hover .campus-move-tag {
+  background: #c5f1dc;
+  color: #16332b;
+}
+.in-game .campus-graph .location-caption {
+  width: calc(100% + 46px);
+  margin: 8px 0 2px -23px;
+}
+.in-game .campus-graph .location-caption h3 {
+  flex: initial;
+}
+.in-game .campus-graph .location-meta {
+  margin: 0;
+}
+.campus-legend {
+  position: absolute;
+  inset: auto 0 8px;
+  justify-content: space-between;
+  color: #d6e2da;
+  font-size: 13px;
+}
+.campus-legend svg {
+  color: #b3ddc9;
+}
+
+/* Compact itinerary. Read a card or move with distinct targets, and
+   reserve vertical space for hazards only when present. */
+.in-game .table-surface .campus-list.location-board {
+  height: auto;
+  min-height: 0;
+}
+.campus-list .map-stage {
+  position: static;
+  padding: 0 10px 10px;
+}
+.in-game .campus-list .map-stage .map-location {
+  position: relative;
+  display: grid;
+  width: 100%;
+  padding: 7px 11px;
+  grid-template-columns: 40px minmax(0, 1fr) auto 98px;
+  column-gap: 14px;
+  align-items: center;
+  transform: none;
+  background: #091a19be;
+  border: 1px solid #b7bf9e42;
+  border-radius: 4px;
+  box-shadow: none;
+  cursor: default;
+}
+.in-game .campus-list .map-location + .map-location {
+  margin-top: 5px;
+}
+.in-game .campus-list .map-stage .map-location.current {
+  border-color: #debf7fb8;
+  background: #3f422cf0;
+}
+.in-game .campus-list .map-location .location-card {
+  outline: none;
+  grid-column: 1;
+  grid-row: 1;
+}
+.in-game .campus-list .map-location .location-card:focus-visible {
+  outline: 2px solid #f8e2a3;
+  outline-offset: 1px;
+}
+.in-game .campus-list .table-card-fallback {
+  min-height: 0;
+  padding: 0;
+}
+.campus-list .table-card-fallback > :not(svg) {
+  display: none;
+}
+.campus-list .campus-info {
+  grid-column: 2;
+  grid-row: 1;
+}
+.in-game .campus-list .location-caption,
+.in-game .campus-list .location-meta {
+  margin: 0;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 7px;
+}
+.in-game .campus-list .location-caption h3 {
+  text-align: left;
+  flex: initial;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.in-game .campus-list .location-meta {
+  margin-top: 3px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.campus-list .campus-route {
+  grid-row: 1;
+  grid-column: -2;
+  font: italic 14px/1.12 var(--font-reading);
+  color: #d4ddcf;
+}
+.campus-route strong {
+  color: #f7e4b2;
+  font-style: normal;
+  font-size: 16px;
+}
+.campus-route button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  border: 1px solid #71b2a6;
+  background: #184039;
+  border-radius: 4px;
+  min-height: 44px;
+  color: #def6ee;
+  font: 600 16px/1.1 var(--font-reading);
+}
+.campus-route button:hover {
+  background: #23594f;
+  border-color: #abe9d5;
+}
+.campus-route small {
+  color: #b8ded1;
+  font-size: 12px;
+}
+.campus-list .campus-tokens {
+  display: flex;
+  align-items: center;
+  grid-column: 3;
+  grid-row: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 29cqw;
+}
+.in-game .campus-list .map-location .campus-tokens > div {
+  flex-direction: row;
+  align-items: center;
+  position: static;
+  margin: 0;
+  gap: 4px;
+  z-index: auto;
+}
+.campus-list .campus-tokens > div:empty {
+  display: none;
+}
+.in-game .campus-list .campus-tokens .mini-investigator,
+.campus-list .enemy-miniature {
+  width: 25px;
+  height: 35px;
+}
+.campus-list .location-enemies {
+  max-width: 100%;
+}
+
+.in-game .scenario-tray .story-progress.doom-alert {
+  border-color: #dc8b6b94;
+  background: #4e271d94;
+}
+.in-game .scenario-tray .story-progress.doom-alert strong {
+  color: #ffc8a9;
+}
+.in-game .scenario-tray .story-progress .story-progress-copy small {
+  font-size: 12px;
+}
+.in-game .scenario-tray .pile-heading > span:first-child {
+  font-size: 12px;
+}
+.in-game .scenario-tray .pile-heading > span:last-child {
+  display: none;
+}
+.in-game .table-surface .supply-tray .chaos-bag-button {
+  justify-content: center;
+}
+.in-game .table-surface .supply-tray .chaos-bag-button strong {
+  font-size: 19px;
+  white-space: nowrap;
+}
+.in-game .table-surface .supply-tray .chaos-bag-button small {
+  font-size: 12px;
+}
+@container (max-width: 620px) {
+  .campus-header {
+    margin-inline: 10px;
+    gap: 5px;
+  }
+  .campus-header strong,
+  .campus-here {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  .campus-count {
+    font-size: 12px;
+  }
+  .campus-views button {
+    padding: 8px 11px;
+  }
+  .campus-views button span {
+    display: none;
+  }
+  .in-game .campus-graph .location-caption {
+    width: calc(100% + 26px);
+    margin-left: -13px;
+  }
+  .in-game .campus-graph .location-caption h3 {
+    font-size: 14px;
+  }
+  .campus-room .campus-info {
+    width: 48cqw;
+  }
+  .in-game .campus-list .map-stage .map-location {
+    padding: 6px 7px;
+    column-gap: 9px;
+    grid-template-columns: 36px minmax(0, 1fr) 72px;
+  }
+  .in-game .campus-list .campus-tokens {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    max-width: 100%;
+  }
+  .in-game .campus-list .location-caption h3 {
+    font-size: 16px;
+  }
+  .in-game .campus-list .location-meta {
+    font-size: 13px;
+  }
+  .campus-list .location-pawns .mini-investigator {
+    margin-top: 4px;
+  }
+  .in-game .campus-list .location-caption {
+    justify-content: space-between;
+  }
+}
+@container (max-width: 420px) {
+  .campus-here::after {
+    display: none;
+  }
+  .campus-room .campus-info {
+    left: calc(100% + 25px);
+    width: 51cqw;
+  }
+  .in-game .location-board.campus-room .map-stage .map-location {
+    width: 27cqw;
+  }
+  .in-game .campus-room .location-caption h3 {
+    font-size: clamp(22px, 7cqw, 27px);
+  }
+  .in-game .campus-room .location-inspect {
+    margin-top: 10px;
+  }
+  .in-game .campus-room .location-meta {
+    font-size: 15px;
+  }
+  .campus-flavor {
+    display: none;
+  }
+  .campus-count {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 11px;
+  }
+  .campus-header strong {
+    max-width: 13ch;
+    line-height: 1.1;
+  }
+  .campus-room .campus-header strong {
+    max-width: none;
+  }
+  .campus-list .map-stage {
+    padding: 0 6px 6px;
+  }
+  .in-game .campus-list .map-stage .map-location {
+    grid-template-columns: 32px minmax(0, 1fr) 63px;
+  }
+  .campus-list .campus-route {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .campus-list .campus-route button {
+    font-size: 14px;
+  }
+  .campus-list .campus-route button span {
+    gap: 3px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1599px) {
+  .in-game .table-surface .supply-tray .chaos-bag-button {
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+  .in-game .table-surface .supply-tray .bag-illustration {
+    display: none;
+  }
+  .in-game .table-surface .supply-tray .victory-button {
+    gap: 4px;
+    font-size: 11px;
+  }
+}
+/* On small laptops the four main actions should fit below the map
+   without having to scroll past the story every turn. */
+@media (min-width: 1150px) and (max-height: 960px) {
+  /* Share one rail between the party hint and keyboard shortcuts. */
+  .in-game .game-page .party-bar:has(.seat-hint) {
+    margin-bottom: 0;
+  }
+  .in-game .game-page .party-bar .seat-hint {
+    padding-inline-end: 420px;
+    min-height: 34px;
+  }
+  .in-game .game-page .party-bar:has(.seat-hint) + .table-jumps {
+    margin: -34px 0 0 auto;
+    width: fit-content;
+  }
+  .in-game .game-page .party-bar:has(.seat-hint) + .table-jumps button {
+    min-height: 34px;
+  }
+}
+@media (min-width: 961px) and (max-height: 935px) {
+  .in-game .game-page .game-title {
+    margin-bottom: 8px;
+  }
+  .in-game .game-page .game-title > div:first-child {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .in-game .game-page .game-title h1 {
+    font-size: 32px;
+  }
+  .in-game .game-page .phase-track {
+    margin-block: 7px;
+  }
+  .in-game .game-page .phase-track > div {
+    padding-block: 5px;
+  }
+  .in-game .game-page .party-bar {
+    margin-bottom: 5px;
+  }
+  .in-game .game-page .objective-ribbon {
+    margin-top: 8px;
+    padding-block: 5px;
+  }
+}
+@media (min-width: 961px) and (max-height: 850px) {
+  .in-game .table-surface .campus-graph:is(.act-3, .act-4) {
+    min-height: 414px;
+  }
+  .in-game .campus-graph:is(.act-3, .act-4) .map-location {
+    width: 74px;
+  }
+  .in-game .game-page .action-bar {
+    padding-block: 6px;
+    margin-top: 7px;
+  }
+}
+@media (max-width: 960px) {
+  .in-game .campus-graph.location-board {
+    min-height: 690px;
+  }
+  .in-game .campus-graph .map-stage .map-location {
+    width: clamp(84px, 28cqw, 96px);
+  }
+  .in-game .campus-graph .map-stage {
+    inset: 50px 4px 27px;
+  }
+  .in-game .game-page .game-title .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+  .in-game .game-page .game-title h1 {
+    font-size: clamp(17px, 5.7vw, 25px);
+  }
+  .in-game .game-page .game-header-actions .history-trigger {
+    font-size: 0;
+  }
+  .in-game .game-page .seat-number {
+    display: none;
+  }
+  .in-game .game-page .seat-copy > strong {
+    font-size: 20px;
+  }
+  .in-game .game-page .seat {
+    min-height: 60px;
+    padding-block: 5px;
+    gap: 8px;
+  }
+  .in-game .game-page .phase-track {
+    margin-block: 6px;
+  }
+  .in-game .game-page .party-bar {
+    margin-bottom: 6px;
+  }
+  .in-game .game-page .phase-track > div {
+    padding-block: 6px;
+  }
+  .in-game .game-page .action-bar .end-turn-arrow,
+  .in-game .game-page .action-bar .action-price {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .in-game .game-page .action-bar {
+    display: grid;
+    grid-template-columns: 74px repeat(4, minmax(0, 1fr)) 58px 80px;
+    gap: 4px;
+  }
+  .in-game .game-page .action-bar > button {
+    flex-direction: column;
+    padding: 6px 2px;
+    gap: 4px;
+    justify-content: center;
+    margin: 0;
+  }
+  .in-game .game-page .action-bar .action-copy strong {
+    font-size: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .in-game .game-page .game-title {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .in-game .game-page .game-title .game-header-actions {
+    width: auto;
+  }
+  .in-game .game-page .table-surface {
+    gap: 8px;
+  }
+  .in-game .campus-room.location-board {
+    height: 190px;
+    background-image:
+      linear-gradient(90deg, #061418a1, #061418aa 53%, #06141830),
+      url("/art/chronicle/dormitory.webp");
+  }
+  .campus-room .campus-header {
+    min-height: 34px;
+    padding-top: 0;
+  }
+  .campus-room .map-stage {
+    inset: 30px 0 10px;
+  }
+  .in-game .location-board.campus-room .map-stage .map-location {
+    max-width: 91px;
+  }
+  .campus-flavor {
+    display: none;
+  }
+  .in-game .campus-list .map-stage .map-location {
+    margin-left: 47px;
+    width: calc(100% - 47px);
+    grid-template-columns: minmax(0, 1fr) 68px;
+  }
+  .in-game .campus-list .map-location .location-card {
+    position: absolute;
+    left: -43px;
+    width: 33px;
+  }
+  .in-game .campus-list .campus-info,
+  .in-game .campus-list .campus-tokens {
+    grid-column: 1;
+  }
+  .in-game .campus-list .campus-tokens {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: 100%;
+  }
+  .in-game .table-surface .scenario-tray {
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .in-game .table-surface .scenario-tray > .table-zone-label {
+    display: none;
+  }
+  .scenario-tray .story-pile {
+    display: grid;
+    grid-template-columns: 43% minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 7px;
+  }
+  .scenario-tray .story-pile .hover-trigger {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: block;
+  }
+  .scenario-tray .story-pile .pile-heading {
+    margin: 0;
+    grid-column: 2;
+  }
+  .scenario-tray .story-pile .doom-source-note {
+    grid-column: 1 / -1;
+  }
+  .in-game .scenario-tray .story-pile .story-progress {
+    margin: 0;
+    padding: 2px 0;
+    min-height: 33px;
+    background: none;
+    border: none;
+    gap: 4px;
+  }
+  .scenario-tray .story-pile .doom-pips {
+    display: none;
+  }
+  .in-game .scenario-tray .story-progress .story-progress-copy small,
+  .in-game .scenario-tray .pile-heading > span:first-child {
+    font-size: 11px;
+  }
+  .scenario-tray .story-progress .table-token {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .in-game .table-surface .supply-tray {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 0.85fr;
+    gap: 0 6px;
+    padding: 7px 0;
+  }
+  .in-game .table-surface .supply-tray .encounter-piles {
+    align-items: start;
+    justify-content: center;
+    gap: 15px;
+  }
+  .in-game .table-surface .supply-tray .deck-pile,
+  .in-game .table-surface .supply-tray .discard-pile {
+    width: 34px;
+  }
+  .in-game .table-surface .supply-tray .deck-caption {
+    margin: 5px -9px 0;
+    font-size: 10px;
+  }
+  .in-game .table-surface .supply-tray .chaos-bag-button {
+    padding: 6px 0;
+    text-align: center;
+  }
+  .in-game .table-surface .supply-tray .bag-illustration {
+    display: none;
+  }
+  .in-game .table-surface .supply-tray .victory-button {
+    border: 0;
+    gap: 4px;
+    padding: 5px 0;
+    font-size: 13px;
+    justify-content: center;
+  }
+  .in-game .table-surface .supply-tray .victory-button svg {
+    display: none;
+  }
+  .in-game .game-page .objective-ribbon {
+    margin-top: 8px;
+    padding: 7px;
+    gap: 8px;
+  }
+  .in-game
+    .game-page
+    .action-bar
+    > :is(.action-button, .end-turn, .undo-button) {
+    grid-column: span 2;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    padding: 6px 3px;
+    gap: 4px;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .in-game .game-page .action-bar > :is(.undo-button, .end-turn) {
+    font-size: 14px;
+  }
+  .in-game .game-page .action-bar .fast-action .action-emblem,
+  .in-game .game-page .action-bar .undo-button svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .in-game .game-page .game-title .eyebrow {
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+  .in-game .table-surface .supply-tray .chaos-bag-button strong {
+    font-size: 16px;
+  }
+  .scenario-tray .story-pile {
+    grid-template-columns: 34% minmax(0, 1fr);
+    column-gap: 5px;
+  }
+  .scenario-tray .story-progress .table-token svg {
+    display: none;
+  }
+  .in-game .game-page .action-bar .action-copy strong {
+    font-size: 13px;
+  }
+}

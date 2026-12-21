@@ -19,13 +19,30 @@ page.on("console", (message) => {
   if (message.type() === "error") errors.push(message.text());
 });
 const saved = () =>
-  page.evaluate((key) => JSON.parse(localStorage.getItem(key) || localStorage.getItem("arkham-chronicle:save:" + (JSON.parse(localStorage.getItem("arkham-chronicle:saves") || "{}").active || ""))), key);
+  page.evaluate(
+    (key) =>
+      JSON.parse(
+        localStorage.getItem(key) ||
+          localStorage.getItem(
+            "arkham-chronicle:save:" +
+              (JSON.parse(
+                localStorage.getItem("arkham-chronicle:saves") || "{}",
+              ).active || ""),
+          ),
+      ),
+    key,
+  );
 const summary = () =>
   page.evaluate(() => JSON.parse(window.render_game_to_text()));
 async function load(s) {
   await page.goto(base);
   await page.evaluate(
-    ({ key, s }) => localStorage.setItem(key, JSON.stringify(s)),
+    ({ key, s }) => {
+      // Fixtures reuse the same investigation ID. A valid modern slot
+      // takes precedence over a legacy import with that ID.
+      localStorage.removeItem("arkham-chronicle:save:" + s.id);
+      localStorage.setItem(key, JSON.stringify(s));
+    },
     { key, s },
   );
   await page.reload();
@@ -111,6 +128,13 @@ fixture.enemies = [
 ];
 await load(fixture);
 const original = await saved();
+const meter = page.getByRole("meter", { name: "Group clues at Orne Library" });
+assert.equal(await meter.getAttribute("aria-valuenow"), "0");
+assert.equal(await meter.getAttribute("aria-valuemax"), "9");
+assert.equal(
+  await page.locator(".scenario-tray .token-clue b").innerText(),
+  "3",
+);
 
 // Public inspection must not advance the turn, change the bag or expose deck order.
 await page
@@ -175,6 +199,7 @@ for (const viewport of [
   { width: 1440, height: 1000 },
   { width: 1920, height: 1080 },
   { width: 1024, height: 900 },
+  { width: 768, height: 900 },
   { width: 390, height: 844 },
   { width: 320, height: 740 },
 ]) {
@@ -199,6 +224,10 @@ for (const viewport of [
   assert.ok(
     overflow.width <= viewport.width,
     `${viewport.width}px page overflow ${JSON.stringify(overflow)}`,
+  );
+  assert.equal(
+    await page.locator(".campus-list").count(),
+    viewport.width <= 960 ? 1 : 0,
   );
   const boxes = await page.locator(".map-location").evaluateAll((nodes) =>
     nodes.map((n) => {
@@ -229,6 +258,24 @@ for (const viewport of [
     );
   geometry.push({ viewport, action, boxes });
 }
+// Small screens start on the itinerary, but both views are available.
+await page.getByRole("button", { name: "Map view" }).click();
+assert.equal(await page.locator(".campus-graph .location-card").count(), 5);
+await page.getByRole("button", { name: "List view" }).click();
+assert.doesNotMatch(
+  await page.locator(".campus-list .unrevealed").innerText(),
+  /clues?|shroud/i,
+);
+await page
+  .getByRole("button", { name: "Inspect Dormitories", exact: true })
+  .click();
+await page.keyboard.press("Escape");
+assert.deepEqual(
+  await saved(),
+  original,
+  "map view and inspection only change presentation",
+);
+await page.getByRole("button", { name: "Map view" }).click();
 await page.setViewportSize({ width: 1440, height: 1000 });
 await page.evaluate(() => scrollTo(0, 0));
 await page
@@ -238,6 +285,32 @@ assert.ok((await summary()).event, "moving still pauses for the player");
 await acknowledgeEvents(page);
 assert.equal((await saved()).player.location, "12117");
 assert.equal((await saved()).player.actions, original.player.actions - 1);
+
+// The Quad's free move is once per round and counts surviving players.
+const pair = structuredClone(fixture);
+pair.companions[0].status = "defeated";
+pair.enemies = [];
+await load(pair);
+await page.getByRole("button", { name: "List view" }).click();
+const library = page.getByRole("button", {
+  name: "Move to Orne Library",
+  exact: true,
+});
+assert.match(await library.innerText(), /free/i);
+await library.click();
+await acknowledgeEvents(page);
+assert.equal((await saved()).player.actions, pair.player.actions);
+assert.equal(await meter.getAttribute("aria-valuenow"), "3");
+assert.match(
+  await page.locator(".map-location.unrevealed").innerText(),
+  /Via Miskatonic Quad/i,
+);
+assert.match(
+  await page
+    .getByRole("button", { name: "Move to Miskatonic Quad" })
+    .innerText(),
+  /1 action/i,
+);
 
 // Playing a card transfers its visible face from the hand onto the personal mat.
 const playFixture = structuredClone(fixture);
@@ -309,6 +382,9 @@ await writeFile(
         "public inspection does not mutate play",
         "unrevealed faces keep clues hidden",
         "desktop and mobile geometry",
+        "map and list views preserve progress",
+        "the act meter counts contributions at the library",
+        "the Quad waives the action cost for two survivors",
         "connected location read versus move",
         "card play appears on mat",
         "enemy fight remains functional",

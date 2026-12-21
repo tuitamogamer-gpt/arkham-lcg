@@ -1,0 +1,301 @@
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  CheckCircle,
+  SlidersHorizontal,
+  DiceFive,
+  Eye,
+  GraduationCap,
+  X,
+} from "@phosphor-icons/react";
+import { card, CARD_ART, PLAYABLE_INVESTIGATORS } from "../game/data";
+import { exportSave } from "../game/storage";
+import type { Difficulty, GameState } from "../game/types";
+import type { Tempo } from "../game/presentation";
+import { Button, Modal, SkillStats } from "./Common";
+import { ClassTeamPicker } from "./ClassTeamPicker";
+import { ChaosBagPreview } from "./ChaosBagPreview";
+import { InvestigatorLibrary } from "./InvestigatorLibrary";
+
+export function CaseSetup({
+  game,
+  selectedInvestigators,
+  setSelectedInvestigators,
+  difficulty,
+  setDifficulty,
+  tempo,
+  setTempo,
+  saveFailed,
+  inspect,
+  start,
+  onClose,
+}: {
+  game: GameState | null;
+  selectedInvestigators: string[];
+  setSelectedInvestigators: Dispatch<SetStateAction<string[]>>;
+  difficulty: Difficulty;
+  setDifficulty: (d: Difficulty) => void;
+  tempo: Tempo;
+  setTempo: (t: Tempo) => void;
+  saveFailed: boolean;
+  inspect: (code: string) => void;
+  start: () => void;
+  onClose: () => void;
+}) {
+  const partyPanel = useRef<HTMLDivElement>(null);
+  const optionsPanel = useRef<HTMLElement>(null);
+  const jumpTo = (panel: HTMLElement | null) => {
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  const [showBag, setShowBag] = useState(false);
+  const beginner = () => {
+    setSelectedInvestigators(["12004"]);
+    setDifficulty("easy");
+    setTempo("smart");
+  };
+  const randomParty = () => {
+    const options = PLAYABLE_INVESTIGATORS.filter(
+      (code) => !selectedInvestigators.includes(code),
+    );
+    setSelectedInvestigators(
+      selectedInvestigators.map(
+        () => options.splice(Math.floor(Math.random() * options.length), 1)[0],
+      ),
+    );
+  };
+  return (
+    <Modal title="Begin your investigation" onClose={onClose} wide>
+      <div className="setup-modal">
+        <header className="briefing-header">
+          <div className="case-caption">
+            Brethren of Ash <i /> Chapter I
+          </div>
+          <h2>Spreading Flames</h2>
+        </header>
+        <div className="briefing-body">
+          <div className="setup-content" tabIndex={-1} ref={partyPanel}>
+            <div className="party-setup-heading">
+              <h3>Choose your investigators</h3>
+              <span>{selectedInvestigators.length} / 3 selected</span>
+            </div>
+            <p className="party-setup-help">
+              Lead one investigator or control a team of up to three. Each comes
+              with a deck.
+            </p>
+            <ClassTeamPicker
+              party={selectedInvestigators}
+              onChoose={setSelectedInvestigators}
+            />
+            <InvestigatorLibrary
+              compact
+              selectedInvestigators={selectedInvestigators}
+              maxSelected={3}
+              inspect={inspect}
+              onToggleInvestigator={(code) =>
+                setSelectedInvestigators((current) =>
+                  current.includes(code)
+                    ? current.length > 1
+                      ? current.filter((c) => c !== code)
+                      : current
+                    : current.length < 3
+                      ? [...current, code]
+                      : current,
+                )
+              }
+            />
+          </div>
+          <aside className="case-options" ref={optionsPanel} tabIndex={-1}>
+            <div className="case-picks">
+              <button
+                onClick={beginner}
+                title="Joe Diamond · Easy · Smart tempo"
+              >
+                <GraduationCap size={18} />
+                First game
+              </button>
+              <button
+                onClick={randomParty}
+                title="Draw a new party of the same size"
+              >
+                <DiceFive size={18} />
+                Random party
+              </button>
+            </div>
+            <div
+              className="party-summary"
+              aria-label="Selected party"
+              aria-live="polite"
+            >
+              {selectedInvestigators.map((code, i) => {
+                const c = card(code);
+                return (
+                  <div className="party-member" key={code}>
+                    <button
+                      className="member-identity"
+                      onClick={() => inspect(code)}
+                      aria-label={`Read ${c.name} investigator card`}
+                    >
+                      <span className="member-photo">
+                        <img alt="" src={CARD_ART[code]} />
+                      </span>
+                      <span>
+                        <small>
+                          {i === 0 ? "Lead · " : ""}
+                          {c.faction_code}
+                        </small>
+                        <strong>{c.name}</strong>
+                      </span>
+                    </button>
+                    <SkillStats
+                      values={[
+                        c.skill_willpower!,
+                        c.skill_intellect!,
+                        c.skill_combat!,
+                        c.skill_agility!,
+                      ]}
+                    />
+                    {selectedInvestigators.length > 1 && (
+                      <button
+                        className="member-remove"
+                        aria-label={`Remove ${c.name}`}
+                        onClick={() =>
+                          setSelectedInvestigators((list) =>
+                            list.filter((id) => id !== code),
+                          )
+                        }
+                      >
+                        <X />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {selectedInvestigators.length > 1 && (
+              <label className="lead-picker">
+                Lead investigator{" "}
+                <select
+                  aria-label="Lead investigator"
+                  value={selectedInvestigators[0]}
+                  onChange={(e) =>
+                    setSelectedInvestigators((list) => [
+                      e.target.value,
+                      ...list.filter((c) => c !== e.target.value),
+                    ])
+                  }
+                >
+                  {selectedInvestigators.map((c) => (
+                    <option value={c} key={c}>
+                      {card(c).name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="difficulty-label" id="difficulty-label">
+              Difficulty
+            </div>
+            <div
+              className="difficulty-options"
+              role="group"
+              aria-labelledby="difficulty-label"
+            >
+              {(["easy", "standard", "hard", "expert"] as Difficulty[]).map(
+                (d) => (
+                  <button
+                    key={d}
+                    className={d === difficulty ? "selected" : ""}
+                    aria-pressed={d === difficulty}
+                    onClick={() => setDifficulty(d)}
+                  >
+                    {d}
+                  </button>
+                ),
+              )}
+            </div>
+            <p className="difficulty-description">
+              {
+                {
+                  easy: "More forgiving tokens for a first game.",
+                  standard: "The standard chaos bag and scenario rules.",
+                  hard: "Tougher token effects and steeper penalties.",
+                  expert: "The harshest bag. Plan for failed tests.",
+                }[difficulty]
+              }
+            </p>
+            <div className="difficulty-label" id="tempo-label">
+              Game tempo
+            </div>
+            <div
+              className="difficulty-options tempo-options"
+              role="group"
+              aria-labelledby="tempo-label"
+            >
+              {(["detailed", "smart", "fast"] as Tempo[]).map((t) => (
+                <button
+                  key={t}
+                  className={t === tempo ? "selected" : ""}
+                  aria-pressed={t === tempo}
+                  onClick={() => setTempo(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <p className="difficulty-description">
+              {
+                {
+                  detailed:
+                    "Pause on every event. Best while learning the rules.",
+                  smart: "Pause for threats and major events. Log the rest.",
+                  fast: "Pause for story, attacks, encounters and defeat.",
+                }[tempo]
+              }
+            </p>
+
+            <button className="peek-bag" onClick={() => setShowBag(true)}>
+              <Eye size={18} />
+              Preview the chaos bag
+            </button>
+            {game && (
+              <p className="replace-note">
+                {saveFailed
+                  ? "Save your latest changes before starting another investigation. You can also export a backup."
+                  : "Your current investigation stays in its own slot and can be reopened from Settings & saves."}{" "}
+                <button onClick={() => exportSave(game)}>
+                  Export current save
+                </button>
+              </p>
+            )}
+          </aside>
+        </div>
+        <footer className="setup-confirm">
+          <div className="quick-setup-nav">
+            <button onClick={() => jumpTo(partyPanel.current)}>
+              {selectedInvestigators.length} selected
+            </button>
+            <button onClick={() => jumpTo(optionsPanel.current)}>
+              <SlidersHorizontal size={16} /> {difficulty} · {tempo}
+            </button>
+          </div>
+          <span>
+            <CheckCircle size={18} /> {selectedInvestigators.length}{" "}
+            investigator{selectedInvestigators.length === 1 ? "" : "s"} ·{" "}
+            {difficulty} · {tempo} <span> · Local autosave</span>
+          </span>
+          <Button onClick={start} arrow>
+            Enter Miskatonic University
+          </Button>
+        </footer>
+      </div>
+      {showBag && (
+        <Modal title="Chaos bag preview" wide onClose={() => setShowBag(false)}>
+          <ChaosBagPreview
+            difficulty={difficulty}
+            investigators={selectedInvestigators}
+          />
+        </Modal>
+      )}
+    </Modal>
+  );
+}

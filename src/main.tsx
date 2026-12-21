@@ -15,6 +15,10 @@ import "./additions.css";
 import "./catalog.css";
 import "./collection.css";
 import "./expanded-play.css";
+import "@fontsource-variable/cinzel";
+import "./chronicle.css";
+import "./case-setup.css";
+import "./case-table.css";
 import { registerOfflineShell } from "./pwa";
 // Installable shell; an available update waits for the player to save/refresh.
 registerOfflineShell();

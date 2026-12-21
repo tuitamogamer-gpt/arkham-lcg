@@ -287,11 +287,13 @@ export function CardFace({
   onClick,
   compact = false,
   selected = false,
+  replaceable = false,
 }: {
   c: Card;
   onClick?: () => void;
   compact?: boolean;
   selected?: boolean;
+  replaceable?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -336,7 +338,8 @@ export function CardFace({
     return (
       <button
         className={`card-face official-scan ${["act", "agenda", "investigator"].includes(c.type_code) ? "landscape-scan" : ""} ${compact ? "compact" : ""} ${c.faction_code} ${selected ? "selected" : ""}`}
-        aria-label={`Inspect ${c.name}`}
+        aria-label={`${replaceable ? "Replace" : "Inspect"} ${c.name}`}
+        aria-pressed={replaceable ? selected : undefined}
         data-preview-code={c.code}
         onClick={onClick}
       >
@@ -366,7 +369,8 @@ export function CardFace({
     <button
       onClick={onClick}
       className={`card-face ${c.faction_code} ${compact ? "compact" : ""} ${selected ? "selected" : ""}`}
-      aria-label={`Inspect ${c.name}`}
+      aria-label={`${replaceable ? "Replace" : "Inspect"} ${c.name}`}
+      aria-pressed={replaceable ? selected : undefined}
       data-preview-code={c.code}
     >
       <div className="card-inner">

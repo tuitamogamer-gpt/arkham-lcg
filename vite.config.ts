@@ -31,9 +31,10 @@ export default defineConfig({
         // The app shell, milestone clips/audio, fonts and card data are precached; card art is cached
         // as it is seen, so a played scenario keeps working offline.
         globPatterns: [
-          "**/*.{js,css,html,svg,ttf,png,webm,mp4,mp3,webmanifest,json}",
+          "**/*.{js,css,html,svg,ttf,woff2,png,webm,mp4,mp3,webmanifest,json}",
+          "art/chronicle/*.webp",
         ],
-        globIgnores: ["**/art/**"],
+        globIgnores: ["art/!(chronicle)/**", "art/chronicle/*.mp4"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
         runtimeCaching: [
@@ -66,6 +67,12 @@ export default defineConfig({
             {
               name: "card-data",
               test: /(?:core-2026|investigator-decks)\.json/,
+            },
+            {
+              // UI-only updates can reuse the cached game rules.
+              name: "game-rules",
+              test: /\/src\/game\//,
+              tags: ["$initial"],
             },
             {
               name: "milestone-remotion",

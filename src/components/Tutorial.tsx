@@ -35,12 +35,12 @@ const STEPS: Step[] = [
   },
   {
     title: "The objective",
-    text: "The act card tells you what to do next. The agenda card counts doom: when it fills, the story turns against you. Both cards sit at the left of the table.",
+    text: "The act tells you what to do next. The agenda counts doom. When it fills, the story turns against you. Open Turn guide for a hint that highlights a control without spending an action.",
     anchor: ".objective-ribbon",
   },
   {
     title: "The map",
-    text: "Locations connect along the dotted lines. Each revealed location shows its shroud (the difficulty to investigate) and the clues left on it. Click a connected location to move there; use the eye to read it.",
+    text: "Start in your friend’s room. Its shroud sets the difficulty of investigating. Once the campus opens, use the map or list to find connected locations. The eye lets you read a card.",
     anchor: ".location-board",
   },
   {
@@ -56,7 +56,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Your hand",
-    text: "Assets stay in play and cost resources. Events resolve once. Skill cards are only committed to tests. The buttons under each card say what it can do right now.",
+    text: "Assets stay in play and cost resources. Events resolve once. Skill cards are only committed to tests. Use Hand or press H to see your cards. Press A for actions or M for the map.",
     anchor: ".hand-section",
   },
   {

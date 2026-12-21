@@ -13,9 +13,15 @@ npm run dev
 
 Open http://localhost:5187. For a production build, run `npm run build`; serve the output with `npm run preview`.
 
-The published app needs no Mac companion, local server or account. **Expansions & campaigns** offers browser play and a searchable product library with direct links to the card archive. Imported content is not automatically playable: **Spreading Flames** is the browser scenario, with its existing saves, offline support and eight investigator decks.
+The published app needs no Mac companion, local server or account. **Expansions & campaigns** offers browser play and a searchable product library with direct links to the card archive. Imported content is not automatically playable: **Spreading Flames** is the browser scenario, with its existing saves, offline support and 15 investigator decks.
 
 The native integration and scenario corrections remain available for development. Explicitly enable its UI with `VITE_ENABLE_LOCAL_RULES=true npm run dev` (or the same variable for `npm run build`), then run `npm run rules:server` separately. This is not enabled in the default or production build. Existing native saves remain under ignored `output/rules-server/`; they are not converted or deleted. See [developer installation and limitations](docs/rules-server.md). The macOS packaging workflow is manual-only and no longer runs for routine pushes or deployments.
+
+## Starting an investigation
+
+- Choose **First game** for Joe Diamond on Easy at Smart tempo, pick a portrait to build a party, or choose **Daily case**. The daily solo game rotates investigators at midnight UTC. Everyone starts with the same investigator and shuffle on Standard. Restarting creates a separate save.
+- Inspect opening cards before marking any for replacement. During your turn, use **M** for the map, **A** for actions and **H** for your hand. These shortcuts spend no actions. **Turn guide** highlights available moves and explains the risks. The skill test panel shows how an extra point or two would affect your odds.
+- The campus, evidence desk and dormitory illustrations were generated with Nano Banana 3 through OpenArt. The cover loop uses Muse Video 2.0 through Higgsfield. The cover can be paused and falls back to a still image when motion or data saving settings require it.
 
 ## Playable now
 
@@ -35,7 +41,7 @@ The native integration and scenario corrections remain available for development
 - **Game tempo**: Detailed pauses on every recorded event, Smart pauses only on attacks, encounters, injuries, fire, hunters, new rounds and story, Fast pauses on story, attacks, encounter reveals and defeat. Every event is still written to the history. Enter continues an event; the tempo can be changed from the event window, the setup screen or Settings.
 - **Undo** of the last public action within the current investigator turn (button, Ctrl+Z or ⌘Z). Card draws, hidden-deck searches/shuffles, newly explored locations, chaos-token reveals, story transitions, seat changes and phase changes clear earlier undo snapshots, so undo cannot look ahead.
 - **Chance of success** shown before drawing, computed from the public chaos bag and the scenario's token rules, including tablet redraws and each investigator's elder sign.
-- **Return to your case**: the campaign home shows your current party, round, difficulty and pending step, with direct access to all saved investigations and the expansion chooser. Opening hands and closed cases have distinct status labels.
+- **Return to your case**: the campaign home shows your current party and progress, with direct access to all saved investigations and the expansion chooser. Opening hands and closed cases have distinct status labels.
 - **Saved investigations**: every game keeps its own slot (up to 12) with open, export and delete controls in Settings & saves; starting a new case no longer replaces the previous one. Older single-slot saves migrate automatically. Closed cases are recorded on the home page.
 - **Conflicting saves**: an older tab cannot overwrite a changed investigation. Keep its version as a separate copy, export it, or explicitly choose the stored version. Imported backups receive their own slot. Switching cases waits for a successful save; see the [reliability foundation](docs/player-reliability-2026-10-13.md) for behavior and browser support.
 - **Interactive tutorial** through the first turn, shown once and available again from Settings. **Optional sound**: synthesized ambience/effects and three short local Fish Audio voices for act, agenda and ending milestones, off by default, with master volume and mute. [Sound controls and source assets](docs/sound-effects.md). **Installable and offline**: an app manifest and service worker keep the app shell available without a network; card art is cached as it is seen. Phones get a bottom navigation bar.
@@ -60,10 +66,7 @@ The native integration and scenario corrections remain available for development
 
 The full collection is imported for browsing and deck reference. The native
 TypeScript table remains a **playable Spreading Flames implementation** with
-eight fixed decks and one-to-three investigator control. The other two
-Chapter Two investigator decks (Marie Lambeau and Miguel de la Cruz) are
-imported and browsable; each needs its own script
-before it can be played. The new companion
+15 fixed decks and one-to-three investigator control. The optional companion
 mode enables broader scripted play using the separately installed
 [Arkham Horror engine](https://github.com/halogenandtoast/ArkhamHorror/releases/tag/v20260904.1)
 through Chronicle's original physical table and explicit decision controls.

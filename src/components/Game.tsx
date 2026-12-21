@@ -30,6 +30,10 @@ import { card, CARD_ART, plain } from "../game/data";
 import { useTableMotion } from "./Motion";
 import { useCoreMilestones } from "./Milestones";
 import { ChaosDraw } from "./ChaosDraw";
+import { TableShortcuts } from "./TableShortcuts";
+import { OpeningHand } from "./OpeningHand";
+import { TurnGuide } from "./TurnGuide";
+import { SkillOdds, drawMode } from "./SkillOdds";
 import { INVESTIGATION_ABILITIES } from "./InvestigationAbility";
 import { Introduction, PursuerStory, ResolutionPassage } from "./Story";
 import {
@@ -45,6 +49,9 @@ import {
   tomeSecrets,
   canPlay,
   fastOptions,
+  canCommit,
+  canUncommit,
+  skillBoost,
   commitValue,
   location,
   testValue,
@@ -56,18 +63,11 @@ import {
   canSwitch,
   commitOwner,
   commitCards,
-  successChance,
   totalDoom,
   playCost,
 } from "../game/engine";
 import type { Action, GameState } from "../game/types";
-import {
-  BOOSTS,
-  REMOVABLE_THREATS,
-  WEAPONS,
-  isTool,
-  isWeapon,
-} from "../game/cards";
+import { REMOVABLE_THREATS, WEAPONS, isTool, isWeapon } from "../game/cards";
 import { SPREADING_FLAMES as SCENARIO } from "../game/scenario";
 import {
   Button,
@@ -229,7 +229,6 @@ export function Game({
   const actText = [1, 2, 3, 4].map((act) =>
     SCENARIO.actObjective(act, partySize(s)),
   );
-  const [mulligan, setMulligan] = useState<string[]>([]);
   const [chaosDrawRequested, setChaosDrawRequested] = useState(false);
   const [investigateSource, setInvestigateSource] = useState("");
   const [investigateTarget, setInvestigateTarget] = useState("");
@@ -245,7 +244,6 @@ export function Game({
   }, [s.id, s.status]);
 
   useEffect(() => {
-    setMulligan([]);
     setInvestigateSource("");
     setInvestigateTarget("");
     setDeck(false);
@@ -301,6 +299,13 @@ export function Game({
     tools.find((a) => a.id === source)?.code === "12033"
       ? investigateTarget || s.player.location
       : s.player.location;
+  const testCards =
+    s.test?.stage === "commit"
+      ? roster
+          .flatMap((p) => commitCards(s, p))
+          .filter((c) => s.test!.committed.includes(c.id) || canCommit(s, c.id))
+      : [];
+  const draw = drawMode(s);
 
   if (s.introduction && s.introduction !== "complete")
     return (
@@ -388,7 +393,11 @@ export function Game({
       {milestone}
       <div className="game-title">
         <div>
-          <div className="eyebrow">Brethren of Ash / Scenario I</div>
+          <div className="eyebrow">
+            {s.dailyDate
+              ? `Daily case · ${s.dailyDate}`
+              : "Brethren of Ash / Scenario I"}
+          </div>
           <HoverPreview
             title="Brethren of Ash · Spreading Flames"
             text={`Act ${s.act} · ${actText[s.act - 1]}\nAgenda ${s.agenda} · ${totalDoom(s)} doom in play\n\nCampaign record\n${s.campaign.notes.length ? s.campaign.notes.join("\n") : "Your discoveries will be recorded here."}`}
@@ -442,6 +451,7 @@ export function Game({
             <button
               key={p.code}
               data-motion-target={`investigator-${p.code}`}
+              data-guide-target={`seat-${p.code}`}
               className={`seat ${card(p.code).faction_code} ${p.code === s.player.code ? "active" : ""} ${p.turnEnded ? "finished" : ""}`}
               aria-label={`Control ${card(p.code).name}`}
               title={`Control ${card(p.code).name} · press ${i + 1}`}
@@ -500,6 +510,7 @@ export function Game({
           </p>
         )}
       </section>
+      <TableShortcuts count={s.player.hand.length} />
       <div
         className="phase-track"
         data-motion-target="phase"
@@ -542,36 +553,28 @@ export function Game({
             />
             <SupplyTray game={s} inspect={inspect} />
           </div>
-          <div className="objective-ribbon">
-            <span className="objective-seal" aria-hidden="true">
-              <BookOpen size={23} weight="thin" />
-            </span>
-            <span className="objective-copy">
-              <small>
-                Current objective <i>ACT {s.act}</i>
-              </small>
-              <strong>{actText[s.act - 1]}</strong>
-            </span>
-            <StarFour
-              className="objective-ornament"
-              size={22}
-              weight="thin"
-              aria-hidden="true"
-            />
-          </div>
+          <TurnGuide
+            game={s}
+            objective={actText[s.act - 1]}
+            target={target}
+            source={source}
+          />
           <div className="action-bar">
             <div
               className="action-count"
               data-motion-target={`actions-${s.player.code}`}
             >
-              {[0, 1, 2].map((i) => (
-                <span
-                  className={i < s.player.actions ? "available" : ""}
-                  key={i}
-                />
-              ))}
+              {[0, 1, 2, 3, 4]
+                .slice(0, Math.max(3, s.player.actions))
+                .map((i) => (
+                  <span
+                    className={i < s.player.actions ? "available" : ""}
+                    key={i}
+                  />
+                ))}
               <small>
-                {s.player.actions} actions left
+                {s.player.actions} action{s.player.actions === 1 ? "" : "s"}{" "}
+                left
                 {s.player.code === "12007" && !s.player.flags.extraEvade
                   ? " + evade"
                   : ""}
@@ -582,6 +585,7 @@ export function Game({
             </div>
             <button
               className="action-button primary-action"
+              data-guide-target="investigate"
               aria-label="Investigate"
               onClick={() => a("investigate", target, source || undefined)}
               disabled={!!canAct(s, "investigate", target, source || undefined)}
@@ -608,6 +612,7 @@ export function Game({
             <button
               className="action-button"
               aria-label="Resource"
+              data-guide-target="resource"
               onClick={() => a("resource")}
               disabled={!!canAct(s, "resource")}
             >
@@ -663,6 +668,7 @@ export function Game({
             </button>
             <button
               className="end-turn"
+              data-guide-target="end"
               onClick={() =>
                 s.player.actions > 0
                   ? setEndConfirm(true)
@@ -682,6 +688,7 @@ export function Game({
                 Investigate with{" "}
                 <select
                   aria-label="Investigate using"
+                  data-guide-target="tool"
                   value={source}
                   onChange={(e) => {
                     setInvestigateSource(e.target.value);
@@ -723,6 +730,7 @@ export function Game({
               <Button
                 secondary
                 disabled={!!canAct(s, "extinguish")}
+                className="guide-extinguish"
                 onClick={() => a("extinguish")}
               >
                 <Fire size={16} />{" "}
@@ -735,6 +743,7 @@ export function Game({
               <Button
                 secondary
                 disabled={!!canAct(s, "rest")}
+                className="guide-rest"
                 onClick={() => a("rest")}
               >
                 Rest · heal 1 damage & 1 horror
@@ -1133,6 +1142,7 @@ export function Game({
                           <button
                             key={w.id}
                             className="weapon-fight"
+                            data-guide-target={`fight-${e.id}-${w.id}`}
                             disabled={!!reason}
                             title={reason || "Fight · 1 action"}
                             aria-label={`Fight ${card(e.code).name} with ${w.code ? card(w.code).name : "bare hands"}`}
@@ -1168,6 +1178,7 @@ export function Game({
                       })}
                       <button
                         disabled={!!canAct(s, "evade", e.id)}
+                        data-guide-target={`evade-${e.id}`}
                         onClick={() => a("evade", e.id)}
                       >
                         <SkillIcon skill="agility" size={14} /> Evade{" "}
@@ -1204,6 +1215,7 @@ export function Game({
                       {e.code === "12123" && (
                         <button
                           disabled={!!canAct(s, "parley", e.id)}
+                          data-guide-target={`parley-${e.id}`}
                           onClick={() => a("parley", e.id)}
                         >
                           Parley 2
@@ -1212,6 +1224,7 @@ export function Game({
                       {s.act === 4 && (
                         <button
                           disabled={!!canAct(s, "clueDamage", e.id)}
+                          data-guide-target={`clueDamage-${e.id}`}
                           onClick={() => a("clueDamage", e.id)}
                         >
                           {partySize(s)} group clues → {partySize(s)} damage
@@ -1254,6 +1267,7 @@ export function Game({
                   />
                   <button
                     className="play-card"
+                    data-guide-target={`play-${c.id}`}
                     aria-label={
                       card(c.code).type_code === "skill"
                         ? "Commit during a test"
@@ -1331,47 +1345,12 @@ export function Game({
         </Modal>
       )}
       {s.status === "mulligan" && (
-        <Modal title="Your opening hand" wide>
-          <div className="modal-intro">
-            <div className="eyebrow">
-              Opening hand {s.partyOrder.indexOf(s.player.code) + 1} of{" "}
-              {partySize(s)} · {member.name}
-            </div>
-            <h2>{member.name}, prepare for the unknown.</h2>
-            <p>
-              Keep your opening hand, or select cards to replace once.
-              Replacements are drawn before these cards return to your deck.
-            </p>
-          </div>
-          <div className="mulligan-hand">
-            {s.player.hand.map((c) => (
-              <CardFace
-                key={c.id}
-                c={card(c.code)}
-                compact
-                selected={mulligan.includes(c.id)}
-                onClick={() =>
-                  setMulligan((v) =>
-                    v.includes(c.id)
-                      ? v.filter((id) => id !== c.id)
-                      : [...v, c.id],
-                  )
-                }
-              />
-            ))}
-          </div>
-          <div className="modal-footer">
-            <span>5 resources · 3 actions · {member.name}</span>
-            <Button
-              onClick={() => dispatch({ type: "mulligan", ids: mulligan })}
-              arrow
-            >
-              {mulligan.length
-                ? `Replace ${mulligan.length} & begin`
-                : "Keep hand & begin"}
-            </Button>
-          </div>
-        </Modal>
+        <OpeningHand
+          key={s.player.code}
+          game={s}
+          inspect={inspect}
+          onBegin={(ids) => dispatch({ type: "mulligan", ids })}
+        />
       )}
       {s.window && !s.event && (
         <Modal title="Player window" compact>
@@ -1466,98 +1445,73 @@ export function Game({
               <span>DIFFICULTY</span>
             </div>
           </div>
-          {s.test.stage === "commit" && (
-            <p className="test-chance" aria-live="polite">
-              <span>Chance of success</span>
-              <strong>
-                {Math.round(
-                  successChance(s, testValue(s), s.test.difficulty) * 100,
-                )}
-                %
-              </strong>
-              <small>from the {s.bag.length} tokens in the bag</small>
-            </p>
-          )}
+          {s.test.stage === "commit" && <SkillOdds game={s} note={draw.note} />}
           {s.test.stage === "commit" ? (
             <>
               <p className="test-instructions">
                 {s.test.commitClosed
-                  ? "Commitments are locked. You may use Fast abilities before revealing the token. "
-                  : "Commit matching cards to improve your odds. Using a boost finishes commitment. Cards are discarded after the test. "}
+                  ? "Commitments are locked. You can still use available boosts. "
+                  : "Commit matching cards to improve your odds. Using a boost locks commitments. "}
                 {s.peril === s.player.code
                   ? "Peril: teammates cannot play cards, trigger abilities, or help with this test."
                   : s.peril
                     ? `Peril: only ${card(s.peril).name} may trigger abilities while that encounter resolves.`
-                    : "Each teammate at your location may contribute one card."}
+                    : roster.length > 1 && !s.test.commitClosed
+                      ? "Each teammate at your location may contribute one card."
+                      : null}
               </p>
               <div className="commit-list">
-                {roster
-                  .filter(
-                    (p) =>
-                      p.status === "active" && p.location === s.player.location,
-                  )
-                  .flatMap((p) => commitCards(s, p))
-                  .filter(
-                    (c) =>
-                      commitValue(s, c.id) > 0 ||
-                      s.test!.committed.includes(c.id) ||
-                      // Take Heart may be committed to any test.
-                      c.code === "60519" ||
-                      // Reckless has no icons but may be committed alone.
-                      (c.code === "60304" &&
-                        commitOwner(s, c.id)?.code === s.player.code),
-                  )
-                  .map((c) => (
+                {testCards.map((c) => {
+                  const selected = s.test!.committed.includes(c.id);
+                  const locked = selected && !canUncommit(s, c.id);
+                  const value = commitValue(s, c.id);
+                  return (
                     <button
                       key={c.id}
                       data-preview-code={c.code}
                       data-motion-target={`commit-${c.id}`}
-                      className={
-                        s.test!.committed.includes(c.id) ? "selected" : ""
-                      }
+                      className={selected ? "selected" : ""}
+                      aria-pressed={selected}
                       onClick={() => dispatch({ type: "commit", id: c.id })}
-                      disabled={!!s.test?.commitClosed}
+                      disabled={locked}
                     >
                       <span className="commit-check">
-                        {s.test!.committed.includes(c.id) ? (
-                          <Check size={14} />
-                        ) : (
-                          <Plus size={14} />
-                        )}
+                        {selected ? <Check size={14} /> : <Plus size={14} />}
                       </span>
                       <span>
                         {card(c.code).name}
                         <small className="commit-owner">
                           {card(commitOwner(s, c.id)!.code).name}
+                          {locked && " · Locked"}
                         </small>
                       </span>
-                      <b>+{commitValue(s, c.id)}</b>
+                      <b>
+                        {value > 0 ? "+" : ""}
+                        {value}
+                      </b>
                     </button>
-                  ))}
+                  );
+                })}
               </div>
-              {s.player.hand.every((c) => commitValue(s, c.id) === 0) && (
-                <p className="muted centered">
-                  {s.test.committed.length
-                    ? "No more matching cards in your hand."
-                    : "No matching cards in your hand."}
-                </p>
+              {!s.test.commitClosed && !testCards.length && (
+                <p className="muted centered">No cards available to commit.</p>
               )}
               <div className="boost-list">
-                {s.player.assets
-                  .filter((a) => BOOSTS[a.code]?.skills.includes(s.test!.skill))
-                  .map((a) => (
-                    <Button
-                      key={a.id}
-                      secondary
-                      disabled={
-                        s.player.resources < 1 ||
-                        (!!s.peril && s.peril !== s.player.code)
-                      }
-                      onClick={() => dispatch({ type: "boost", id: a.id })}
-                    >
-                      {card(a.code).name} · pay 1 resource
-                    </Button>
-                  ))}
+                {s.player.assets.map((a) => {
+                  const boost = skillBoost(s, a);
+                  return (
+                    boost && (
+                      <Button
+                        key={a.id}
+                        secondary
+                        onClick={() => dispatch({ type: "boost", id: a.id })}
+                      >
+                        {card(a.code).name} · +{boost.bonus} skill · pay{" "}
+                        {boost.cost} resource{boost.cost === 1 ? "" : "s"}
+                      </Button>
+                    )
+                  );
+                })}
               </div>
               <Button
                 className="full chaos-draw-trigger"
@@ -1566,7 +1520,7 @@ export function Game({
                   dispatch({ type: "reveal" });
                 }}
               >
-                Draw from the chaos bag <StarFour size={18} />
+                {draw.label} <StarFour size={18} />
               </Button>
               <p className="test-footnote">
                 A tie succeeds. The auto-fail token always fails.
@@ -1580,24 +1534,7 @@ export function Game({
               onPresented={setChaosDrawRequested}
             >
               {s.player.hand
-                .filter(
-                  (c) =>
-                    ["12081", "60582"].includes(c.code) &&
-                    !s.test!.committed.includes(c.id) &&
-                    // Max 1 committed per skill test, either level.
-                    !s.test!.committed.some((id) =>
-                      party(s).some((p) =>
-                        (s.limbo || [])
-                          .concat(p.hand.map((x) => ({ ...x, owner: p.code })))
-                          .some(
-                            (x) =>
-                              x.id === id &&
-                              card(x.code).name === "Timely Intervention",
-                          ),
-                      ),
-                    ) &&
-                    commitValue(s, c.id) > 0,
-                )
+                .filter((c) => canCommit(s, c.id))
                 .map((c) => (
                   <Button
                     secondary

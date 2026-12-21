@@ -152,6 +152,7 @@ type FastOption = { id: string; actor: string; label: string; action: Action };
 export function fastOptions(s: GameState): FastOption[] {
   if (!s.window || s.status !== "playing") return [];
   const options: FastOption[] = [];
+  const performer = party(s).find((p) => p.code === s.window!.actor);
   for (const p of survivors(s)) {
     if (!mayParticipate(s, p.code)) continue;
     const view = {
@@ -263,8 +264,7 @@ export function fastOptions(s: GameState): FastOption[] {
         if (
           ["60156", "60170"].includes(a.code) &&
           !a.exhausted &&
-          party(s).find((x) => x.code === s.window!.actor)?.location ===
-            p.location
+          performer?.location === p.location
         )
           add(
             `dog:${a.id}`,
@@ -297,10 +297,16 @@ export function fastOptions(s: GameState): FastOption[] {
     if (
       t &&
       s.window.timing === "beforeCommit" &&
-      p.location === party(s).find((x) => x.code === s.window!.actor)?.location
+      p.location === performer?.location
     )
       for (const a of p.assets) {
-        if (a.code === "60406" && !a.exhausted && a.uses > 0 && !t.early)
+        if (
+          a.code === "60406" &&
+          !a.exhausted &&
+          a.uses > 0 &&
+          !t.early &&
+          !performer.flags.willToSurvive
+        )
           add(
             `mirror:${a.id}`,
             "Scrying Mirror · reveal the token before committing · 1 secret",
@@ -377,6 +383,17 @@ function boostAmount(s: GameState, a: Asset, t: Test): number {
     asset(s, t.source)?.code ||
     (t.source && card(t.source) ? t.source : undefined);
   return registryBoost(a, t, sourceCode);
+}
+/** The same payable benefit for the commitment panel and its action. */
+export function skillBoost(s: GameState, a: Asset) {
+  if (
+    s.test?.stage !== "commit" ||
+    !mayParticipate(s, s.player.code) ||
+    !s.player.assets.some((x) => x.id === a.id && x.code === a.code)
+  )
+    return;
+  const bonus = boostAmount(s, a, s.test);
+  if (bonus) return { cost: boostCost(a.code), bonus };
 }
 function openWindow(s: GameState, window: PlayerWindow) {
   focus(s, window.actor);
@@ -1131,12 +1148,33 @@ const CHAOS_SYMBOLS = new Set([
   "elder_sign",
   "auto_fail",
 ]);
+const CHAIN_LIMIT = 20;
+/** Shared by the real draw and the public, pre-reaction odds. */
+function tokenModifier(s: GameState, token: string, p: Investigator) {
+  const hard = hardDifficulty(s);
+  switch (token) {
+    case "elder_sign":
+      return elderValue(p.code);
+    case "skull":
+      return -(s.act + (hard ? 1 : 0));
+    case "elder_thing":
+      return hard ? -4 : -3;
+    case "tablet":
+      return hard ? -2 : -1;
+    default:
+      return Number(token) || 0;
+  }
+}
+const candleSymbol = (token: string, ignored?: string) =>
+  token !== ignored &&
+  ["skull", "cultist", "tablet", "elder_thing"].includes(token);
+const candleBonus = (p: Investigator) =>
+  p.assets.filter((a) => a.code === "60405").length;
 /** Draw chaos tokens as the scenario resolves them, from a first token or from
  * the given pool. Returns the total modifier. */
 function drawChain(s: GameState, t: Test, remaining: string[], first?: string) {
   let mod = 0;
-  const hard = s.difficulty === "hard" || s.difficulty === "expert";
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < CHAIN_LIMIT; i++) {
     let token: string;
     if (i === 0 && first !== undefined) token = first;
     else {
@@ -1147,26 +1185,9 @@ function drawChain(s: GameState, t: Test, remaining: string[], first?: string) {
     t.tokens.push(token);
     // Defiance: "Ignore the effects of the chosen symbol during this test
     // (including its modifier)."
-    if (token === t.defiance) break;
-    if (token === "auto_fail") break;
-    if (token === "elder_sign") {
-      mod += elderValue(s.player.code);
-      break;
-    }
-    if (token === "skull") {
-      mod -= s.act + (hard ? 1 : 0);
-      break;
-    }
-    if (token === "elder_thing") {
-      mod -= hard ? 4 : 3;
-      break;
-    }
-    if (token === "tablet") {
-      mod -= hard ? 2 : 1;
-      continue;
-    }
-    mod += Number(token) || 0;
-    break;
+    if (token === t.defiance || token === "auto_fail") break;
+    mod += tokenModifier(s, token, s.player);
+    if (token !== "tablet") break;
   }
   return mod;
 }
@@ -1488,6 +1509,29 @@ function sealedPremonition(s: GameState) {
     if (a) return { owner: p, asset: a };
   }
   return undefined;
+}
+/** Premonition replaces the next reveal, including a reveal outside a test.
+ * Callers take a snapshot of the pool first to prevent drawing it twice. */
+function takeSealedToken(s: GameState) {
+  const premonition = sealedPremonition(s);
+  if (!premonition) return;
+  const { owner, asset } = premonition;
+  const token = asset.sealed!;
+  owner.assets = owner.assets.filter((a) => a.id !== asset.id);
+  owner.discard.push({ id: asset.id, code: asset.code });
+  s.bag.push(token);
+  log(
+    s,
+    `Premonition: the sealed ${token.replaceAll("_", " ")} token is revealed instead of a draw, then returned to the bag.`,
+  );
+  return token;
+}
+/** A peek does not necessarily change either deck or the RNG seed. Record
+ * the disclosure separately so undo can still correct later ordering steps. */
+function inspectEncounters(s: GameState, count: number) {
+  const top = s.encounterDeck.slice(0, count);
+  if (top.length) s.flags.game_lastDeckLook = s.nextId;
+  return top;
 }
 const mayParticipate = (s: GameState, actor: string) =>
   !s.peril || s.peril === actor;
@@ -2142,10 +2186,12 @@ function nihilism(s: GameState, who: Investigator, tokens: string[]) {
       eff("damage", { actor: who.code, damage: 1, horror: 1, source: "60404" }),
     );
 }
-/** Draw random tokens from the bag without returning them. */
-function drawTokens(s: GameState, n: number, pool = [...s.bag]) {
-  const out: string[] = [];
-  for (let i = 0; i < n && pool.length; i++)
+/** Draw tokens without replacement, reserving any sealed first token. */
+function drawTokens(s: GameState, n: number) {
+  const pool = [...s.bag];
+  const first = takeSealedToken(s);
+  const out = first ? [first] : [];
+  while (out.length < n && pool.length)
     out.push(...pool.splice(Math.floor(random(s) * pool.length), 1));
   return out;
 }
@@ -2939,7 +2985,12 @@ function drain(s: GameState) {
         break;
       case "queuedTest": {
         const next = s.queuedTests?.shift();
-        if (!next) break;
+        if (!next) {
+          // Called by the Mists reserves the test before dealing its damage.
+          // If it defeated the last queued performer, release that reservation.
+          s.testInProgress = false;
+          break;
+        }
         focus(s, next.actor);
         if (s.player.status !== "active") {
           front(s, eff("queuedTest", { actor: "scenario" }));
@@ -7379,15 +7430,25 @@ function drain(s: GameState) {
         break;
       }
       case "fatesToken": {
-        // Parallel Fates: shuffle the top 4 encounter cards in on a symbol.
+        // Parallel Fates: reorder the top four unless the symbol forces a shuffle.
+        const top = inspectEncounters(s, 4);
         const [token] = drawTokens(s, 1);
-        nihilism(s, s.player, token ? [token] : []);
-        const top = s.encounterDeck.slice(0, 4);
         log(
           s,
           `Parallel Fates looks at ${top.map((c) => card(c).name).join(", ")} and reveals ${token?.replaceAll("_", " ")}.`,
         );
-        if (token && BAD_SYMBOLS.has(token)) shuffle(s, s.encounterDeck);
+        if (token && BAD_SYMBOLS.has(token)) {
+          shuffle(s, s.encounterDeck);
+          log(s, "Parallel Fates shuffles the encounter deck.");
+        } else if (new Set(top).size > 1)
+          front(
+            s,
+            eff("orderEncounters", {
+              title: "Parallel Fates",
+              data: { rest: top, placed: [] },
+            }),
+          );
+        nihilism(s, s.player, token ? [token] : []);
         break;
       }
       case "raTokens": {
@@ -8783,8 +8844,8 @@ function drain(s: GameState) {
         const found = attachmentAt(s, e.id);
         if (!found) break;
         found.a.exhausted = true;
-        const token = s.bag[Math.floor(random(s) * s.bag.length)];
-        log(s, `Rope Trap reveals ${token.replaceAll("_", " ")}.`);
+        const [token] = drawTokens(s, 1);
+        log(s, `Rope Trap reveals ${token?.replaceAll("_", " ")}.`);
         if (token === "skull" || token === "auto_fail")
           discardAttachment(s, found.a.id);
         front(s, eff("enemyDamage", { id: e.target, amount: 1 }));
@@ -9425,7 +9486,7 @@ function drain(s: GameState) {
           // the top of the encounter deck. Choose and discard 1 non-peril,
           // non-Elite card among them, then return the rest to the top of
           // the encounter deck in any order."
-          const top = s.encounterDeck.slice(0, 3 * n);
+          const top = inspectEncounters(s, 3 * n);
           if (!top.length) {
             log(s, "The encounter deck is empty: nothing is revealed.");
             break;
@@ -9449,7 +9510,8 @@ function drain(s: GameState) {
             return rest;
           };
           const order = (gone: number) => [
-            eff("bastOrder", {
+            eff("orderEncounters", {
+              title: "Words of Bast",
               data: { rest: keep(gone), placed: [] },
             }),
           ];
@@ -9480,33 +9542,50 @@ function drain(s: GameState) {
         }
         break;
       }
-      case "bastOrder": {
+      case "bastOrder": // Pending choices in older saves.
+      case "orderEncounters": {
         // The revealed cards are taken off the top and put back one by one;
         // the first chosen ends on top.
         const rest = [...(e.data!.rest as string[])];
         const placed = [...(e.data!.placed as string[])];
-        if (rest.length <= 1) {
+        if (new Set(rest).size <= 1) {
           // The cards are still on top: replace them in the chosen order.
           const back = [...placed, ...rest];
           s.encounterDeck.splice(0, back.length, ...back);
           break;
         }
+        const title = e.title || "Words of Bast";
+        const place = (next: string[], left: string[]) => [
+          eff("orderEncounters", {
+            title,
+            data: { rest: left, placed: [...placed, ...next] },
+          }),
+        ];
         choice(
           s,
-          "Words of Bast",
+          title,
           // The position is part of the question, so that two steps with
           // the same cards left never read alike. The ids are not bare card
           // codes: the cards were already revealed, so a step can be undone.
-          `Return the cards to the top of the encounter deck: choose card ${placed.length + 1} of ${placed.length + rest.length} from the top.${placed.length ? ` Already placed: ${placed.map((c) => card(c).name).join(", ")}.` : ""}`,
-          [...new Set(rest)].map((c) => {
-            const left = [...rest];
-            left.splice(left.indexOf(c), 1);
-            return option(`place-${c}`, card(c).name, [
-              eff("bastOrder", {
-                data: { rest: left, placed: [...placed, c] },
-              }),
-            ]);
-          }),
+          `Return the cards to the encounter deck. Please choose card ${placed.length + 1} of ${placed.length + rest.length} from the top.${placed.length ? ` Already placed — ${placed.map((c) => card(c).name).join(", ")}.` : ""}`,
+          [
+            ...[...new Set(rest)].map((c) => {
+              const left = [...rest];
+              left.splice(left.indexOf(c), 1);
+              const copies = rest.filter((x) => x === c).length;
+              return option(
+                `place-${c}`,
+                `${card(c).name}${copies > 1 ? ` ×${copies}` : ""}`,
+                place([c], left),
+              );
+            }),
+            option(
+              "keep-order",
+              placed.length ? "Keep the remaining order" : "Keep this order",
+              place(rest, []),
+              rest.map((c) => card(c).name).join(" → "),
+            ),
+          ],
         );
         break;
       }
@@ -12064,6 +12143,13 @@ export function canPlay(s: GameState, id: string): string | null {
     return "No affordable Item in your hand.";
   return null;
 }
+function canAssist(s: GameState, p: Investigator) {
+  return (
+    p.status === "active" &&
+    p.location === s.player.location &&
+    (s.peril !== s.player.code || p.code === s.peril)
+  );
+}
 export function commitValue(s: GameState, id: string) {
   const owner = commitOwner(s, id),
     c = committedCard(s, id);
@@ -12076,10 +12162,7 @@ export function commitValue(s: GameState, id: string) {
     !nativeCardCodes.has(c.code) ||
     !owner ||
     !s.test ||
-    (!s.test.committed.includes(id) &&
-      (owner.status !== "active" ||
-        owner.location !== s.player.location ||
-        (s.peril === s.player.code && owner.code !== s.peril))) ||
+    (!s.test.committed.includes(id) && !canAssist(s, owner)) ||
     card(c.code).subtype_code
   )
     return 0;
@@ -12150,6 +12233,69 @@ export function commitValue(s: GameState, id: string) {
     indomitable
   );
 }
+/** A paid cost or a mandatory commitment cannot be taken back by toggling it. */
+export function canUncommit(s: GameState, id: string): boolean {
+  return (
+    s.test?.stage === "commit" &&
+    !s.test.commitClosed &&
+    s.test.committed.includes(id) &&
+    !s.limbo?.some((c) => c.id === id && (c.returnToDeck || c.locked)) &&
+    ![
+      C(67),
+      "60370",
+      "60373",
+      "60371",
+      "60469",
+      "60303",
+      "60318",
+      "60418",
+      "60419",
+    ].includes(committedCard(s, id)?.code || "")
+  );
+}
+/** A string is an actionable conflict. Stale or ineligible clicks are ignored. */
+function commitmentAllowed(s: GameState, id: string): boolean | string {
+  const t = s.test;
+  const owner = commitOwner(s, id);
+  const c = owner?.hand.find((x) => x.id === id);
+  if (!t || !owner || !c || t.committed.includes(id) || !canAssist(s, owner))
+    return false;
+  if (t.stage === "commit" && t.commitClosed) return false;
+  if (
+    t.stage === "revealed" &&
+    (![C(81), "60582"].includes(c.code) || owner.code !== s.player.code)
+  )
+    return false;
+  // Take Heart and Reckless may be committed without matching icons.
+  if (
+    c.code !== "60519" &&
+    !(c.code === "60304" && owner.code === s.player.code) &&
+    commitValue(s, id) <= 0
+  )
+    return false;
+  if (
+    owner.code !== s.player.code &&
+    t.committed.some((x) => commitOwner(s, x)?.code === owner.code)
+  )
+    return "Each assisting investigator may commit at most one card.";
+  if (
+    card(c.code).text?.includes("Max 1 committed") &&
+    t.committed.some(
+      (x) => card(committedCard(s, x)?.code || "")?.name === card(c.code).name,
+    )
+  )
+    return "Only one copy may be committed to this test.";
+  if (
+    t.committed.some((x) => committedCard(s, x)?.code === "60304") ||
+    (c.code === "60304" &&
+      t.committed.some((x) => committedCard(s, x)?.code !== "60303"))
+  )
+    return "Reckless must be the only card committed to this test.";
+  return true;
+}
+export function canCommit(s: GameState, id: string): boolean {
+  return commitmentAllowed(s, id) === true;
+}
 export function testValue(s: GameState) {
   const t = s.test;
   if (!t) return 0;
@@ -12159,6 +12305,11 @@ export function testValue(s: GameState) {
     t.bonus +
     t.committed.reduce((n, id) => n + commitValue(s, id), 0)
   );
+}
+/** The first token is replaced by Premonition even on an early draw. */
+function drawSkillTokens(s: GameState, t: Test) {
+  const remaining = [...s.bag];
+  t.modifier = drawChain(s, t, remaining, takeSealedToken(s));
 }
 function reveal(s: GameState) {
   const t = s.test!;
@@ -12218,25 +12369,7 @@ function reveal(s: GameState) {
     finishReveal(s);
     return;
   }
-  const remaining = [...s.bag];
-  const premonition = sealedPremonition(s);
-  let first: string | undefined;
-  if (premonition) {
-    first = premonition.asset.sealed!;
-    s.bag.push(first);
-    premonition.owner.assets = premonition.owner.assets.filter(
-      (a) => a.id !== premonition.asset.id,
-    );
-    premonition.owner.discard.push({
-      id: premonition.asset.id,
-      code: premonition.asset.code,
-    });
-    log(
-      s,
-      `Premonition: the sealed ${first.replaceAll("_", " ")} token is revealed instead of a draw, then returned to the bag.`,
-    );
-  }
-  t.modifier = drawChain(s, t, remaining, first);
+  drawSkillTokens(s, t);
   // Sacrificial Doll: "After you reveal a non-[auto_fail] chaos token during a
   // skill test, take 1 damage and exhaust Sacrificial Doll: Cancel that token
   // and reveal tokens from the chaos bag until a symbol token is revealed."
@@ -12319,16 +12452,9 @@ function finishReveal(s: GameState) {
   // Ritual Candles: "After a [skull], [cultist], [tablet], or [elder_thing]
   // symbol is revealed during a test you are performing: You get +1 skill
   // value for this test."
-  if (
-    !t.candled &&
-    t.tokens.some(
-      (x) =>
-        ["skull", "cultist", "tablet", "elder_thing"].includes(x) &&
-        x !== t.defiance,
-    )
-  ) {
+  if (!t.candled && t.tokens.some((x) => candleSymbol(x, t.defiance))) {
     t.candled = true;
-    const candles = s.player.assets.filter((a) => a.code === "60405").length;
+    const candles = candleBonus(s.player);
     if (candles) {
       t.bonus += candles;
       log(s, `Ritual Candles: +${candles} skill value for this test.`);
@@ -13371,46 +13497,52 @@ function resolve(s: GameState) {
 function hardDifficulty(s: GameState) {
   return s.difficulty === "hard" || s.difficulty === "expert";
 }
-// Probability that a test at the given skill value succeeds against the
-// difficulty, following the scenario's token rules. The bag is public, so this
-// reveals nothing the player could not compute by hand.
+/** Chance to pass with current commitments, before optional reactions.
+ * Uses only the public bag and test state, never the seed. */
 export function successChance(
   s: GameState,
   value: number,
   difficulty: number,
   p = s.player,
 ): number {
-  const hard = hardDifficulty(s);
-  const elder = elderValue(p.code);
-  const passes = (mod: number) => Math.max(0, value + mod) >= difficulty;
-  const modifier = (token: string) =>
-    token === "elder_sign"
-      ? elder
-      : token === "skull"
-        ? -(s.act + (hard ? 1 : 0))
-        : token === "elder_thing"
-          ? -(hard ? 4 : 3)
-          : Number(token) || 0;
-  const others = s.bag.filter((t) => t !== "tablet");
-  const tablets = s.bag.length - others.length;
-  const penalty = hard ? 2 : 1;
+  const t = p.code === s.player.code ? s.test : undefined;
+  const passes = (mod: number) => Number(Math.max(0, value + mod) >= difficulty);
+  const ignored = t?.defiance;
+  const candles = t?.candled ? 0 : candleBonus(p);
+  if (t?.autoFail) return 0;
+  if (t?.early || t?.stage === "revealed") {
+    if (t.tokens.includes("auto_fail")) return 0;
+    const lit = t.tokens.some((x) => candleSymbol(x, ignored));
+    return passes(t.modifier + (lit ? candles : 0));
+  }
+  if (p.flags.willToSurvive) return passes(0);
+
+  // A non-ignored tablet is the only token that extends a draw. The number
+  // already revealed fully determines the penalty and the remaining pool.
+  const redraw = (token: string) => token === "tablet" && token !== ignored;
+  const tabletMod = tokenModifier(s, "tablet", p);
+  const result = (token: string, tablets: number) => {
+    if (token === "auto_fail") return 0;
+    const mod = token === ignored ? 0 : tokenModifier(s, token, p);
+    const lit = tablets > 0 || candleSymbol(token, ignored);
+    return passes(tablets * tabletMod + mod + (lit ? candles : 0));
+  };
   const sealed = sealedPremonition(s)?.asset.sealed;
-  // Tablets are interchangeable, so the draw only depends on how many have
-  // been revealed so far. Like reveal(), the chain stops after 20 tokens.
-  const walk = (drawn: number, extra = 0): number => {
+  if (sealed && !redraw(sealed)) return result(sealed, 0);
+  const others = s.bag.filter((token) => !redraw(token));
+  const tablets = s.bag.length - others.length;
+  const walk = (drawn: number): number => {
+    // A sealed tablet was already outside the bag, but counts for the
+    // chain's penalty and its upper bound just like an ordinary draw.
+    const count = drawn + (sealed ? 1 : 0);
     const remaining = s.bag.length - drawn;
-    if (!remaining) return 0;
-    const mod = -drawn * penalty + extra;
-    if (drawn >= 20) return passes(mod) ? 1 : 0;
+    if (!remaining || count >= CHAIN_LIMIT)
+      return passes(count * tabletMod + (count ? candles : 0));
     let total = 0;
-    for (const token of others)
-      if (token !== "auto_fail" && passes(mod + modifier(token))) total += 1;
-    if (tablets > drawn) total += (tablets - drawn) * walk(drawn + 1, extra);
+    for (const token of others) total += result(token, count);
+    if (tablets > drawn) total += (tablets - drawn) * walk(drawn + 1);
     return total / remaining;
   };
-  if (sealed === "auto_fail") return 0;
-  if (sealed === "tablet") return walk(0, -penalty);
-  if (sealed) return passes(modifier(sealed)) ? 1 : 0;
   return walk(0);
 }
 /** Resolve "when your turn begins" effects (Obsessive) before the first
@@ -13708,7 +13840,7 @@ function reduceCore(state: GameState, action: Action): GameState {
         // The tokens belong to the performer's test (their elder sign).
         const owner = s.player.code;
         focus(s, window.actor);
-        t.modifier = drawChain(s, t, [...s.bag]);
+        drawSkillTokens(s, t);
         focus(s, owner);
         log(
           s,
@@ -13828,77 +13960,21 @@ function reduceCore(state: GameState, action: Action): GameState {
   }
   if (action.type === "commit") {
     if (!s.test) return state;
-    if (s.test.stage === "commit" && s.test.commitClosed) return state;
     const late = s.test.stage === "revealed";
-    if (
-      late &&
-      (![C(81), "60582"].includes(committedCard(s, action.id)?.code || "") ||
-        commitOwner(s, action.id)?.code !== s.player.code ||
-        s.test.committed.includes(action.id))
-    )
-      return state;
     if (s.test.committed.includes(action.id)) {
-      // A card whose additional cost was paid cannot be taken back.
-      if (
-        s.limbo?.some(
-          (c) => c.id === action.id && (c.returnToDeck || c.locked),
-        ) ||
-        [
-          C(67),
-          "60370",
-          "60373",
-          "60371",
-          "60469",
-          "60303",
-          "60318",
-          "60418",
-          "60419",
-        ].includes(committedCard(s, action.id)?.code || "")
-      )
-        return state;
+      if (!canUncommit(s, action.id)) return state;
       s.test.committed = s.test.committed.filter((id) => id !== action.id);
       leaveLimbo(s, [action.id], false);
       return s;
     }
-    // Reckless has no icons but may be committed to its owner's own test.
-    const recklessCard =
-      (committedCard(s, action.id)?.code === "60304" &&
-        commitOwner(s, action.id)?.code === s.player.code) ||
-      // Take Heart: "You may commit Take Heart to any type of test."
-      committedCard(s, action.id)?.code === "60519";
-    if (commitValue(s, action.id) <= 0 && !recklessCard) return state;
+    const allowed = commitmentAllowed(s, action.id);
+    if (!allowed) return state;
+    if (typeof allowed === "string") {
+      s.error = allowed;
+      return s;
+    }
     const c = committedCard(s, action.id)!;
     const owner = commitOwner(s, action.id)!;
-    if (
-      owner.code !== s.player.code &&
-      s.test.committed.some((id) => commitOwner(s, id)?.code === owner.code)
-    ) {
-      s.error = "Each assisting investigator may commit at most one card.";
-      return s;
-    }
-    if (
-      card(c.code).text?.includes("Max 1 committed") &&
-      s.test.committed.some(
-        (id) =>
-          card(committedCard(s, id)?.code || "")?.name === card(c.code).name,
-      )
-    ) {
-      s.error = "Only one copy may be committed to this test.";
-      return s;
-    }
-    // Reckless: "Commit only to a skill test ... that has no other cards
-    // committed to it. Other cards cannot be committed to this skill test."
-    const reckless = s.test.committed.some(
-      (id) => committedCard(s, id)?.code === "60304",
-    );
-    if (
-      reckless ||
-      (c.code === "60304" &&
-        s.test.committed.some((id) => committedCard(s, id)?.code !== "60303"))
-    ) {
-      s.error = "Reckless must be the only card committed to this test.";
-      return s;
-    }
     s.test.committed.push(action.id);
     enterLimbo(s, action.id, owner);
     if (c.code === C(67)) {
@@ -14069,18 +14145,11 @@ function reduceCore(state: GameState, action: Action): GameState {
     return s;
   }
   if (action.type === "boost") {
-    if (
-      !s.test ||
-      s.test.stage !== "commit" ||
-      s.player.resources < 1 ||
-      !mayParticipate(s, s.player.code)
-    )
-      return state;
     const a = asset(s, action.id);
-    const amount = a ? boostAmount(s, a, s.test) : 0;
-    if (!amount) return state;
+    const boost = a && skillBoost(s, a);
+    if (!boost || !s.test) return state;
     s.test.commitClosed = true;
-    s.test.bonus += amount;
+    s.test.bonus += boost.bonus;
     const obligations = s.player.threats.includes(C(103));
     if (obligations) {
       const paused = s.test;
@@ -14088,7 +14157,7 @@ function reduceCore(state: GameState, action: Action): GameState {
       // Resume this test before any effects that were waiting for it to finish.
       front(s, eff("resumeTest", { data: { test: paused } }));
     }
-    spend(s, boostCost(a!.code));
+    spend(s, boost.cost);
     if (obligations) drain(s);
     return s;
   }

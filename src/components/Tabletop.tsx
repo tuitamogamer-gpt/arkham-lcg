@@ -9,7 +9,9 @@ import {
   HandFist,
   Heart,
   LinkSimple,
+  List,
   MagnifyingGlass,
+  MapTrifold,
   MapPin,
   Skull,
   Stack,
@@ -28,6 +30,8 @@ import {
 } from "../game/data";
 import {
   availableConnections,
+  canAct,
+  groupClues,
   health,
   party,
   partySize,
@@ -37,6 +41,7 @@ import {
   totalDoom,
 } from "../game/engine";
 import type { GameState } from "../game/types";
+import { campusRoute } from "../game/turnGuide";
 import { usesKind } from "../game/cards";
 import {
   SPREADING_FLAMES as SCENARIO,
@@ -47,6 +52,7 @@ import {
   INVESTIGATION_ABILITIES,
   investigationAbilityStatus,
 } from "./InvestigationAbility";
+import "./campus.css";
 
 const nativeArt: Record<string, string> = scans;
 
@@ -134,11 +140,13 @@ export function ScenarioTray({
   objective: string;
   inspect: (code: string) => void;
 }) {
-  const clues = party(s)
-    .filter((p) => p.status === "active")
-    .reduce((n, p) => n + p.clues, 0);
   const rule = SCENARIO.actClueCost[s.act];
+  // Only investigators present at the library can contribute in Act III.
+  const clues = groupClues(s);
+  const eligible = rule?.at ? groupClues(s, rule.at) : clues;
   const target = rule ? rule.perInvestigator * partySize(s) : null;
+  const doom = totalDoom(s);
+  const limit = agendaDoomLimit(s.agenda);
   return (
     <section
       className="story-track scenario-tray"
@@ -162,28 +170,30 @@ export function ScenarioTray({
             <TableCard code={String(12105 + s.agenda)} />
           </button>
         </HoverPreview>
-        <div className="story-progress doom-progress">
+        <div
+          className={`story-progress doom-progress ${doom >= limit - 1 ? "doom-alert" : ""}`}
+        >
           <TableToken
             kind="doom"
             motionTarget="doom"
-            value={totalDoom(s)}
-            label={`${totalDoom(s)} doom in play; ${s.doom} on the agenda`}
+            value={doom}
+            label={`${doom} doom in play; ${s.doom} on the agenda`}
           />
           <span className="story-progress-copy">
             <strong>
-              {totalDoom(s)} / {agendaDoomLimit(s.agenda)}
+              {doom} / {limit}
             </strong>{" "}
             <small>doom</small>
           </span>
           <div className="doom-pips" aria-hidden="true">
-            {Array.from({ length: agendaDoomLimit(s.agenda) }, (_, i) => (
-              <i key={i} className={i < totalDoom(s) ? "filled" : ""} />
+            {Array.from({ length: limit }, (_, i) => (
+              <i key={i} className={i < doom ? "filled" : ""} />
             ))}
           </div>
         </div>
-        {totalDoom(s) > s.doom && (
+        {doom > s.doom && (
           <p className="doom-source-note">
-            {s.doom} on agenda · {totalDoom(s) - s.doom} on player cards
+            {s.doom} on agenda · {doom - s.doom} on player cards
           </p>
         )}
       </div>
@@ -211,22 +221,28 @@ export function ScenarioTray({
           />
           <span className="story-progress-copy">
             <strong>
-              {clues}
+              {eligible}
               {target !== null ? ` / ${target}` : ""}
             </strong>{" "}
-            <small>group clues</small>
+            <small>{rule?.at ? "at Orne Library" : "group clues"}</small>
           </span>
           {target !== null && (
             <div
               className="clue-meter"
               role="meter"
-              aria-label="Group clues toward the objective"
-              aria-valuenow={Math.min(clues, target)}
+              aria-label={
+                rule.at
+                  ? "Group clues at Orne Library"
+                  : "Group clues toward the objective"
+              }
+              aria-valuenow={Math.min(eligible, target)}
               aria-valuemin={0}
               aria-valuemax={target}
             >
               <span
-                style={{ width: `${Math.min(100, (clues / target) * 100)}%` }}
+                style={{
+                  width: `${Math.min(100, (eligible / target) * 100)}%`,
+                }}
               />
             </div>
           )}
@@ -248,17 +264,23 @@ export function LocationTable({
   move: (code: string) => void;
 }) {
   const [narrow, setNarrow] = useState(
-    () => window.matchMedia("(max-width: 760px)").matches,
+    () => window.matchMedia("(max-width: 960px)").matches,
   );
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 760px)");
+    const query = window.matchMedia("(max-width: 960px)");
     const update = () => setNarrow(query.matches);
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  const [view, setView] = useState<"map" | "list" | null>(null);
   const near = availableConnections(s);
   const roster = party(s);
   const active = s.locations.filter((l) => l.active);
+  const opening = active.length === 1;
+  const list = !opening && (view ?? (narrow ? "list" : "map")) === "list";
+  const free = quadMoveAvailable(s);
+  const cost = free ? "Free" : "1 action";
+  const routes = !locked ? near.filter((to) => !canAct(s, "move", to)) : [];
   const positions = SCENARIO.map[s.act <= 2 ? "early" : "late"];
   const pos = (code: string): [number, number] => {
     if (active.length === 1) return [50, 50];
@@ -269,210 +291,292 @@ export function LocationTable({
   };
   return (
     <section
-      className={`location-board act-${s.act}`}
+      className={`location-board campus act-${s.act} ${opening ? "campus-room" : list ? "campus-list" : "campus-graph"}`}
       aria-label="Location map"
     >
-      <div className="board-header">
-        <span>
-          <MapPin size={13} /> MISKATONIC UNIVERSITY
-        </span>
-        <span>
-          {active.filter((l) => l.revealed).length} / {active.length} explored
-        </span>
-      </div>
+      <header className="campus-header">
+        <MapPin size={16} weight="duotone" aria-hidden="true" />
+        <strong>Miskatonic University</strong>
+        {!opening && (
+          <>
+            <span className="campus-count">
+              {active.filter((l) => l.revealed).length} / {active.length}{" "}
+              explored
+            </span>
+            <div
+              className="campus-views"
+              role="group"
+              aria-label="Location view"
+            >
+              <button
+                aria-pressed={!list}
+                onClick={() => setView("map")}
+                aria-label="Map view"
+                title="Map view"
+              >
+                <MapTrifold size={16} aria-hidden="true" />
+                <span>Map</span>
+              </button>
+              <button
+                aria-pressed={list}
+                onClick={() => setView("list")}
+                aria-label="List view"
+                title="List view"
+              >
+                <List size={16} aria-hidden="true" />
+                <span>List</span>
+              </button>
+            </div>
+          </>
+        )}
+      </header>
       <div className="map-stage">
-        <svg
-          className="map-lines"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {active.flatMap((l) =>
-            (CONNECTIONS[l.code] || [])
-              .filter(
-                (code) => code > l.code && active.some((x) => x.code === code),
-              )
-              .map((code) => (
-                <line
-                  key={l.code + code}
-                  x1={pos(l.code)[0]}
-                  y1={pos(l.code)[1]}
-                  x2={pos(code)[0]}
-                  y2={pos(code)[1]}
-                />
-              )),
-          )}
-        </svg>
-        <div className="table-watermark" aria-hidden="true">
-          <StarFour weight="thin" />
-          <span>
-            MISKATONIC
-            <br />
-            UNIVERSITY
-          </span>
-          <small>ARKHAM, MASSACHUSETTS</small>
-        </div>
+        {!opening && !list && (
+          <svg
+            className="map-lines"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {active.flatMap((l) =>
+              (CONNECTIONS[l.code] || [])
+                .filter(
+                  (code) =>
+                    code > l.code && active.some((x) => x.code === code),
+                )
+                .map((code) => (
+                  <line
+                    key={l.code + code}
+                    className={
+                      l.code === s.player.location || code === s.player.location
+                        ? "nearby"
+                        : ""
+                    }
+                    x1={pos(l.code)[0]}
+                    y1={pos(l.code)[1]}
+                    x2={pos(code)[0]}
+                    y2={pos(code)[1]}
+                  />
+                )),
+            )}
+          </svg>
+        )}
         {active.map((l) => {
           const here = roster.filter(
             (p) => p.status === "active" && p.location === l.code,
           );
           const enemies = s.enemies.filter((e) => e.location === l.code);
-          const canMove = near.includes(l.code) && !locked;
+          const canMove = routes.includes(l.code);
+          const moveOnCard = canMove && !list;
+          const current = l.code === s.player.location;
+          const waypoint =
+            list && !current && !near.includes(l.code)
+              ? campusRoute(s, l.code)[0]
+              : null;
+          const place = card(l.code);
+          const shroud = Math.max(0, (place.shroud || 0) - l.reduction);
+          const moveTitle = `Move to ${place.name} · ${cost}`;
           return (
             <div
               key={l.code}
               data-motion-target={`location-${l.code}`}
-              aria-label={card(l.code).name}
-              className={`map-location ${l.code === s.player.location ? "current" : ""} ${l.revealed ? "revealed" : "unrevealed"} ${l.fire ? "burning" : ""} ${near.includes(l.code) ? "connected" : ""}`}
-              style={{ left: `${pos(l.code)[0]}%`, top: `${pos(l.code)[1]}%` }}
+              aria-label={place.name}
+              role="group"
+              className={`map-location ${current ? "current" : ""} ${l.revealed ? "revealed" : "unrevealed"} ${l.fire ? "burning" : ""} ${canMove ? "connected" : ""}`}
+              style={
+                list || opening
+                  ? undefined
+                  : { left: `${pos(l.code)[0]}%`, top: `${pos(l.code)[1]}%` }
+              }
             >
-              {l.code === s.player.location && (
+              {current && !list && !opening && (
                 <span className="you-marker">
                   <MapPin size={10} weight="fill" /> YOUR LOCATION
                 </span>
               )}
               <button
                 className="location-card physical-card"
+                data-guide-target={moveOnCard ? `move-${l.code}` : undefined}
                 onClick={() =>
-                  canMove ? move(l.code) : l.revealed && inspect(l.code)
+                  moveOnCard ? move(l.code) : l.revealed && inspect(l.code)
                 }
-                disabled={!canMove && !l.revealed}
-                aria-label={`${canMove ? "Move to" : "Inspect"} ${card(l.code).name}`}
-                title={
-                  canMove
-                    ? `Move to ${card(l.code).name} · ${quadMoveAvailable(s) ? "free" : "1 action"}`
-                    : card(l.code).name
-                }
+                disabled={!moveOnCard && !l.revealed}
+                aria-label={`${moveOnCard ? "Move to" : l.revealed ? "Inspect" : "Unexplored"} ${place.name}`}
+                title={moveOnCard ? moveTitle : place.name}
               >
                 <TableCard code={l.code} back={!l.revealed} />
+                {moveOnCard && (
+                  <span className="campus-move-tag">
+                    Move <ArrowRight size={13} />
+                  </span>
+                )}
               </button>
-              <div className="location-counters">
-                {l.revealed && (
-                  <TableToken
-                    kind="clue"
-                    value={l.clues}
-                    label={`${l.clues} clues at ${card(l.code).name}`}
-                  />
-                )}
-                {l.fire && (
-                  <span
-                    className="table-fire"
-                    title={
-                      l.extraFire
-                        ? `On fire · ${1 + l.extraFire} copies of Fire!`
-                        : "On fire"
-                    }
-                    aria-label={
-                      l.extraFire
-                        ? `On fire, ${1 + l.extraFire} copies of Fire!`
-                        : "On fire"
-                    }
-                  >
-                    <Fire size={19} weight="fill" />
-                    {!!l.extraFire && <b>×{1 + l.extraFire}</b>}
-                  </span>
-                )}
-                {l.attached?.map((x) => (
-                  <span
-                    key={x.id}
-                    className={`table-attachment ${x.exhausted ? "spent" : ""}`}
-                    data-preview-code={x.code}
-                    tabIndex={0}
-                    title={`${card(x.code).name}${x.exhausted ? " · exhausted" : ""}`}
-                    aria-label={`${card(x.code).name} attached to ${card(l.code).name}${x.exhausted ? ", exhausted" : ""}`}
-                  >
-                    {card(x.code).name.slice(0, 1)}
-                  </span>
-                ))}
-              </div>
-              <div className="location-pawns">
-                {here.map((p) => (
-                  <span
-                    key={p.code}
-                    data-preview-code={p.code}
-                    tabIndex={0}
-                    data-motion-target={`pawn-${p.code}`}
-                    className={`mini-investigator ${card(p.code).faction_code} ${p.turnEnded ? "spent" : ""}`}
-                    title={`${card(p.code).name}${p.turnEnded ? " · turn complete" : ""}`}
-                    aria-label={`${card(p.code).name} at ${card(l.code).name}`}
-                    style={{ backgroundImage: `url(${CARD_ART[p.code]})` }}
-                  >
-                    <small>
-                      {card(p.code)
-                        .name.split(" ")
-                        .map((n) => n[0])
-                        .join("")}
-                    </small>
-                  </span>
-                ))}
-              </div>
-              <div
-                className="location-enemies"
-                aria-label={`Enemies at ${card(l.code).name}`}
-              >
-                {enemies.map((enemy) => (
-                  <button
-                    key={enemy.id}
-                    className={`enemy-miniature ${enemy.exhausted ? "exhausted" : ""} ${enemy.engaged ? "engaged" : ""}`}
-                    data-motion-target={`enemy-token-${enemy.id}`}
-                    data-preview-code={enemy.code}
-                    onClick={() => inspect(enemy.code)}
-                    aria-label={`Inspect ${card(enemy.code).name} at ${card(l.code).name}`}
-                  >
-                    <img src={thumbArt(CARD_ART[enemy.code])} alt="" />
-                    <span>
-                      {enemy.exhausted
-                        ? "Z"
-                        : enemy.damage
-                          ? `−${enemy.damage}`
-                          : "!"}
+              <div className="campus-tokens">
+                <div className="location-counters">
+                  {!list && l.revealed && (
+                    <TableToken
+                      kind="clue"
+                      value={l.clues}
+                      label={`${l.clues} clues at ${card(l.code).name}`}
+                    />
+                  )}
+                  {l.fire && (
+                    <span
+                      className="table-fire"
+                      title={
+                        l.extraFire
+                          ? `On fire · ${1 + l.extraFire} copies of Fire!`
+                          : "On fire"
+                      }
+                      aria-label={
+                        l.extraFire
+                          ? `On fire, ${1 + l.extraFire} copies of Fire!`
+                          : "On fire"
+                      }
+                    >
+                      <Fire size={19} weight="fill" />
+                      {!!l.extraFire && <b>×{1 + l.extraFire}</b>}
                     </span>
-                  </button>
-                ))}
+                  )}
+                  {l.attached?.map((x) => (
+                    <span
+                      key={x.id}
+                      className={`table-attachment ${x.exhausted ? "spent" : ""}`}
+                      data-preview-code={x.code}
+                      tabIndex={0}
+                      title={`${card(x.code).name}${x.exhausted ? " · exhausted" : ""}`}
+                      aria-label={`${card(x.code).name} attached to ${card(l.code).name}${x.exhausted ? ", exhausted" : ""}`}
+                    >
+                      {card(x.code).name.slice(0, 1)}
+                    </span>
+                  ))}
+                </div>
+                <div className="location-pawns">
+                  {here.map((p) => (
+                    <span
+                      key={p.code}
+                      data-preview-code={p.code}
+                      tabIndex={0}
+                      data-motion-target={`pawn-${p.code}`}
+                      className={`mini-investigator ${card(p.code).faction_code} ${p.turnEnded ? "spent" : ""}`}
+                      title={`${card(p.code).name}${p.turnEnded ? " · turn complete" : ""}`}
+                      aria-label={`${card(p.code).name} at ${card(l.code).name}`}
+                      style={{ backgroundImage: `url(${CARD_ART[p.code]})` }}
+                    >
+                      <small>
+                        {card(p.code)
+                          .name.split(" ")
+                          .map((n) => n[0])
+                          .join("")}
+                      </small>
+                    </span>
+                  ))}
+                </div>
+                <div
+                  className="location-enemies"
+                  aria-label={`Enemies at ${card(l.code).name}`}
+                >
+                  {enemies.map((enemy) => (
+                    <button
+                      key={enemy.id}
+                      className={`enemy-miniature ${enemy.exhausted ? "exhausted" : ""} ${enemy.engaged ? "engaged" : ""}`}
+                      data-motion-target={`enemy-token-${enemy.id}`}
+                      data-preview-code={enemy.code}
+                      onClick={() => inspect(enemy.code)}
+                      aria-label={`Inspect ${card(enemy.code).name} at ${card(l.code).name}`}
+                    >
+                      <img src={thumbArt(CARD_ART[enemy.code])} alt="" />
+                      <span>
+                        {enemy.exhausted
+                          ? "Z"
+                          : enemy.damage
+                            ? `−${enemy.damage}`
+                            : "!"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="location-caption">
-                <h3>{card(l.code).name}</h3>
-                {l.revealed && (
-                  <button
-                    className="location-inspect"
-                    onClick={() => inspect(l.code)}
-                    title={`Read ${card(l.code).name}`}
-                    aria-label={`Read ${card(l.code).name}`}
-                  >
-                    <Eye size={12} />
-                  </button>
+              <div className="campus-info">
+                {opening && <span className="campus-here">Your location</span>}
+                <div className="location-caption">
+                  <h3>{place.name}</h3>
+                  {l.revealed && (
+                    <button
+                      className="location-inspect"
+                      onClick={() => inspect(l.code)}
+                      title={`Read ${place.name}`}
+                      aria-label={`Read ${place.name}`}
+                    >
+                      <Eye size={15} />
+                      {opening && "Read card"}
+                    </button>
+                  )}
+                </div>
+                {opening && l.revealed && place.flavor && (
+                  <p className="campus-flavor">{plain(place.flavor)}</p>
                 )}
+                <div className="location-meta">
+                  <span>{l.revealed ? `Shroud ${shroud}` : "Unexplored"}</span>
+                  {(opening || list) && l.revealed && (
+                    <span>
+                      {l.clues} {l.clues === 1 ? "clue" : "clues"}
+                    </span>
+                  )}
+                  {enemies.length > 0 && (
+                    <span className="map-enemy-count">
+                      <Skull size={11} />
+                      {enemies.length}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="location-meta">
-                <span>
-                  {l.revealed
-                    ? `Shroud ${Math.max(0, (card(l.code).shroud || 0) - l.reduction)}`
-                    : "Unexplored"}
-                </span>
-                {enemies.length > 0 && (
-                  <span className="map-enemy-count">
-                    <Skull size={11} />
-                    {enemies.length}
-                  </span>
-                )}
-                {canMove && (
-                  <span className="move-hint">
-                    Move <ArrowRight size={10} />
-                  </span>
-                )}
-              </div>
+              {list && (
+                <div className="campus-route">
+                  {canMove ? (
+                    <button
+                      data-guide-target={`move-${l.code}`}
+                      onClick={() => move(l.code)}
+                      aria-label={`Move to ${place.name}`}
+                      title={moveTitle}
+                    >
+                      <span>
+                        Move <ArrowRight size={13} />
+                      </span>
+                      <small>{cost}</small>
+                    </button>
+                  ) : current ? (
+                    <strong>
+                      <MapPin size={13} weight="fill" />
+                      Here
+                    </strong>
+                  ) : waypoint ? (
+                    <>Via {card(waypoint).name}</>
+                  ) : (
+                    "Connected"
+                  )}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
-      <div className="board-legend">
-        <span>
-          <i /> Connected location
-        </span>
-        <span>
-          Click to move · <Eye size={12} /> to read
-        </span>
-      </div>
+      {!opening && !list && (
+        <div className="campus-legend">
+          <span>
+            {routes.length ? (
+              <>
+                <ArrowRight size={14} /> Move · {cost}
+              </>
+            ) : (
+              "Connected locations"
+            )}
+          </span>
+          <span>
+            <Eye size={15} /> Read card
+          </span>
+        </div>
+      )}
     </section>
   );
 }

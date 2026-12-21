@@ -7,6 +7,7 @@ import {
 } from "./progression";
 import { SPREADING_FLAMES } from "./scenario";
 import { recordDiscoveries } from "./knowledge";
+import { validDailyDate } from "./daily";
 // Legacy single-slot key from the first builds; migrated into a slot on load.
 export const SAVE_KEY = "arkham-chronicle:spreading-flames:v1";
 const INDEX_KEY = "arkham-chronicle:saves";
@@ -15,6 +16,7 @@ const SLOT_PREFIX = "arkham-chronicle:save:";
 const slotKey = (id: string) => `${SLOT_PREFIX}${id}`;
 export const MAX_SLOTS = 12;
 export interface SaveSummary {
+  dailyDate?: string;
   id: string;
   updatedAt: string;
   round: number;
@@ -32,6 +34,7 @@ export interface SaveSnapshot {
   legacyRevision?: string;
 }
 export interface ResultRecord {
+  dailyDate?: string;
   id: string;
   finishedAt: string;
   party: string[];
@@ -329,6 +332,7 @@ export function validSave(x: unknown): x is GameState {
     if (
       !integer(s.round, 1, 999) ||
       !integer(s.seed, 1, 4294967295) ||
+      !validDailyDate(s.dailyDate) ||
       !integer(s.nextId, 1) ||
       !integer(s.act, 1, 4) ||
       !integer(s.agenda, 1, 4) ||
@@ -580,6 +584,20 @@ export function decodeSave(value: unknown): GameState | null {
       (pending.length > 0 || x.queue.some((e) => e.kind === "endTest"))
     )
       x.testInProgress = true;
+    // Older saves could retain the test marker when Called by the Mists
+    // defeated the last queued performer. Only repair a fully idle table.
+    if (
+      x.testInProgress &&
+      x.status === "playing" &&
+      !x.test &&
+      !x.window &&
+      !x.event &&
+      !x.decision &&
+      !x.queue.length &&
+      !x.queuedTests?.length &&
+      !x.limbo?.length
+    )
+      x.testInProgress = false;
     // Pre-window v3 saves have no enclosing resolution marker. Restore that
     // boundary around an already drawn encounter/event, so an empty deck is
     // not shuffled before its pending revelation or test completes.
@@ -603,6 +621,7 @@ export function decodeSave(value: unknown): GameState | null {
 function validSummary(x: unknown): x is SaveSummary {
   return (
     record(x) &&
+    validDailyDate(x.dailyDate) &&
     identifier(x.id) &&
     typeof x.updatedAt === "string" &&
     Number.isFinite(Date.parse(x.updatedAt)) &&
@@ -681,6 +700,7 @@ function writeIndex(index: { active: string | null; slots: SaveSummary[] }) {
 }
 export function summarize(s: GameState): SaveSummary {
   return {
+    ...(s.dailyDate && { dailyDate: s.dailyDate }),
     id: s.id,
     updatedAt: new Date().toISOString(),
     round: s.round,
@@ -829,6 +849,7 @@ export function readRecord(): ResultRecord[] {
             ["easy", "standard", "hard", "expert"].includes(
               String(v.difficulty),
             ) &&
+            validDailyDate(v.dailyDate) &&
             typeof v.result === "string" &&
             integer(v.rounds, 1, 999) &&
             integer(v.xp),
@@ -844,6 +865,7 @@ export function recordResult(s: GameState) {
   const entries = readRecord();
   if (entries.some((v) => v.id === s.id)) return;
   entries.push({
+    ...(s.dailyDate && { dailyDate: s.dailyDate }),
     id: s.id,
     finishedAt: new Date().toISOString(),
     party: [...s.partyOrder],

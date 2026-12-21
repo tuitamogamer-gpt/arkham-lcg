@@ -31,8 +31,26 @@ await page.addInitScript(() => {
     return original.call(this, frames, options);
   };
 });
+// React can render a checkpoint before its Web Locks save has finished.
+// Read the current slot after that write, including on a migrated fixture.
 const save = () =>
-  page.evaluate((key) => JSON.parse(localStorage.getItem(key) || localStorage.getItem("arkham-chronicle:save:" + (JSON.parse(localStorage.getItem("arkham-chronicle:saves") || "{}").active || ""))), key);
+  page.evaluate(async (key) => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    const read = () => {
+      const active = JSON.parse(
+        localStorage.getItem("arkham-chronicle:saves") || "{}",
+      ).active;
+      return JSON.parse(
+        localStorage.getItem("arkham-chronicle:save:" + active) ||
+          localStorage.getItem(key),
+      );
+    };
+    return navigator.locks
+      ? navigator.locks.request("arkham-chronicle:save-mutations", read)
+      : read();
+  }, key);
 const summary = () =>
   page.evaluate(() => JSON.parse(window.render_game_to_text()));
 const shot = async (name) => {
@@ -44,8 +62,13 @@ const shot = async (name) => {
 };
 async function load(s) {
   await page.goto(base);
+  // Use a fresh slot for each fixture. Reusing an ID restores the previous
+  // modern slot instead of the legacy payload supplied by this test.
   await page.evaluate(
-    ({ s, key }) => localStorage.setItem(key, JSON.stringify(s)),
+    ({ s, key }) => {
+      localStorage.removeItem("arkham-chronicle:save:" + s.id);
+      localStorage.setItem(key, JSON.stringify(s));
+    },
     { s, key },
   );
   await page.reload();
@@ -129,12 +152,27 @@ try {
   await page
     .getByRole("button", { name: "Enter Miskatonic University" })
     .click();
+  await page.locator(".intro-campaign").waitFor();
+  await page.waitForFunction(() =>
+    localStorage.getItem("arkham-chronicle:saves"),
+  );
   assert.equal((await save()).introduction, "campaign");
   assert.equal(await page.locator(".mulligan-hand").count(), 0);
   await shot("02-campaign-prologue");
   await page
     .getByRole("button", { name: "Continue to scenario intro" })
     .dblclick();
+  // The DOM changes before Web Locks completes the asynchronous autosave.
+  await page.locator(".intro-scenario").waitFor();
+  await page.waitForFunction(() => {
+    const id = JSON.parse(
+      localStorage.getItem("arkham-chronicle:saves"),
+    ).active;
+    return (
+      JSON.parse(localStorage.getItem("arkham-chronicle:save:" + id))
+        ?.introduction === "scenario"
+    );
+  });
   assert.equal(
     (await save()).introduction,
     "scenario",

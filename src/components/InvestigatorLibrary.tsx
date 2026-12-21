@@ -150,6 +150,7 @@ export function InvestigatorLibrary({
   const [availability, setAvailability] = useState(
     compact ? "playable" : "all",
   );
+  const [selection, setSelection] = useState<string | null>(null);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -199,7 +200,8 @@ export function InvestigatorLibrary({
       )
     );
   });
-  const opened = openCode ? card(openCode) : undefined;
+  const activeCode = openCode ?? (compact ? selection : null);
+  const opened = activeCode ? card(activeCode) : undefined;
   const clearFilters = () => {
     setQuery("");
     setFaction("all");
@@ -211,7 +213,10 @@ export function InvestigatorLibrary({
       <InvestigatorDeck
         investigator={opened}
         inspect={inspect}
-        onClose={() => setOpenCode(null)}
+        onClose={() => {
+          setOpenCode(null);
+          setSelection(null);
+        }}
         onStart={onStart}
         onExpandedPlay={onExpandedPlay}
       />
@@ -246,7 +251,9 @@ export function InvestigatorLibrary({
           <MagnifyingGlass size={18} aria-hidden="true" />
           <input
             aria-label="Search investigators and sets"
-            placeholder="Investigator, set, or card number…"
+            placeholder={
+              compact ? "Search…" : "Investigator, set, or card number…"
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -316,6 +323,7 @@ export function InvestigatorLibrary({
             !selected && selectedInvestigators.length >= maxSelected;
           return (
             <article
+              data-playable={canPlay}
               className={`library-file ${investigator.faction_code} ${openCode === investigator.code ? "open" : ""}`}
               key={investigator.code}
             >
@@ -332,9 +340,13 @@ export function InvestigatorLibrary({
                 }
                 disabled={!!onToggleInvestigator && canPlay && atLimit}
                 onClick={() => {
-                  if (onToggleInvestigator && canPlay)
+                  if (onToggleInvestigator && canPlay) {
                     onToggleInvestigator(investigator.code);
-                  setOpenCode(investigator.code);
+                    setSelection(investigator.code);
+                    setOpenCode(null);
+                  } else {
+                    setOpenCode(investigator.code);
+                  }
                 }}
               >
                 <InvestigatorArt investigator={investigator} />
@@ -379,14 +391,26 @@ export function InvestigatorLibrary({
               </button>
               <button
                 className="library-deck-link"
+                aria-label={
+                  compact
+                    ? `Deck and source for ${investigator.name}`
+                    : undefined
+                }
                 aria-expanded={openCode === investigator.code}
-                onClick={() =>
+                onClick={() => {
+                  setSelection(null);
                   setOpenCode(
                     openCode === investigator.code ? null : investigator.code,
-                  )
-                }
+                  );
+                }}
               >
-                <span>{deckSummary(investigator)}</span>
+                <span>
+                  {compact
+                    ? openCode === investigator.code
+                      ? "Close details"
+                      : "Deck & source"
+                    : deckSummary(investigator)}
+                </span>
                 <FileText size={16} aria-hidden="true" />
               </button>
             </article>
@@ -403,14 +427,16 @@ export function InvestigatorLibrary({
         </div>
       )}
       {compact && details}
-      <p className="library-scope-note">
-        Public investigator printings are available to browse. The built-in
-        table supports the five 2026 core investigators, Tommy Muldoon, Carolyn
-        Fern, André Patel, Marie Lambeau, Miguel de la Cruz, Nathaniel Cho,
-        Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella Clark in
-        Spreading Flames. Other investigators are available for browsing and
-        deck reference.
-      </p>
+      {!compact && (
+        <p className="library-scope-note">
+          Public investigator printings are available to browse. The built-in
+          table supports the five 2026 core investigators, Tommy Muldoon,
+          Carolyn Fern, André Patel, Marie Lambeau, Miguel de la Cruz, Nathaniel
+          Cho, Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella
+          Clark in Spreading Flames. Other investigators are available for
+          browsing and deck reference.
+        </p>
+      )}
     </section>
   );
 }

@@ -172,9 +172,14 @@ export function CardPreviewLayer({
         open = true;
       }, delay);
     }
+    // A dialog opening under a stationary pointer must not cover itself with a card.
     function enter(e: PointerEvent) {
-      if (e.pointerType === "touch" || touchLayout) return;
+      if (e.pointerType === "touch" || touchLayout || e.buttons) return;
       if (tooltip.current?.contains(e.target as Node)) {
+        clearTimeout(hideTimer);
+        return;
+      }
+      if (anchor?.contains(e.target as Node)) {
         clearTimeout(hideTimer);
         return;
       }
@@ -190,7 +195,7 @@ export function CardPreviewLayer({
       const next = e.relatedTarget as Node | null;
       if (anchor?.contains(next) || tooltip.current?.contains(next)) return;
       if (tooltip.current?.contains(document.activeElement)) return;
-      clearTimeout(timer);
+      if (!open) return close();
       clearTimeout(hideTimer);
       hideTimer = setTimeout(close, 160);
     }
@@ -277,7 +282,7 @@ export function CardPreviewLayer({
       attributes: true,
       attributeFilter: ["inert"],
     });
-    document.addEventListener("pointerover", enter);
+    document.addEventListener("pointermove", enter);
     document.addEventListener("pointerout", leave);
     document.addEventListener("focusin", focus);
     document.addEventListener("focusout", blur);
@@ -288,7 +293,7 @@ export function CardPreviewLayer({
     return () => {
       close();
       observer.disconnect();
-      document.removeEventListener("pointerover", enter);
+      document.removeEventListener("pointermove", enter);
       document.removeEventListener("pointerout", leave);
       document.removeEventListener("focusin", focus);
       document.removeEventListener("focusout", blur);

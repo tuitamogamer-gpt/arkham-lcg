@@ -27,7 +27,14 @@ test("native build rejects invalid disk reserves", () => {
     assert.throws(() => createBuildSpaceGuard(["/project"], value), /reserve from 1 through 32/);
 });
 
-test("low space terminates a running native command that ignores SIGTERM", { timeout: 10000 }, async () => {
+// These integration checks send signals to a detached POSIX process group
+// using a negative PID. Windows cannot signal that group or clean it up.
+const processGroupTest = {
+  timeout: 10000,
+  skip: process.platform === "win32" && "Requires POSIX process-group signals",
+};
+
+test("low space terminates a running native command that ignores SIGTERM", processGroupTest, async () => {
   const directory = await mkdtemp(join(tmpdir(), "chronicle-build-space-"));
   const ready = join(directory, "ready");
   let childPid: number | undefined;
@@ -62,7 +69,7 @@ test("low space terminates a running native command that ignores SIGTERM", { tim
   }
 });
 
-test("low space still kills compiler descendants after their parent exits", { timeout: 10000 }, async () => {
+test("low space still kills compiler descendants after their parent exits", processGroupTest, async () => {
   const directory = await mkdtemp(join(tmpdir(), "chronicle-build-descendant-"));
   const ready = join(directory, "ready");
   let descendantPid: number | undefined;
@@ -105,7 +112,7 @@ test("low space still kills compiler descendants after their parent exits", { ti
   }
 });
 
-test("interrupting the native build forwards cancellation and removes its signal handlers", { timeout: 10000 }, async () => {
+test("interrupting the native build forwards cancellation and removes its signal handlers", processGroupTest, async () => {
   const before = process.listenerCount("SIGTERM");
   let childPid: number | undefined;
   try {

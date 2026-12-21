@@ -10,6 +10,7 @@ import {
 import { applyUpdate, getUpdateAvailable, subscribeUpdate } from "./pwa";
 import {
   ArrowRight,
+  CornersOut,
   ArrowUpRight,
   BookOpenText,
   CheckCircle,
@@ -55,7 +56,7 @@ import {
   tutorialPending,
 } from "./components/Tutorial";
 import { InvestigatorLibrary } from "./components/InvestigatorLibrary";
-import { ClassTeamPicker } from "./components/ClassTeamPicker";
+import { CaseSetup } from "./components/CaseSetup";
 // The collection browser and optional native tools are only needed on their own
 // pages, so they load as separate chunks and keep the game shell small.
 const Archive = lazy(() =>
@@ -75,18 +76,14 @@ const ExpandedPlay = localRulesEnabled
     )
   : null;
 import { catalog } from "./game/catalog";
-import {
-  Button,
-  CardDetail,
-  Modal,
-  Sigil,
-  topDialog,
-} from "./components/Common";
+import { Button, CardDetail, Modal, topDialog } from "./components/Common";
 import { PageBoundary } from "./components/PageBoundary";
 import "./app-refinements.css";
-import { ChaosBagPreview } from "./components/ChaosBagPreview";
+
 import { CardPreviewLayer } from "./components/Previews";
 import { InvestigationAbility } from "./components/InvestigationAbility";
+import { DailyBriefing } from "./components/DailyCase";
+import { dailyCase, type DailyCase } from "./game/daily";
 import { Home } from "./components/Home";
 import { Game } from "./components/Game";
 import { EventController, EventJournal } from "./components/Events";
@@ -137,7 +134,8 @@ function Guide({ onExpanded }: { onExpanded: () => void }) {
       <div className="eyebrow">A field guide to the unknown</div>
       <h1>Every clue is a way forward.</h1>
       <p className="page-subtitle">
-        The essentials for your first investigation.
+        For your first case, choose First game in setup to start with Joe
+        Diamond, Easy difficulty and Smart tempo.
       </p>
       <div className="guide-grid">
         {[
@@ -149,7 +147,7 @@ function Guide({ onExpanded }: { onExpanded: () => void }) {
           [
             "02",
             "Investigate. Follow the story.",
-            "Use intellect to test against your location’s shroud. Succeed to discover a clue. Acts explain your objective; in Spreading Flames, the first act requires 2 clues per investigator, paid as a group at the end of the round.",
+            "Match or beat the shroud of your location with your intellect to find a clue. In the first act, collect two clues per investigator by the end of the round. Open Turn guide for a hint. It highlights the relevant control without spending an action.",
           ],
           [
             "03",
@@ -182,17 +180,12 @@ function Guide({ onExpanded }: { onExpanded: () => void }) {
       <section className="coverage-note">
         <CheckCircle size={21} />
         <div>
-          <h3>Your first case — and what comes next</h3>
+          <h3>Your party and daily cases</h3>
           <p>
-            Spreading Flames with 1–3 investigators, all controlled by you.
-            Choose from Joe Diamond, Daniela Reyes, Trish Scarborough, Dexter
-            Drake and Isabelle Barnes with their official 2026 starter decks,
-            and Tommy Muldoon, Carolyn Fern, André Patel, Marie Lambeau, Miguel
-            de la Cruz, Nathaniel Cho, Harvey Walters, Winifred Habbamock,
-            Jacqueline Fine and Stella Clark with their released investigator
-            decks. Each investigator has a separate hand, deck, resources,
-            clues, health, sanity, and three-action turn. Trish also has her
-            extra evade action, and Miguel his extra action to play an event.
+            You control one to three of the 15 playable investigators. Each
+            investigator has a separate hand, deck, resources, clues, health,
+            sanity, and three-action turn. Trish also has her extra evade
+            action, and Miguel his extra action to play an event.
           </p>
           <p>
             Finish an investigator’s turn before changing seats. You may choose
@@ -200,6 +193,12 @@ function Guide({ onExpanded }: { onExpanded: () => void }) {
             the same location, teammates can each commit one card to your test.
             The shared scenario scales with the original party size, even after
             an investigator is eliminated.
+          </p>
+          <p>
+            Press M for the map, A for actions, or H for your hand. For a solo
+            challenge, choose Daily case. Everyone starts with the same
+            investigator and shuffle for that UTC date. You can resume a
+            previous attempt or replay in a new slot.
           </p>
           <p>
             Expansions & campaigns lets you explore the imported collection.
@@ -323,6 +322,7 @@ export default function App() {
   const [inspect, setInspect] = useState<string | null>(null);
   const [inspectCatalog, setInspectCatalog] = useState(false);
   const [inspectAssetId, setInspectAssetId] = useState<string | null>(null);
+  const [daily, setDaily] = useState<DailyCase | null>(null);
   const [setup, setSetup] = useState(false);
   const [selectedInvestigators, setSelectedInvestigators] = useState<string[]>([
     "12004",
@@ -444,6 +444,14 @@ export default function App() {
       });
     window.advanceTime = async () => {};
   }, [game, page]);
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setNotice("Fullscreen is unavailable in this browser.");
+    }
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -457,18 +465,12 @@ export default function App() {
           "input, textarea, select, [contenteditable=true]",
         )
       ) {
-        if (document.fullscreenElement) void document.exitFullscreen();
-        else
-          void document.documentElement
-            .requestFullscreen()
-            .catch(() =>
-              setNotice("Fullscreen is unavailable in this browser."),
-            );
+        void toggleFullscreen();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [toggleFullscreen]);
   const toggleSound = () => {
     const next = !ambience;
     setAmbience(next);
@@ -572,7 +574,7 @@ export default function App() {
         );
       }
     });
-  const start = () =>
+  const start = (challenge?: DailyCase) =>
     transition(async () => {
       if (!(await preserveBeforeSwitch())) return;
       if (listSaves().length >= MAX_SLOTS) {
@@ -584,10 +586,11 @@ export default function App() {
       undoStack.current = [];
       setUndoDepth(0);
       const next = createGame(
-        difficulty,
-        crypto.getRandomValues(new Uint32Array(1))[0] || 1,
-        selectedInvestigators,
+        challenge?.difficulty ?? difficulty,
+        challenge?.seed ?? (crypto.getRandomValues(new Uint32Array(1))[0] || 1),
+        challenge ? [challenge.investigator] : selectedInvestigators,
       );
+      if (challenge) next.dailyDate = challenge.date;
       // The shuffle seed is not an investigation identity across devices.
       next.id = crypto.randomUUID();
       commitGame(next);
@@ -639,7 +642,7 @@ export default function App() {
   ];
   return (
     <div
-      className={`app ${page === "game" || (page === "expanded" && companionTableOpen) ? "in-game" : ""}`}
+      className={`app ${page === "game" || (page === "expanded" && companionTableOpen) ? "in-game" : "browsing"}`}
     >
       <a
         className="skip-navigation"
@@ -658,7 +661,7 @@ export default function App() {
           onClick={() => navigate("home")}
           aria-label="Arkham Chronicle home"
         >
-          <Sigil />
+          <img src="/compass.svg" alt="" className="sigil" />
           <span>
             ARKHAM<small>CHRONICLE</small>
           </span>
@@ -671,6 +674,7 @@ export default function App() {
             <button
               className={page === id ? "active" : ""}
               key={id}
+              title={label}
               aria-label={label}
               aria-current={page === id ? "page" : undefined}
               onClick={() => navigate(id)}
@@ -689,6 +693,7 @@ export default function App() {
               className={
                 page === "game" ? "active continue-nav" : "continue-nav"
               }
+              title="Current investigation"
               aria-label="Current investigation"
               aria-current={page === "game" ? "page" : undefined}
               onClick={() => navigate("game")}
@@ -712,6 +717,7 @@ export default function App() {
           </div>
           <button
             className="sidebar-control"
+            title={ambience ? "Mute ambience" : "Play ambience"}
             aria-label="Toggle ambient sound"
             aria-pressed={ambience}
             onClick={toggleSound}
@@ -738,6 +744,16 @@ export default function App() {
             <span>Settings & saves</span>
             {updateAvailable && <i className="update-dot" aria-hidden="true" />}
           </button>
+          {document.fullscreenEnabled && (
+            <button
+              className="sidebar-control screen-control"
+              aria-label="Toggle fullscreen"
+              title="Toggle fullscreen (F)"
+              onClick={toggleFullscreen}
+            >
+              <CornersOut size={21} />
+            </button>
+          )}
           <div className="sidebar-foot">
             THE UNKNOWN AWAITS <span>✧</span>
           </div>
@@ -745,6 +761,14 @@ export default function App() {
       </aside>
       <div className="app-main">
         <header className="topbar">
+          <button
+            className="mobile-wordmark"
+            aria-label="Arkham Chronicle home"
+            onClick={() => navigate("home")}
+          >
+            <img width="31" height="31" src="/compass.svg" alt="" />
+            Arkham Chronicle
+          </button>
           <div className="breadcrumbs">
             <House size={15} weight="light" />
             <span>/</span>
@@ -806,6 +830,11 @@ export default function App() {
           )}
           {page === "home" && (
             <Home
+              motion={motion}
+              obscured={
+                setup || !!daily || !!inspect || settings || scenario !== null
+              }
+              onDaily={() => setDaily(dailyCase())}
               game={game}
               onStart={onStart}
               onChooseInvestigator={(code) => {
@@ -940,170 +969,38 @@ export default function App() {
       {page === "game" && game && historyOpen && (
         <EventJournal game={game} onClose={() => setHistoryOpen(false)} />
       )}
+      {daily && (
+        <DailyBriefing
+          day={daily}
+          previous={saves.find((slot) => slot.dailyDate === daily.date)}
+          onClose={() => setDaily(null)}
+          onBegin={() => {
+            setDaily(null);
+            void start(daily);
+          }}
+          onOpen={(id) => {
+            setDaily(null);
+            if (game?.id === id) navigate("game");
+            else void openSave(id);
+          }}
+        />
+      )}
       {setup && (
-        <Modal
-          title="Begin your investigation"
+        <CaseSetup
+          {...{
+            game,
+            selectedInvestigators,
+            setSelectedInvestigators,
+            difficulty,
+            setDifficulty,
+            tempo,
+            setTempo,
+            saveFailed,
+          }}
+          inspect={setInspect}
+          start={() => void start()}
           onClose={() => setSetup(false)}
-          wide
-        >
-          <div className="setup-modal">
-            <div className="setup-art">
-              <span>
-                CASE FILE
-                <br />
-                <b>001</b>
-              </span>
-            </div>
-            <div className="setup-content">
-              <div className="eyebrow">Brethren of Ash / Scenario I</div>
-              <h2>Spreading Flames</h2>
-              <p>
-                A friend has gone missing from their dormitory. Their room is
-                empty, and a strange quiet has fallen over Miskatonic
-                University.
-              </p>
-              <p className="party-setup-help">
-                Play the complete first scenario here with ready-made starter
-                decks. Later chapters are not yet playable in this browser
-                campaign. Your progress stays on this device; export a save to
-                keep a backup or move to another device.
-              </p>
-              <div className="party-setup-heading">
-                <span className="eyebrow">Assemble your investigators</span>
-                <span>{selectedInvestigators.length} / 3 selected</span>
-              </div>
-              <p className="party-setup-help">
-                Control every investigator yourself. Choose one for true solo,
-                or two or three for a shared hot-seat investigation.
-              </p>
-              <ClassTeamPicker
-                party={selectedInvestigators}
-                onChoose={setSelectedInvestigators}
-              />
-              <InvestigatorLibrary
-                compact
-                selectedInvestigators={selectedInvestigators}
-                maxSelected={3}
-                inspect={setInspect}
-                onToggleInvestigator={(code) =>
-                  setSelectedInvestigators((current) =>
-                    current.includes(code)
-                      ? current.length > 1
-                        ? current.filter((c) => c !== code)
-                        : current
-                      : current.length < 3
-                        ? [...current, code]
-                        : current,
-                  )
-                }
-              />
-              {selectedInvestigators.length > 1 && (
-                <label className="lead-picker">
-                  Lead investigator{" "}
-                  <select
-                    aria-label="Lead investigator"
-                    value={selectedInvestigators[0]}
-                    onChange={(e) =>
-                      setSelectedInvestigators((list) => [
-                        e.target.value,
-                        ...list.filter((c) => c !== e.target.value),
-                      ])
-                    }
-                  >
-                    {selectedInvestigators.map((c) => (
-                      <option value={c} key={c}>
-                        {card(c).name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div className="difficulty-label" id="difficulty-label">
-                Choose your difficulty
-              </div>
-              <div
-                className="difficulty-options"
-                role="group"
-                aria-labelledby="difficulty-label"
-              >
-                {(["easy", "standard", "hard", "expert"] as Difficulty[]).map(
-                  (d) => (
-                    <button
-                      key={d}
-                      className={d === difficulty ? "selected" : ""}
-                      aria-pressed={d === difficulty}
-                      onClick={() => setDifficulty(d)}
-                    >
-                      {d}
-                    </button>
-                  ),
-                )}
-              </div>
-              <p className="difficulty-description">
-                {
-                  {
-                    easy: "For the story. A more forgiving chaos bag.",
-                    standard: "A fair challenge. Arkham rarely plays fair.",
-                    hard: "For experienced investigators. The odds turn against you.",
-                    expert: "For those who know what waits in the darkness.",
-                  }[difficulty]
-                }
-              </p>
-              <div className="difficulty-label" id="tempo-label">
-                Choose your tempo
-              </div>
-              <div
-                className="difficulty-options tempo-options"
-                role="group"
-                aria-labelledby="tempo-label"
-              >
-                {(["detailed", "smart", "fast"] as Tempo[]).map((t) => (
-                  <button
-                    key={t}
-                    className={t === tempo ? "selected" : ""}
-                    aria-pressed={t === tempo}
-                    onClick={() => setTempo(t)}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-              <p className="difficulty-description">
-                {
-                  {
-                    detailed:
-                      "Pause on every event. Best while learning the rules.",
-                    smart:
-                      "Pause on important events only: attacks, encounters, injuries and story. Recommended.",
-                    fast: "Pause on story and attacks only. For experienced investigators.",
-                  }[tempo]
-                }
-              </p>
-              <ChaosBagPreview
-                difficulty={difficulty}
-                investigators={selectedInvestigators}
-              />
-              {game && (
-                <p className="replace-note">
-                  {saveFailed
-                    ? "Save your latest changes before starting another investigation. You can also export a backup."
-                    : "Your current investigation stays in its own slot and can be reopened from Settings & saves."}{" "}
-                  <button onClick={() => exportSave(game)}>
-                    Export current save
-                  </button>
-                </p>
-              )}
-              <Button onClick={start} className="full" arrow>
-                Enter Miskatonic University
-              </Button>
-              <span className="setup-footnote">
-                {selectedInvestigators.length} investigator
-                {selectedInvestigators.length === 1 ? "" : "s"} · One controller
-                · Autosave enabled
-              </span>
-            </div>
-          </div>
-        </Modal>
+        />
       )}
       {scenario !== null && (
         <Modal title="Sealed chapter" onClose={() => setScenario(null)}>
@@ -1349,6 +1246,7 @@ export default function App() {
                         {v.party.map((c) => card(c).name).join(" · ")}
                       </strong>
                       <small>
+                        {v.dailyDate && `Daily · ${v.dailyDate} · `}
                         {v.status === "resolution"
                           ? `Case closed · ${resultLabel(v.result)}`
                           : v.status === "mulligan"

@@ -204,6 +204,8 @@ await clickAndAcknowledge(
 );
 // Show later map with three separate locations, to inspect readability and pawns.
 fixture = createGame("easy", 7331, ["12004", "12001", "12007"]);
+// A modern slot already exists for the earlier assisted-test fixture.
+fixture.id = "party-expanded-map";
 while (fixture.status === "mulligan")
   fixture = reduceGame(fixture, { type: "mulligan", ids: [] });
 fixture.act = 3;
@@ -237,6 +239,7 @@ await clickAndAcknowledge(
   page,
 );
 await shot("07-expanded-map");
+assert.equal((await state()).act, 3, "the expanded map fixture is active");
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 1440, height: 1000 },

@@ -9,6 +9,20 @@ import { promisify } from "node:util";
 const execute = promisify(execFile);
 const build = resolve("scripts/build-rules-runtime.mjs");
 
+function platformArgs(platform: string, arch: string) {
+  const preload =
+    "data:text/javascript," +
+    encodeURIComponent(
+      `Object.defineProperty(process, "platform", {value: ${JSON.stringify(platform)}});` +
+        `Object.defineProperty(process, "arch", {value: ${JSON.stringify(arch)}});`,
+    );
+  return ["--import", preload];
+}
+
+// On Windows, exercise the argument checks for a supported build target in
+// the same isolated CLI harness as the unsupported-platform checks below.
+const profileArgs = process.platform === "win32" ? platformArgs("linux", "x64") : [];
+
 async function rejectedBeforeRestoration(
   args: string[],
   message: RegExp,
@@ -61,6 +75,7 @@ test("a private compilation check cannot prepare or publish runtime capabilities
     await rejectedBeforeRestoration(
       ["--compile-only", mode],
       /cannot prepare, recover or publish/,
+      profileArgs,
     );
 });
 
@@ -112,17 +127,11 @@ test("unsupported native platforms reject before restoring source or clearing pr
     ["darwin", "x64"],
     ["win32", "x64"],
   ]) {
-    const preload =
-      "data:text/javascript," +
-      encodeURIComponent(
-        `Object.defineProperty(process, "platform", {value: ${JSON.stringify(platform)}});` +
-          `Object.defineProperty(process, "arch", {value: ${JSON.stringify(arch)}});`,
-      );
     for (const profile of [["--compile-only"], ["--bootstrap-only"]])
       await rejectedBeforeRestoration(
         profile,
         /Native compilation supports macOS Apple Silicon and Linux x86_64/,
-        ["--import", preload],
+        platformArgs(platform, arch),
       );
   }
 });
@@ -131,10 +140,12 @@ test("coordinator checks require their real suites and cannot prepare runtime ca
   await rejectedBeforeRestoration(
     ["--coordinator-tests"],
     /requires an Epic extension selection/,
+    profileArgs,
   );
   await rejectedBeforeRestoration(
     ["--coordinator-tests", "--with-epic-machinations", "--direct-objects"],
     /cannot combine/,
+    profileArgs,
   );
   for (const mode of [
     "--prepare-only",
@@ -144,5 +155,6 @@ test("coordinator checks require their real suites and cannot prepare runtime ca
     await rejectedBeforeRestoration(
       ["--coordinator-tests", "--with-epic-machinations", mode],
       /cannot prepare, recover or publish/,
+      profileArgs,
     );
 });

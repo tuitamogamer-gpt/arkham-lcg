@@ -91,6 +91,18 @@ try {
     artPath,
   );
   await context.setOffline(true);
+  for (const image of ["midnight", "evidence", "dormitory"]) {
+    const path = "/art/chronicle/" + image + ".webp";
+    assert.ok(
+      await page.evaluate(async (url) => {
+        const art = new Image();
+        art.src = url;
+        await art.decode();
+        return art.naturalWidth > 0;
+      }, path),
+      "offline scene available: " + image,
+    );
+  }
   await page.reload();
   await page
     .getByRole("button", { name: "Settings & saves", exact: true })

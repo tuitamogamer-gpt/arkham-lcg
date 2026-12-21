@@ -268,6 +268,7 @@ export interface VisibleEvent {
   };
 }
 export interface GameState {
+  dailyDate?: string;
   version: 3;
   id: string;
   seed: number;
