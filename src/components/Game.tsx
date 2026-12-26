@@ -1,16 +1,16 @@
 import { UpgradePanel } from "./UpgradePanel";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
   ArrowRight,
   BookOpen,
   Brain,
+  CaretLeft,
   CaretRight,
   Check,
   CheckCircle,
   ClockCounterClockwise,
   Coins,
-  Drop,
   Fire,
   FloppyDisk,
   HandFist,
@@ -26,7 +26,7 @@ import {
   SunHorizon,
   X,
 } from "@phosphor-icons/react";
-import { card, CARD_ART, plain } from "../game/data";
+import { card, CARD_ART, plain, thumbArt } from "../game/data";
 import { useTableMotion } from "./Motion";
 import { useCoreMilestones } from "./Milestones";
 import { ChaosDraw } from "./ChaosDraw";
@@ -275,6 +275,11 @@ export function Game({
     dispatch({ type: "act", kind, target, source });
   const loc = location(s);
   const near = availableConnections(s);
+  const nearbyEnemies = s.enemies.filter(
+    (enemy) =>
+      enemy.location === s.player.location ||
+      (loc.code === "12113" && near.includes(enemy.location)),
+  );
   const locked =
     !!s.event ||
     !!s.test ||
@@ -302,10 +307,24 @@ export function Game({
   const testCards =
     s.test?.stage === "commit"
       ? roster
-          .flatMap((p) => commitCards(s, p))
+          // A committed card moves from hand to limbo. Keep the row in place
+          // so a second click toggles the same card, including duplicate copies.
+          .flatMap((p) =>
+            commitCards(s, p).sort(
+              (a, b) =>
+                card(a.code).name.localeCompare(card(b.code).name) ||
+                a.id.localeCompare(b.id),
+            ),
+          )
           .filter((c) => s.test!.committed.includes(c.id) || canCommit(s, c.id))
       : [];
-  const draw = drawMode(s);
+  const boosts =
+    s.test?.stage === "commit"
+      ? s.player.assets.flatMap((asset) => {
+          const boost = skillBoost(s, asset);
+          return boost ? [{ asset, ...boost }] : [];
+        })
+      : [];
 
   if (s.introduction && s.introduction !== "complete")
     return (
@@ -391,151 +410,181 @@ export function Game({
   return (
     <div className="game-page" data-motion-target="table">
       {milestone}
-      <div className="game-title">
-        <div>
-          <div className="eyebrow">
-            {s.dailyDate
-              ? `Daily case · ${s.dailyDate}`
-              : "Brethren of Ash / Scenario I"}
-          </div>
-          <HoverPreview
-            title="Brethren of Ash · Spreading Flames"
-            text={`Act ${s.act} · ${actText[s.act - 1]}\nAgenda ${s.agenda} · ${totalDoom(s)} doom in play\n\nCampaign record\n${s.campaign.notes.length ? s.campaign.notes.join("\n") : "Your discoveries will be recorded here."}`}
-          >
-            <h1 tabIndex={0}>Spreading Flames</h1>
-          </HoverPreview>
-        </div>
-        <div className="game-header-actions">
-          <button
-            className="history-trigger"
-            aria-label="Read introduction"
-            onClick={() => setReplayIntro("campaign")}
-          >
-            <BookOpen size={17} />
-            Read introduction
-          </button>
-          <button
-            className="history-trigger"
-            onClick={onHistory}
-            aria-label="Event history"
-          >
-            <ClockCounterClockwise size={17} />
-            Event history
-          </button>
-          <span className="autosaved">
-            <CheckCircle size={14} />{" "}
-            {saving ? "Saving…" : saved ? "Autosaved" : "Save needs attention"}
-          </span>
-          <button
-            className="icon-button"
-            title="Export saved game"
-            onClick={onExport}
-          >
-            <FloppyDisk size={19} />
-          </button>
-          <span className="round-label">
-            ROUND <b>{s.round.toString().padStart(2, "0")}</b>
-          </span>
-        </div>
-      </div>
-      <section className="party-bar" aria-label="Investigator seats">
-        <div className="party-label">
-          <span className="eyebrow">YOUR INVESTIGATION PARTY</span>
-          <small>
-            One controller · {partySize(s)} investigator
-            {partySize(s) === 1 ? "" : "s"}
-          </small>
-        </div>
-        <div className="party-seats">
-          {roster.map((p, i) => (
-            <button
-              key={p.code}
-              data-motion-target={`investigator-${p.code}`}
-              data-guide-target={`seat-${p.code}`}
-              className={`seat ${card(p.code).faction_code} ${p.code === s.player.code ? "active" : ""} ${p.turnEnded ? "finished" : ""}`}
-              aria-label={`Control ${card(p.code).name}`}
-              title={`Control ${card(p.code).name} · press ${i + 1}`}
-              aria-pressed={p.code === s.player.code}
-              disabled={p.code !== s.player.code && !canSwitch(s, p.code)}
-              onClick={() =>
-                p.code !== s.player.code &&
-                dispatch({ type: "switchInvestigator", code: p.code })
-              }
-            >
-              <div
-                className="seat-portrait"
-                style={{ backgroundImage: `url(${CARD_ART[p.code]})` }}
-              />
-              <span className="seat-copy">
-                <small>
-                  {p.status !== "active"
-                    ? p.status
-                    : p.code === s.player.code
-                      ? s.phase === "investigation"
-                        ? "ACTIVE INVESTIGATOR"
-                        : s.phase.toUpperCase()
-                      : p.turnEnded
-                        ? "TURN COMPLETE"
-                        : "READY TO ACT"}
-                </small>
-                <strong>{card(p.code).name}</strong>
-                <span>
-                  <Heart size={11} />
-                  {health(s, p) - p.damage} <Brain size={11} />
-                  {sanity(s, p) - p.horror} <MagnifyingGlass size={11} />
-                  {p.clues} <Coins size={11} />
-                  {p.resources}
-                  {!!p.doom && (
-                    <>
-                      <Skull size={11} />
-                      {p.doom}
-                    </>
-                  )}
-                </span>
-              </span>
-              <span className="seat-number">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-            </button>
-          ))}
-        </div>
-        {roster.length > 1 && (
-          <p className="seat-hint">
-            <Info size={14} aria-hidden="true" />
-            {s.phase !== "investigation"
-              ? "Resolve each investigator’s encounter or choice. Their seat changes automatically."
-              : s.player.turnStarted
-                ? `Finish ${member.name}’s turn to pass control.`
-                : "Choose any ready investigator to take this turn. Press 1–3 to switch seats."}
-          </p>
-        )}
-      </section>
-      <TableShortcuts count={s.player.hand.length} />
-      <div
-        className="phase-track"
-        data-motion-target="phase"
-        aria-label="Round phases"
-      >
-        {["mythos", "investigation", "enemy", "upkeep"].map((p, i) => {
-          const PhaseIcon = [Moon, MagnifyingGlass, Skull, SunHorizon][i];
-          return (
-            <div
-              className={s.phase === p ? "active" : ""}
-              key={p}
-              aria-current={s.phase === p ? "step" : undefined}
-            >
-              <span>0{i + 1}</span>
-              <PhaseIcon
-                className="phase-symbol"
-                size={16}
-                weight="thin"
-                aria-hidden="true"
-              />
-              {p}
-              <CaretRight size={13} />
+      <div className="table-heading">
+        <div className="game-title">
+          <div>
+            <div className="eyebrow">
+              {s.dailyDate
+                ? `Daily case · ${s.dailyDate}`
+                : "Brethren of Ash / Scenario I"}
             </div>
-          );
-        })}
+            <HoverPreview
+              title="Brethren of Ash · Spreading Flames"
+              text={`Act ${s.act} · ${actText[s.act - 1]}\nAgenda ${s.agenda} · ${totalDoom(s)} doom in play\n\nCampaign record\n${s.campaign.notes.length ? s.campaign.notes.join("\n") : "Your discoveries will be recorded here."}`}
+            >
+              <h1 tabIndex={0}>Spreading Flames</h1>
+            </HoverPreview>
+          </div>
+          <div className="game-header-actions">
+            <button
+              className="history-trigger"
+              aria-label="Read introduction"
+              title="Read introduction"
+              onClick={() => setReplayIntro("campaign")}
+            >
+              <BookOpen size={17} />
+              Read introduction
+            </button>
+            <button
+              className="history-trigger"
+              onClick={onHistory}
+              aria-label="Event history"
+              title="Event history"
+            >
+              <ClockCounterClockwise size={17} />
+              Event history
+            </button>
+            <span className="autosaved">
+              <CheckCircle size={14} />{" "}
+              {saving
+                ? "Saving…"
+                : saved
+                  ? "Autosaved"
+                  : "Save needs attention"}
+            </span>
+            <button
+              className="icon-button"
+              title="Export saved game"
+              onClick={onExport}
+            >
+              <FloppyDisk size={19} />
+            </button>
+            <span className="round-label">
+              ROUND <b>{s.round.toString().padStart(2, "0")}</b>
+            </span>
+          </div>
+        </div>
+        <section className="party-bar" aria-label="Investigator seats">
+          <div className="party-label">
+            <span className="eyebrow">YOUR INVESTIGATION PARTY</span>
+            <small>
+              One controller · {partySize(s)} investigator
+              {partySize(s) === 1 ? "" : "s"}
+            </small>
+          </div>
+          <div className="party-seats">
+            {roster.map((p, i) => (
+              <button
+                key={p.code}
+                data-motion-target={`investigator-${p.code}`}
+                data-guide-target={`seat-${p.code}`}
+                className={`seat ${card(p.code).faction_code} ${p.code === s.player.code ? "active" : ""} ${p.turnEnded ? "finished" : ""}`}
+                aria-label={`Control ${card(p.code).name}`}
+                title={`Control ${card(p.code).name} · press ${i + 1}`}
+                aria-pressed={p.code === s.player.code}
+                disabled={p.code !== s.player.code && !canSwitch(s, p.code)}
+                onClick={() =>
+                  p.code !== s.player.code &&
+                  dispatch({ type: "switchInvestigator", code: p.code })
+                }
+              >
+                <div
+                  className="seat-portrait"
+                  style={{ backgroundImage: `url(${CARD_ART[p.code]})` }}
+                />
+                <span className="seat-copy">
+                  <small>
+                    {p.status !== "active"
+                      ? p.status
+                      : p.code === s.player.code
+                        ? s.phase === "investigation"
+                          ? "ACTIVE INVESTIGATOR"
+                          : s.phase.toUpperCase()
+                        : p.turnEnded
+                          ? "TURN COMPLETE"
+                          : "READY TO ACT"}
+                  </small>
+                  <strong>{card(p.code).name}</strong>
+                  <span>
+                    <span title="Health remaining">
+                      <Heart weight="fill" />
+                      {Math.max(0, health(s, p) - p.damage)}
+                    </span>
+                    <span title="Sanity remaining">
+                      <Brain weight="fill" />
+                      {Math.max(0, sanity(s, p) - p.horror)}
+                    </span>
+                    <span title="Clues">
+                      <MagnifyingGlass />
+                      {p.clues}
+                    </span>
+                    <span title="Resources">
+                      <Coins />
+                      {p.resources}
+                    </span>
+                    {!!p.doom && (
+                      <span title="Doom">
+                        <Skull />
+                        {p.doom}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span className="seat-number">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+              </button>
+            ))}
+          </div>
+          {roster.length > 1 && (
+            <p className="seat-hint">
+              <Info size={14} aria-hidden="true" />
+              {s.phase !== "investigation" ? (
+                "Resolve each investigator’s encounter or choice. Their seat changes automatically."
+              ) : s.player.turnStarted ? (
+                `Finish ${member.name}’s turn to pass control.`
+              ) : (
+                <>
+                  Choose a ready investigator.
+                  <span> Press 1–{roster.length} to switch seats.</span>
+                </>
+              )}
+            </p>
+          )}
+        </section>
+      </div>
+      <div className="table-toolbar">
+        <div
+          className="phase-track"
+          data-motion-target="phase"
+          aria-label="Round phases"
+        >
+          {["mythos", "investigation", "enemy", "upkeep"].map((p, i) => {
+            const PhaseIcon = [Moon, MagnifyingGlass, Skull, SunHorizon][i];
+            return (
+              <div
+                className={s.phase === p ? "active" : ""}
+                key={p}
+                aria-current={s.phase === p ? "step" : undefined}
+              >
+                <span>0{i + 1}</span>
+                <PhaseIcon
+                  className="phase-symbol"
+                  size={16}
+                  weight="thin"
+                  aria-hidden="true"
+                />
+                {p}
+                <CaretRight size={13} />
+              </div>
+            );
+          })}
+        </div>
+        <TableShortcuts
+          count={s.player.hand.length}
+          actions={s.player.actions}
+          threats={nearbyEnemies.length}
+        />
       </div>
       <div className="game-layout">
         <div className="table-main">
@@ -559,9 +608,10 @@ export function Game({
             target={target}
             source={source}
           />
-          <div className="action-bar">
+          <div className="action-bar" data-spent={s.player.actions === 0}>
             <div
               className="action-count"
+              role="status"
               data-motion-target={`actions-${s.player.code}`}
             >
               {[0, 1, 2, 3, 4]
@@ -602,7 +652,9 @@ export function Game({
                 <small>
                   {source
                     ? `Use ${card(tools.find((tool) => tool.id === source)!.code).name}`
-                    : "Basic investigation"}
+                    : loc.clues
+                      ? `Shroud ${Math.max(0, (card(loc.code).shroud || 0) - loc.reduction)} · ${loc.clues} clue${loc.clues === 1 ? "" : "s"}`
+                      : "No clues here"}
                 </small>
               </span>
               <span className="action-price" title="1 action">
@@ -612,6 +664,7 @@ export function Game({
             <button
               className="action-button"
               aria-label="Resource"
+              aria-description="Spend 1 action to gain 1 resource."
               data-guide-target="resource"
               onClick={() => a("resource")}
               disabled={!!canAct(s, "resource")}
@@ -621,12 +674,16 @@ export function Game({
               </span>
               <span className="action-copy">
                 <strong>Resource</strong>
-                <small>Gain 1 resource</small>
+                <small>+1 · {s.player.resources} held</small>
+              </span>
+              <span className="action-price" title="1 action">
+                1<span aria-hidden="true">◆</span>
               </span>
             </button>
             <button
               className="action-button"
               aria-label="Draw card"
+              aria-description="Spend 1 action to draw from your deck."
               onClick={() => a("draw")}
               disabled={!!canAct(s, "draw")}
             >
@@ -635,7 +692,10 @@ export function Game({
               </span>
               <span className="action-copy">
                 <strong>Draw card</strong>
-                <small>Draw from your deck</small>
+                <small>{s.player.deck.length} in deck</small>
+              </span>
+              <span className="action-price" title="1 action">
+                1<span aria-hidden="true">◆</span>
               </span>
             </button>
             <button
@@ -650,7 +710,7 @@ export function Game({
               </span>
               <span className="action-copy">
                 <strong>Fast abilities</strong>
-                <small>Open player window</small>
+                <small>No action cost</small>
               </span>
             </button>
             <button
@@ -1070,169 +1130,167 @@ export function Game({
                   )),
               )}
           </div>
-          {s.enemies.some(
-            (e) =>
-              e.location === s.player.location ||
-              (loc.code === "12113" && near.includes(e.location)),
-          ) && (
-            <section className="enemy-zone">
+          {nearbyEnemies.length > 0 && (
+            <section className="enemy-zone" aria-label="Threats nearby">
               <div className="zone-heading">
                 <h3>
                   <Skull size={16} /> Threats nearby
                 </h3>
               </div>
-              {s.enemies
-                .filter(
-                  (e) =>
-                    e.location === s.player.location ||
-                    (loc.code === "12113" && near.includes(e.location)),
-                )
-                .map((e) => (
-                  <div
-                    className="enemy-row"
-                    key={e.id}
-                    data-motion-target={`enemy-${e.id}`}
-                  >
-                    <HoverPreview code={e.code}>
-                      <button
-                        className="enemy-info"
-                        onClick={() => inspect(e.code)}
+              {nearbyEnemies.map((e) => (
+                <div
+                  className="enemy-row"
+                  key={e.id}
+                  data-motion-target={`enemy-${e.id}`}
+                >
+                  <HoverPreview code={e.code}>
+                    <button
+                      className="enemy-info"
+                      onClick={() => inspect(e.code)}
+                    >
+                      <span
+                        className={`enemy-card-preview ${e.exhausted ? "exhausted" : ""}`}
                       >
-                        <span
-                          className={`enemy-card-preview ${e.exhausted ? "exhausted" : ""}`}
+                        <TableCard code={e.code} />
+                      </span>
+                      <span>
+                        <b>{card(e.code).name}</b>
+                        <small>
+                          {roster.some((p) =>
+                            p.assets.some(
+                              (x) =>
+                                x.code === "60165" && x.attachedTo === e.id,
+                            ),
+                          )
+                            ? "Restrained · cannot ready"
+                            : e.exhausted
+                              ? "Exhausted"
+                              : e.engaged
+                                ? `Engaged · ${card(e.engagedWith || s.player.code).name}`
+                                : card(e.location).name}{" "}
+                          · {Math.max(0, enemyHealth(s, e) - e.damage)} health
+                        </small>
+                        <small className="enemy-values">
+                          <span>Fight {card(e.code).enemy_fight ?? "–"}</span>
+                          <span>Evade {card(e.code).enemy_evade ?? "–"}</span>
+                        </small>
+                        <small>
+                          Attack · {card(e.code).enemy_damage ?? 0} damage ·{" "}
+                          {card(e.code).enemy_horror ?? 0} horror
+                        </small>
+                      </span>
+                    </button>
+                  </HoverPreview>
+                  <div className="enemy-actions">
+                    {[
+                      ...weapons.map((w) => ({
+                        id: w.id,
+                        code: w.code,
+                        uses: w.uses,
+                      })),
+                      { id: "", code: "", uses: 0 },
+                    ].map((w) => {
+                      const reason = canAct(
+                        s,
+                        "fight",
+                        e.id,
+                        w.id || undefined,
+                      );
+                      return (
+                        <button
+                          key={w.id}
+                          className="weapon-fight"
+                          data-guide-target={`fight-${e.id}-${w.id}`}
+                          disabled={!!reason}
+                          title={reason || "Fight · 1 action"}
+                          aria-label={`Fight ${card(e.code).name} with ${w.code ? card(w.code).name : "bare hands"}`}
+                          onClick={() => a("fight", e.id, w.id || undefined)}
                         >
-                          <TableCard code={e.code} />
-                        </span>
-                        <span>
-                          <b>{card(e.code).name}</b>
-                          <small>
-                            {roster.some((p) =>
-                              p.assets.some(
-                                (x) =>
-                                  x.code === "60165" && x.attachedTo === e.id,
-                              ),
-                            )
-                              ? "Restrained · cannot ready"
-                              : e.exhausted
-                                ? "Exhausted"
-                                : e.engaged
-                                  ? `Engaged · ${card(e.engagedWith || s.player.code).name}`
-                                  : card(e.location).name}{" "}
-                            · {Math.max(0, enemyHealth(s, e) - e.damage)} health
-                          </small>
-                        </span>
-                      </button>
-                    </HoverPreview>
-                    <div className="enemy-actions">
-                      {[
-                        ...weapons.map((w) => ({
-                          id: w.id,
-                          code: w.code,
-                          uses: w.uses,
-                        })),
-                        { id: "", code: "", uses: 0 },
-                      ].map((w) => {
-                        const reason = canAct(
-                          s,
-                          "fight",
-                          e.id,
-                          w.id || undefined,
-                        );
-                        return (
-                          <button
-                            key={w.id}
-                            className="weapon-fight"
-                            data-guide-target={`fight-${e.id}-${w.id}`}
-                            disabled={!!reason}
-                            title={reason || "Fight · 1 action"}
-                            aria-label={`Fight ${card(e.code).name} with ${w.code ? card(w.code).name : "bare hands"}`}
-                            onClick={() => a("fight", e.id, w.id || undefined)}
-                          >
-                            <SkillIcon
-                              skill={
-                                (w.code && WEAPONS[w.code]?.skill) || "combat"
-                              }
-                              size={16}
-                            />
-                            <span>
-                              <b>{w.code ? card(w.code).name : "Bare hands"}</b>
-                              <small>
-                                {reason && !locked
-                                  ? reason
-                                  : w.code && WEAPONS[w.code]?.uses === "ammo"
-                                    ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? `+${Number(s.player.flags[`sights_${w.id}`])} Iron Sights, ` : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
-                                        WEAPONS[w.code].damage === "always" ||
-                                        (WEAPONS[w.code].damage ===
-                                          "targetExhausted" &&
-                                          e.exhausted)
-                                          ? 2
-                                          : 1
-                                      } damage`
-                                    : w.code
-                                      ? "1 action · use Fight ability"
-                                      : "1 action · 1 damage"}
-                              </small>
-                            </span>
-                          </button>
-                        );
-                      })}
-                      <button
-                        disabled={!!canAct(s, "evade", e.id)}
-                        data-guide-target={`evade-${e.id}`}
-                        onClick={() => a("evade", e.id)}
-                      >
-                        <SkillIcon skill="agility" size={14} /> Evade{" "}
-                        {card(e.code).enemy_evade}
-                      </button>
-                      {s.player.assets
-                        .filter((m) =>
-                          ["60461", "60482", "60409"].includes(m.code),
-                        )
-                        .map((m) => (
-                          <button
-                            key={`meld-${m.id}`}
-                            disabled={!!canAct(s, "evade", e.id, m.id)}
-                            title={
-                              canAct(s, "evade", e.id, m.id) ||
-                              "Evade with willpower. On success you may spend 1 charge to move to a connecting location."
+                          <SkillIcon
+                            skill={
+                              (w.code && WEAPONS[w.code]?.skill) || "combat"
                             }
-                            onClick={() => a("evade", e.id, m.id)}
-                          >
-                            <SkillIcon skill="willpower" size={14} />{" "}
-                            {card(m.code).name} {card(e.code).enemy_evade} ·{" "}
-                            {m.uses} charges
-                          </button>
-                        ))}
-                      {(!e.engaged ||
-                        (e.engagedWith && e.engagedWith !== s.player.code)) && (
-                        <button
-                          disabled={!!canAct(s, "engage", e.id)}
-                          onClick={() => a("engage", e.id)}
-                        >
-                          Engage
+                            size={16}
+                          />
+                          <span>
+                            <b>{w.code ? card(w.code).name : "Bare hands"}</b>
+                            <small>
+                              {reason && !locked
+                                ? reason
+                                : w.code && WEAPONS[w.code]?.uses === "ammo"
+                                  ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? `+${Number(s.player.flags[`sights_${w.id}`])} Iron Sights, ` : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
+                                      WEAPONS[w.code].damage === "always" ||
+                                      (WEAPONS[w.code].damage ===
+                                        "targetExhausted" &&
+                                        e.exhausted)
+                                        ? 2
+                                        : 1
+                                    } damage`
+                                  : w.code
+                                    ? "1 action · use Fight ability"
+                                    : "1 action · 1 damage"}
+                            </small>
+                          </span>
                         </button>
-                      )}
-                      {e.code === "12123" && (
+                      );
+                    })}
+                    <button
+                      disabled={!!canAct(s, "evade", e.id)}
+                      data-guide-target={`evade-${e.id}`}
+                      onClick={() => a("evade", e.id)}
+                    >
+                      <SkillIcon skill="agility" size={14} /> Evade{" "}
+                      {card(e.code).enemy_evade}
+                    </button>
+                    {s.player.assets
+                      .filter((m) =>
+                        ["60461", "60482", "60409"].includes(m.code),
+                      )
+                      .map((m) => (
                         <button
-                          disabled={!!canAct(s, "parley", e.id)}
-                          data-guide-target={`parley-${e.id}`}
-                          onClick={() => a("parley", e.id)}
+                          key={`meld-${m.id}`}
+                          disabled={!!canAct(s, "evade", e.id, m.id)}
+                          title={
+                            canAct(s, "evade", e.id, m.id) ||
+                            "Evade with willpower. On success you may spend 1 charge to move to a connecting location."
+                          }
+                          onClick={() => a("evade", e.id, m.id)}
                         >
-                          Parley 2
+                          <SkillIcon skill="willpower" size={14} />{" "}
+                          {card(m.code).name} {card(e.code).enemy_evade} ·{" "}
+                          {m.uses} charges
                         </button>
-                      )}
-                      {s.act === 4 && (
-                        <button
-                          disabled={!!canAct(s, "clueDamage", e.id)}
-                          data-guide-target={`clueDamage-${e.id}`}
-                          onClick={() => a("clueDamage", e.id)}
-                        >
-                          {partySize(s)} group clues → {partySize(s)} damage
-                        </button>
-                      )}
-                    </div>
+                      ))}
+                    {(!e.engaged ||
+                      (e.engagedWith && e.engagedWith !== s.player.code)) && (
+                      <button
+                        disabled={!!canAct(s, "engage", e.id)}
+                        onClick={() => a("engage", e.id)}
+                      >
+                        Engage
+                      </button>
+                    )}
+                    {e.code === "12123" && (
+                      <button
+                        disabled={!!canAct(s, "parley", e.id)}
+                        data-guide-target={`parley-${e.id}`}
+                        onClick={() => a("parley", e.id)}
+                      >
+                        Parley 2
+                      </button>
+                    )}
+                    {s.act === 4 && (
+                      <button
+                        disabled={!!canAct(s, "clueDamage", e.id)}
+                        data-guide-target={`clueDamage-${e.id}`}
+                        onClick={() => a("clueDamage", e.id)}
+                      >
+                        {partySize(s)} group clues → {partySize(s)} damage
+                      </button>
+                    )}
                   </div>
-                ))}
+                </div>
+              ))}
             </section>
           )}
           <InvestigatorMat
@@ -1240,71 +1298,13 @@ export function Game({
             inspect={inspect}
             openDeck={() => setDeck(true)}
           />
-          <section className="hand-section">
-            <div className="zone-heading">
-              <h3>
-                {member.name.split(" ")[0]}’s hand{" "}
-                <span>{s.player.hand.length}</span>
-              </h3>
-              <button onClick={() => setDeck(true)}>
-                <Stack size={14} />
-                {s.player.deck.length} in deck · {s.player.discard.length}{" "}
-                discarded
-              </button>
-            </div>
-            <div className="hand-row">
-              {s.player.hand.map((c, i) => (
-                <div
-                  className="hand-card-wrap"
-                  key={c.id}
-                  data-motion-target={`card-${c.id}`}
-                  style={{ animationDelay: `${Math.min(i, 7) * 45}ms` }}
-                >
-                  <CardFace
-                    c={card(c.code)}
-                    compact
-                    onClick={() => inspect(c.code)}
-                  />
-                  <button
-                    className="play-card"
-                    data-guide-target={`play-${c.id}`}
-                    aria-label={
-                      card(c.code).type_code === "skill"
-                        ? "Commit during a test"
-                        : canPlay(s, c.id)?.includes("reaction")
-                          ? "Reaction window"
-                          : `Play · ${(card(c.code).cost ?? 0) < 0 ? "X" : playCost(c.code, s)} resources`
-                    }
-                    disabled={!!canPlay(s, c.id)}
-                    title={canPlay(s, c.id) || `Play ${card(c.code).name}`}
-                    onClick={() => dispatch({ type: "play", id: c.id })}
-                  >
-                    {card(c.code).type_code === "skill" ? (
-                      <>
-                        <StarFour size={14} /> Commit during a test
-                      </>
-                    ) : canPlay(s, c.id)?.includes("reaction") ? (
-                      <>
-                        <ClockCounterClockwise size={14} /> Reaction window
-                      </>
-                    ) : (
-                      <>
-                        <span className="play-label">
-                          Play <ArrowRight size={13} />
-                        </span>
-                        <span className="play-cost">
-                          <Coins size={13} aria-hidden="true" />
-                          {(card(c.code).cost ?? 0) < 0
-                            ? "X"
-                            : playCost(c.code, s)}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
+          <TableHand
+            key={s.player.code}
+            game={s}
+            inspect={inspect}
+            openDeck={() => setDeck(true)}
+            play={(id) => dispatch({ type: "play", id })}
+          />
           <details className="table-chronicle">
             <summary>
               <ClockCounterClockwise size={14} />
@@ -1408,7 +1408,7 @@ export function Game({
       )}
       {s.test && !s.event && (
         <Modal title={s.test.title} compact>
-          <div className="modal-intro">
+          <div className="modal-intro skill-intro">
             <div className="eyebrow">
               {member.name} · {s.test.skill} test
             </div>
@@ -1419,8 +1419,8 @@ export function Game({
               {testWeapon
                 ? `Attacking with ${card(testWeapon.code).name}. ${WEAPONS[testWeapon.code]?.uses === "ammo" ? "1 ammo already spent. " : ""}`
                 : "Attacking with bare hands. "}
-              Commit cards below for their skill icons; committing a weapon from
-              hand does not use its attack ability.
+              {s.test.stage === "commit" &&
+                "A weapon committed from hand adds icons only."}
             </p>
           )}
           {s.test.kind === "investigate" && (
@@ -1429,29 +1429,22 @@ export function Game({
                 ? `Using ${card(testTool.code).name}. ${INVESTIGATION_ABILITIES[testTool.code].cost} — already paid. ${INVESTIGATION_ABILITIES[testTool.code].effect}`
                 : s.test.source
                   ? "Resolving the chosen investigation effect."
-                  : "Basic investigation. No asset ability used or supplies spent."}
+                  : "Basic investigation · No supplies spent."}
             </p>
           )}
-          <div className="test-values" data-motion-target="test-scene">
-            <div>
-              <SkillIcon skill={s.test.skill} size={23} />
-              <strong>{testValue(s)}</strong>
-              <span>YOUR SKILL</span>
-            </div>
-            <span className="versus">vs.</span>
-            <div>
-              <Drop size={22} />
-              <strong>{s.test.difficulty}</strong>
-              <span>DIFFICULTY</span>
-            </div>
-          </div>
-          {s.test.stage === "commit" && <SkillOdds game={s} note={draw.note} />}
+          <SkillOdds game={s} />
           {s.test.stage === "commit" ? (
             <>
+              <div className="commit-heading">
+                <h3>
+                  {s.test.commitClosed ? "Commitments locked" : "Commit cards"}
+                </h3>
+                <span>{s.test.committed.length} committed</span>
+              </div>
               <p className="test-instructions">
-                {s.test.commitClosed
-                  ? "Commitments are locked. You can still use available boosts. "
-                  : "Commit matching cards to improve your odds. Using a boost locks commitments. "}
+                {!s.test.commitClosed &&
+                  testCards.length > 0 &&
+                  "Add matching icons to your skill or proceed with what you have. "}
                 {s.peril === s.player.code
                   ? "Peril: teammates cannot play cards, trigger abilities, or help with this test."
                   : s.peril
@@ -1465,6 +1458,7 @@ export function Game({
                   const selected = s.test!.committed.includes(c.id);
                   const locked = selected && !canUncommit(s, c.id);
                   const value = commitValue(s, c.id);
+                  const art = thumbArt(CARD_ART[c.code]);
                   return (
                     <button
                       key={c.id}
@@ -1475,9 +1469,13 @@ export function Game({
                       onClick={() => dispatch({ type: "commit", id: c.id })}
                       disabled={locked}
                     >
-                      <span className="commit-check">
-                        {selected ? <Check size={14} /> : <Plus size={14} />}
-                      </span>
+                      {art && (
+                        <span
+                          aria-hidden="true"
+                          className="commit-art"
+                          style={{ backgroundImage: `url(${art})` }}
+                        />
+                      )}
                       <span>
                         {card(c.code).name}
                         <small className="commit-owner">
@@ -1489,6 +1487,9 @@ export function Game({
                         {value > 0 ? "+" : ""}
                         {value}
                       </b>
+                      <span className="commit-check">
+                        {selected ? <Check size={16} /> : <Plus size={16} />}
+                      </span>
                     </button>
                   );
                 })}
@@ -1496,23 +1497,25 @@ export function Game({
               {!s.test.commitClosed && !testCards.length && (
                 <p className="muted centered">No cards available to commit.</p>
               )}
-              <div className="boost-list">
-                {s.player.assets.map((a) => {
-                  const boost = skillBoost(s, a);
-                  return (
-                    boost && (
-                      <Button
-                        key={a.id}
-                        secondary
-                        onClick={() => dispatch({ type: "boost", id: a.id })}
-                      >
-                        {card(a.code).name} · +{boost.bonus} skill · pay{" "}
-                        {boost.cost} resource{boost.cost === 1 ? "" : "s"}
-                      </Button>
-                    )
-                  );
-                })}
-              </div>
+              {boosts.length > 0 && (
+                <div className="boost-list">
+                  <p className="test-instructions">
+                    {!s.test.commitClosed &&
+                      "Using a boost locks commitments. "}
+                    Resources left · {s.player.resources}
+                  </p>
+                  {boosts.map(({ asset, bonus, cost }) => (
+                    <Button
+                      key={asset.id}
+                      secondary
+                      onClick={() => dispatch({ type: "boost", id: asset.id })}
+                    >
+                      {card(asset.code).name} · +{bonus} skill · pay {cost}{" "}
+                      resource{cost === 1 ? "" : "s"}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <Button
                 className="full chaos-draw-trigger"
                 onClick={() => {
@@ -1520,11 +1523,8 @@ export function Game({
                   dispatch({ type: "reveal" });
                 }}
               >
-                {draw.label} <StarFour size={18} />
+                {drawMode(s).label} <StarFour size={18} />
               </Button>
-              <p className="test-footnote">
-                A tie succeeds. The auto-fail token always fails.
-              </p>
             </>
           ) : (
             <ChaosDraw
@@ -1706,5 +1706,151 @@ export function Game({
         </div>
       )}
     </div>
+  );
+}
+
+// Keep the hand itself scrollable by touch and keyboard. The page buttons
+// appear only when not every card fits, including after draws and resizes.
+function TableHand({
+  game: s,
+  inspect,
+  openDeck,
+  play,
+}: {
+  game: GameState;
+  inspect: (code: string) => void;
+  openDeck: () => void;
+  play: (id: string) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const [previous, setPrevious] = useState(false);
+  const [next, setNext] = useState(false);
+  const { hand, deck, discard, code } = s.player;
+  useEffect(() => {
+    const el = row.current!;
+    const update = () => {
+      setPrevious(el.scrollLeft > 1);
+      setNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    el.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, [hand.length]);
+
+  function page(direction: number) {
+    const el = row.current!;
+    const first = el.children[0],
+      second = el.children[1];
+    if (!second) return;
+    const step =
+      second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+    const count = Math.max(1, Math.floor(el.clientWidth / step));
+    el.scrollBy({ left: direction * count * step });
+  }
+
+  return (
+    <section className="hand-section" aria-label="Cards in hand">
+      <div className="zone-heading">
+        <h3>
+          {card(code).name.split(" ")[0]}’s hand <span>{hand.length}</span>
+        </h3>
+        <button onClick={openDeck}>
+          <Stack size={16} />
+          {deck.length} in deck · {discard.length} discarded
+        </button>
+        {(previous || next) && (
+          <div className="hand-nav">
+            <button
+              aria-label="Previous cards in hand"
+              disabled={!previous}
+              onClick={() => page(-1)}
+            >
+              <CaretLeft size={18} />
+            </button>
+            <button
+              aria-label="Next cards in hand"
+              disabled={!next}
+              onClick={() => page(1)}
+            >
+              <CaretRight size={18} />
+            </button>
+          </div>
+        )}
+      </div>
+      {!hand.length && <p className="empty-hand">Your hand is empty.</p>}
+      <div className="hand-row" ref={row}>
+        {hand.map((c, i) => {
+          const info = card(c.code);
+          const reason = canPlay(s, c.id);
+          const cost = (info.cost ?? 0) < 0 ? "X" : playCost(c.code, s);
+          const skill = info.type_code === "skill";
+          const reaction = reason?.includes("reaction");
+          const label = skill
+            ? "Commit during a test"
+            : reaction
+              ? "Reaction window"
+              : null;
+          const hint =
+            !label &&
+            !s.event &&
+            !s.test &&
+            !s.decision &&
+            !s.window &&
+            s.status === "playing" &&
+            s.phase === "investigation"
+              ? reason
+              : null;
+          return (
+            <div
+              className="hand-card-wrap"
+              key={c.id}
+              data-motion-target={`card-${c.id}`}
+              style={{ animationDelay: `${Math.min(i, 7) * 45}ms` }}
+            >
+              <CardFace c={info} compact onClick={() => inspect(c.code)} />
+              <strong className="hand-card-name">{info.name}</strong>
+              <button
+                className="play-card"
+                data-guide-target={`play-${c.id}`}
+                aria-label={label ?? `Play · ${cost} resources`}
+                aria-description={reason || info.name}
+                disabled={!!reason}
+                title={reason || `Play ${info.name}`}
+                onClick={() => play(c.id)}
+              >
+                {label ? (
+                  <>
+                    {skill ? (
+                      <StarFour size={14} />
+                    ) : (
+                      <ClockCounterClockwise size={14} />
+                    )}
+                    {label}
+                  </>
+                ) : (
+                  <>
+                    <span className="play-label">
+                      {info.text?.startsWith("Fast.") ? "Fast" : "Play"}{" "}
+                      <ArrowRight size={13} />
+                    </span>
+                    <span className="play-cost">
+                      <Coins size={13} aria-hidden="true" />
+                      {cost}
+                    </span>
+                  </>
+                )}
+              </button>
+              {hint && <small className="hand-reason">{hint}</small>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

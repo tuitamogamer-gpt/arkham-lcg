@@ -1,3 +1,10 @@
+import {
+  Eye,
+  Fire,
+  MagnifyingGlass,
+  Shield,
+  Sparkle,
+} from "@phosphor-icons/react";
 import { card } from "../game/data";
 import {
   CLASS_TEAMS,
@@ -8,6 +15,13 @@ import {
 
 const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);
+const symbols = {
+  guardian: Shield,
+  seeker: MagnifyingGlass,
+  mystic: Sparkle,
+  rogue: Eye,
+  survivor: Fire,
+};
 const listNames = (names: string[]) =>
   names.length < 3
     ? names.join(" and ")
@@ -55,18 +69,21 @@ export function ClassTeamPicker({
       >
         {PLAYER_CLASSES.map((playerClass) => {
           const members = CLASS_TEAMS[playerClass];
+          const Symbol = symbols[playerClass];
           const summary = `${titleCase(playerClass)} class team: ${listNames(
             members.map((member) => card(member.code).name),
           )}`;
           return (
             <button
               key={playerClass}
+              data-faction={playerClass}
               className={chosen === playerClass ? "selected" : ""}
               aria-pressed={chosen === playerClass}
               aria-label={summary}
               title={summary}
               onClick={() => onChoose(members.map((member) => member.code))}
             >
+              <Symbol size={17} aria-hidden="true" />
               {playerClass}
             </button>
           );
@@ -78,7 +95,7 @@ export function ClassTeamPicker({
       >
         {chosen
           ? describeTeam(chosen, party)
-          : "Select a class to fill all three seats. You can change the team afterwards."}
+          : "A class fills all three seats with a suggested team."}
       </p>
     </>
   );

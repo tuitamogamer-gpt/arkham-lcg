@@ -42,6 +42,9 @@ for (const [name, engine] of [
     );
     await page.evaluate(
       ({ s, saveKey, motion }) => {
+        // Fixtures share a seed/ID. An existing modern slot for this ID
+        // takes precedence over the legacy save injected into this context.
+        localStorage.removeItem("arkham-chronicle:save:" + s.id);
         localStorage.setItem(saveKey, JSON.stringify(s));
         localStorage.setItem("arkham-chronicle:motion", motion);
       },
@@ -123,6 +126,8 @@ for (const [name, engine] of [
   await page.locator('.chaos-draw[data-phase="drawing"]').waitFor();
   await shot("drawing");
   await ready();
+  assert.match(await page.locator(".chaos-verdict").innerText(), /A tie passes/i);
+  await page.waitForTimeout(520);
   await shot("success");
   await fits();
   await page.waitForTimeout(1000);
@@ -203,6 +208,42 @@ for (const [name, engine] of [
   await ready();
   assert.deepEqual(await saved(), beforeMotionChange);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.waitForTimeout(150);
+  assert.ok(await resolve().isVisible(), "enabling motion never hides a settled result");
+
+  const commit = fixture(["-2", "-3"]);
+  commit.player.hand = [
+    { id: "first", code: "12093" },
+    { id: "second", code: "12094" },
+  ];
+  await load(step(commit, { type: "act", kind: "investigate" }), "off");
+  const stored = await saved();
+  const bag = page.locator(".test-bag");
+  await bag.locator("summary").press("Enter");
+  assert.equal(await bag.locator('[data-outcome="Pass"]').count(), 1);
+  assert.deepEqual(await saved(), stored, "inspecting the public bag changes nothing");
+  const first = page.locator(".commit-list button").first();
+  const cardId = await first.getAttribute("data-motion-target");
+  await first.click();
+  await acknowledgeEvents(page);
+  assert.equal(await first.getAttribute("data-motion-target"), cardId);
+  assert.equal(await first.getAttribute("aria-pressed"), "true");
+  assert.equal(await bag.locator('[data-outcome="Pass"]').count(), 2);
+  await first.click();
+  await acknowledgeEvents(page);
+  assert.equal(await first.getAttribute("aria-pressed"), "false");
+  assert.equal(await bag.locator('[data-outcome="Pass"]').count(), 1);
+  await shot("public-bag");
+
+  const noDraw = fixture();
+  noDraw.player.flags.willToSurvive = true;
+  await load(step(noDraw, { type: "act", kind: "investigate" }));
+  await page.getByRole("button", { name: "Test without a draw" }).click();
+  await acknowledgeEvents(page);
+  await ready();
+  assert.equal(await page.locator(".chaos-stage").count(), 0);
+  assert.deepEqual((await saved()).test.tokens, []);
+  assert.match(await page.locator(".chaos-verdict").innerText(), /Passed by 2/i);
 
   for (const [label, bag] of [
     ["auto-fail", ["auto_fail"]],
@@ -283,6 +324,8 @@ for (const [name, engine] of [
       "mid-draw reload",
       "subtle/off",
       "reduced motion and live change",
+      "public bag preview and stable commitment rows",
+      "tie, margin and token-free skill test",
       "auto-fail",
       "elder sign",
       "additional token",

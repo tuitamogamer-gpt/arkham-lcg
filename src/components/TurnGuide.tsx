@@ -81,6 +81,16 @@ export function TurnGuide({
           />
         )}
       </div>
+      {!!plan?.warnings.length && (
+        <div className="table-warnings" role="status">
+          {plan.warnings.map((warning) => (
+            <p key={warning}>
+              <Warning size={17} weight="fill" aria-hidden="true" />
+              {warning}
+            </p>
+          ))}
+        </div>
+      )}
       {plan && (
         <section
           id={id}
@@ -92,12 +102,6 @@ export function TurnGuide({
             <strong>{plan.progress}</strong>
             <span>Choose a hint to highlight its control</span>
           </div>
-          {plan.warnings.map((warning) => (
-            <p key={warning}>
-              <Warning size={15} weight="fill" aria-hidden="true" />
-              {warning}
-            </p>
-          ))}
           <div className="turn-guide-options">
             {plan.hints.map(({ control, title, reason }) => (
               <button key={control} onClick={() => findControl(control)}>

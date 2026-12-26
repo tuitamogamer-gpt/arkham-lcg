@@ -19,9 +19,12 @@ The native integration and scenario corrections remain available for development
 
 ## Starting an investigation
 
-- Choose **First game** for Joe Diamond on Easy at Smart tempo, pick a portrait to build a party, or choose **Daily case**. The daily solo game rotates investigators at midnight UTC. Everyone starts with the same investigator and shuffle on Standard. Restarting creates a separate save.
-- Inspect opening cards before marking any for replacement. During your turn, use **M** for the map, **A** for actions and **H** for your hand. These shortcuts spend no actions. **Turn guide** highlights available moves and explains the risks. The skill test panel shows how an extra point or two would affect your odds.
-- The campus, evidence desk and dormitory illustrations were generated with Nano Banana 3 through OpenArt. The cover loop uses Muse Video 2.0 through Higgsfield. The cover can be paused and falls back to a still image when motion or data saving settings require it.
+- Choose **First game** for Joe Diamond on Easy at Smart tempo, pick a portrait to build a party, or choose **Daily case**. Use the arrow keys, Home and End on the portrait shelf. Setup lets you compare decks, inspect their cards and switch to a solo investigator.
+- The daily solo game rotates investigators at midnight UTC. Everyone starts with the same investigator and shuffle on Standard. A replay creates a separate save. The daily briefing also lists earlier saves for that UTC date.
+- Select a card name to inspect it. Mark opening cards for replacement with **1–5**, or use **Mark all** and **Clear marks**. Check the combined cost of the assets you plan to keep before confirming.
+- During your turn, press **M** for the map, **A** for actions, **H** for your hand or **T** for nearby threats. These shortcuts spend no actions. **Turn guide** highlights available moves and explains the risks. Press **?** at the table to search the **Field guide** without leaving the current turn.
+- Expand **View bag** during a skill test to check the public token counts and how each number affects the test. The probability display updates as you commit cards. The result shows the final margin and waits for confirmation.
+- The campus, evidence desk and dormitory illustrations were generated with Nano Banana 3 through OpenArt. The riverfront, abandoned study and sealed letter were generated with Nano Banana 3 through Higgsfield. Muse Video 2.0 through Higgsfield animates the cover and the two opening scenes. Pause carries across scenes. Reduced motion, Subtle, Off and browser data saving use stills. The offline shell includes the stills and the videos load only on demand.
 
 ## Playable now
 

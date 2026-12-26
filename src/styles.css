@@ -914,8 +914,7 @@ body:after {
   margin: 7px 0 30px;
   gap: 20px;
 }
-.page-heading h1,
-.guide-page > h1 {
+.page-heading h1 {
   font-size: 45px;
   line-height: 1.1;
   letter-spacing: -1px;
@@ -1289,72 +1288,6 @@ body:after {
   font-size: 9px;
   min-height: 34px;
   padding: 7px 12px;
-}
-.guide-page > h1 {
-  margin-top: 10px;
-}
-.guide-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0 40px;
-  margin: 35px 0;
-}
-.guide-grid article {
-  padding: 26px 0;
-  border-top: 1px solid var(--hairline);
-}
-.guide-grid article > span {
-  font-size: 9px;
-  color: #a3925c;
-  letter-spacing: 2px;
-}
-.guide-grid h2 {
-  font-size: 28px;
-  margin: 9px 0;
-}
-.guide-grid p {
-  font-size: 12px;
-  line-height: 1.9;
-  color: #7b8870;
-}
-.coverage-note {
-  display: flex;
-  gap: 16px;
-  padding: 26px;
-  background: #e6eadb;
-  border: 1px solid #85926725;
-  border-radius: 12px;
-}
-.coverage-note > svg {
-  flex-shrink: 0;
-  color: #778760;
-  margin-top: 3px;
-}
-.coverage-note h3 {
-  font-size: 24px;
-}
-.coverage-note p {
-  font-size: 11px;
-  line-height: 1.9;
-  color: #768267;
-  margin-top: 10px;
-}
-.source-links {
-  display: flex;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding: 30px 0;
-  font-size: 10px;
-  color: #617852;
-}
-.source-links a {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  text-decoration: none;
-}
-.source-links a:hover {
-  text-decoration: underline;
 }
 .modal-backdrop {
   position: fixed;
@@ -3432,8 +3365,7 @@ body:after {
   .page-footer > span:last-child {
     font-size: 5px;
   }
-  .page-heading h1,
-  .guide-page > h1 {
+  .page-heading h1 {
     font-size: 38px;
   }
   .page-heading p {
@@ -3495,33 +3427,6 @@ body:after {
   }
   .dossier-portrait {
     height: 215px;
-  }
-  .guide-grid {
-    grid-template-columns: 1fr;
-    margin: 25px 0;
-  }
-  .guide-grid article {
-    padding: 24px 0;
-  }
-  .guide-grid h2 {
-    font-size: 26px;
-  }
-  .guide-grid p {
-    font-size: 11px;
-  }
-  .coverage-note {
-    padding: 18px;
-    gap: 10px;
-  }
-  .coverage-note h3 {
-    font-size: 23px;
-  }
-  .coverage-note p {
-    font-size: 10px;
-  }
-  .source-links {
-    gap: 18px;
-    font-size: 9px;
   }
   .modal-backdrop {
     padding: 13px;

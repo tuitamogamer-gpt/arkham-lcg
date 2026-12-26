@@ -504,3 +504,11 @@ Original prompt: I want to create fully playable and scripted Arkham Horror LCG.
 - An independent review found Field Dressing without the Knapsack's draw and Makeshift Bomb's defeat reactions coming before its damage to investigators; both corrected with tests, with smaller fixes.
 - Verification: **1021/1021** tests, TypeScript; bots 400 games, 470 more in the review.
 - Next: Nathaniel Cho's upgrade cards.
+
+## Visual and interaction pass — 26 December 2026
+
+- The cover and illustrated prologue share a pause control, retain stills offline and avoid video requests under data saving or reduced motion. The two silent H.264 loops and three original WebP illustrations live in `public/art/chronicle/`. Nano Banana 3 generated the riverfront, study and dispatch images via Higgsfield. Muse Video 2.0 animated the first two. These are presentation assets only.
+- Resume shows the current case context. The portrait shelf supports arrow keys, Home and End. The daily briefing refreshes at midnight UTC and lists earlier saves from the same day. Setup includes solo selection, skill values and a deck breakdown. Opening hands support individual and bulk marks, printed asset costs and keyboard shortcuts.
+- The table keeps actions and hand counts in reach, shows risks and nearby enemy stats, and lets players page through their hand. T jumps to nearby threats. The skill dialog has stable card positions, public bag counts and pass indicators, a final margin, and a path for tests that draw no token. Press ? for the searchable Field guide while playing.
+- No game rules or save formats changed. Production build and Windows test run passed with 1,040 tests passing and six platform-specific skips. Chromium checks included daily saves, solo and party setup, the opening hand, the table, skill tests, reduced motion, data saving, an offline reload and midnight rollover. See `scripts/scenes-browser-check.mjs` and `scripts/opening-hand-browser-check.mjs` for the new checks.
+- Earlier roadmap work on investigator upgrades remains separate. A follow-up on real iOS Safari would be useful for video playback and touch interaction.

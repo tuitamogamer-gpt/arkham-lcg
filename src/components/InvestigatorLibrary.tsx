@@ -6,6 +6,7 @@ import {
   FileText,
   MagnifyingGlass,
   Package,
+  User,
   X,
 } from "@phosphor-icons/react";
 import {
@@ -26,7 +27,7 @@ import {
 } from "../game/catalog";
 import type { Card } from "../game/types";
 import { isPlayerCard } from "../game/knowledge";
-import { Button, SkillStats } from "./Common";
+import { Button, Modal, SkillIcon, SkillStats } from "./Common";
 import { useCatalog } from "./useCatalog";
 import "../catalog.css";
 import { matchesSearch } from "../game/search";
@@ -35,6 +36,7 @@ interface InvestigatorLibraryProps {
   inspect: (code: string) => void;
   selectedInvestigators?: string[];
   onToggleInvestigator?: (code: string) => void;
+  onChooseSolo?: (code: string) => void;
   maxSelected?: number;
   onStart?: (code?: string) => void;
   onExpandedPlay?: (code: string) => void;
@@ -138,6 +140,7 @@ export function InvestigatorLibrary({
   inspect,
   selectedInvestigators = [],
   onToggleInvestigator,
+  onChooseSolo,
   maxSelected = 3,
   onStart,
   onExpandedPlay,
@@ -150,13 +153,12 @@ export function InvestigatorLibrary({
   const [availability, setAvailability] = useState(
     compact ? "playable" : "all",
   );
-  const [selection, setSelection] = useState<string | null>(null);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (openCode)
+    if (openCode && !compact)
       detailRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
-  }, [openCode]);
+  }, [openCode, compact]);
   const investigators = useMemo(
     () =>
       (cards.length ? cards : coreInvestigators)
@@ -200,23 +202,19 @@ export function InvestigatorLibrary({
       )
     );
   });
-  const activeCode = openCode ?? (compact ? selection : null);
-  const opened = activeCode ? card(activeCode) : undefined;
+  const opened = openCode ? card(openCode) : undefined;
   const clearFilters = () => {
     setQuery("");
     setFaction("all");
     setProduct("all");
-    setAvailability("all");
+    setAvailability(compact ? "playable" : "all");
   };
   const details = opened && (
     <div ref={detailRef} className="library-detail-slot">
       <InvestigatorDeck
         investigator={opened}
         inspect={inspect}
-        onClose={() => {
-          setOpenCode(null);
-          setSelection(null);
-        }}
+        onClose={compact ? undefined : () => setOpenCode(null)}
         onStart={onStart}
         onExpandedPlay={onExpandedPlay}
       />
@@ -296,12 +294,25 @@ export function InvestigatorLibrary({
         <span>
           {loading
             ? "Importing investigator files…"
-            : `${list.length} investigator printings`}
+            : compact && availability === "playable"
+              ? `${list.length} playable ${list.length === 1 ? "investigator" : "investigators"}`
+              : `${list.length} investigator printings`}
         </span>
-        <span>
-          <CheckCircle size={13} aria-hidden="true" />{" "}
-          {PLAYABLE_INVESTIGATORS.length} playable here
-        </span>
+        {compact ? (
+          query ||
+          faction !== "all" ||
+          product !== "all" ||
+          availability !== "playable" ? (
+            <button className="reset-roster" onClick={clearFilters}>
+              <X size={13} /> Reset filters
+            </button>
+          ) : null
+        ) : (
+          <span>
+            <CheckCircle size={13} aria-hidden="true" />{" "}
+            {PLAYABLE_INVESTIGATORS.length} playable here
+          </span>
+        )}
       </div>
       {error && (
         <div className="library-load-error" role="alert">
@@ -318,6 +329,7 @@ export function InvestigatorLibrary({
         {list.map((investigator) => {
           const selected = selectedInvestigators.includes(investigator.code);
           const canPlay = playable(investigator.code);
+          const solo = selected && selectedInvestigators.length === 1;
           const source = productForCard(investigator);
           const atLimit =
             !selected && selectedInvestigators.length >= maxSelected;
@@ -338,11 +350,16 @@ export function InvestigatorLibrary({
                 aria-pressed={
                   onToggleInvestigator && canPlay ? selected : undefined
                 }
+                aria-disabled={compact && solo ? true : undefined}
+                title={
+                  compact && solo
+                    ? "Choose another investigator before removing your last member."
+                    : undefined
+                }
                 disabled={!!onToggleInvestigator && canPlay && atLimit}
                 onClick={() => {
                   if (onToggleInvestigator && canPlay) {
                     onToggleInvestigator(investigator.code);
-                    setSelection(investigator.code);
                     setOpenCode(null);
                   } else {
                     setOpenCode(investigator.code);
@@ -361,32 +378,53 @@ export function InvestigatorLibrary({
                 )}
                 <span className="choice-details">
                   <small>
-                    {titleCase(investigator.faction_code)} · #
-                    {investigator.code}
+                    {titleCase(investigator.faction_code)}
+                    {compact && canPlay
+                      ? selected &&
+                        selectedInvestigators[0] === investigator.code
+                        ? " · Lead"
+                        : ""
+                      : ` · #${investigator.code}`}
                   </small>
                   <strong>{investigator.name}</strong>
-                  {investigator.subname && (
-                    <span className="library-subname">
-                      {investigator.subname}
+                  {compact && canPlay ? (
+                    <span className="roster-skills">
+                      {(
+                        ["willpower", "intellect", "combat", "agility"] as const
+                      ).map((skill) => (
+                        <span key={skill} title={titleCase(skill)}>
+                          <SkillIcon skill={skill} size={15} />
+                          {investigator[`skill_${skill}`]}
+                        </span>
+                      ))}
                     </span>
+                  ) : (
+                    <>
+                      {investigator.subname && (
+                        <span className="library-subname">
+                          {investigator.subname}
+                        </span>
+                      )}
+                      <span className="library-source">
+                        <Package size={12} aria-hidden="true" />
+                        {source?.name || "Source set unavailable"}
+                      </span>
+                      <span
+                        className={`library-status ${canPlay ? "playable" : ""}`}
+                      >
+                        {canPlay ? (
+                          <CheckCircle size={12} aria-hidden="true" />
+                        ) : (
+                          <Books size={12} aria-hidden="true" />
+                        )}
+                        {selected &&
+                        selectedInvestigators[0] === investigator.code
+                          ? "Lead investigator · "
+                          : ""}
+                        {canPlay ? "Playable" : "Catalog only"}
+                      </span>
+                    </>
                   )}
-                  <span className="library-source">
-                    <Package size={12} aria-hidden="true" />
-                    {source?.name || "Source set unavailable"}
-                  </span>
-                  <span
-                    className={`library-status ${canPlay ? "playable" : ""}`}
-                  >
-                    {canPlay ? (
-                      <CheckCircle size={12} aria-hidden="true" />
-                    ) : (
-                      <Books size={12} aria-hidden="true" />
-                    )}
-                    {selected && selectedInvestigators[0] === investigator.code
-                      ? "Lead investigator · "
-                      : ""}
-                    {canPlay ? "Playable" : "Catalog only"}
-                  </span>
                 </span>
               </button>
               <button
@@ -397,8 +435,8 @@ export function InvestigatorLibrary({
                     : undefined
                 }
                 aria-expanded={openCode === investigator.code}
+                aria-haspopup={compact ? "dialog" : undefined}
                 onClick={() => {
-                  setSelection(null);
                   setOpenCode(
                     openCode === investigator.code ? null : investigator.code,
                   );
@@ -406,13 +444,23 @@ export function InvestigatorLibrary({
               >
                 <span>
                   {compact
-                    ? openCode === investigator.code
-                      ? "Close details"
+                    ? canPlay
+                      ? `Deck · ${STARTER_DECKS[investigator.code].length} cards`
                       : "Deck & source"
                     : deckSummary(investigator)}
                 </span>
                 <FileText size={16} aria-hidden="true" />
               </button>
+              {compact && canPlay && onChooseSolo && (
+                <button
+                  className="choose-solo"
+                  aria-label={`Play solo as ${investigator.name}`}
+                  aria-pressed={solo}
+                  onClick={() => onChooseSolo(investigator.code)}
+                >
+                  <User size={15} aria-hidden="true" /> Solo
+                </button>
+              )}
             </article>
           );
         })}
@@ -426,7 +474,15 @@ export function InvestigatorLibrary({
           </Button>
         </div>
       )}
-      {compact && details}
+      {compact && opened && (
+        <Modal
+          title={`${opened.name} deck and source`}
+          onClose={() => setOpenCode(null)}
+          wide
+        >
+          <div className="setup-deck">{details}</div>
+        </Modal>
+      )}
       {!compact && (
         <p className="library-scope-note">
           Public investigator printings are available to browse. The built-in
@@ -450,7 +506,7 @@ function InvestigatorDeck({
 }: {
   investigator: Card;
   inspect: (code: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
   onStart?: (code?: string) => void;
   onExpandedPlay?: (code: string) => void;
 }) {
@@ -489,13 +545,15 @@ function InvestigatorDeck({
           <h2>{investigator.name}</h2>
           <p>{investigator.subname}</p>
         </div>
-        <button
-          className="library-close"
-          aria-label="Close investigator deck details"
-          onClick={onClose}
-        >
-          <X size={19} />
-        </button>
+        {onClose && (
+          <button
+            className="library-close"
+            aria-label="Close investigator deck details"
+            onClick={onClose}
+          >
+            <X size={19} />
+          </button>
+        )}
       </div>
       <div className="library-detail-summary">
         <div className="library-detail-identity">

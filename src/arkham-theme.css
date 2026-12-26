@@ -1873,27 +1873,6 @@ select {
   background: #263f2d;
   color: #b1bc8d;
 }
-.guide-grid article {
-  background: #15271e;
-  border-color: #8b8a533e;
-}
-.guide-grid h2 {
-  color: #d2c398;
-}
-.guide-grid p,
-.coverage-note p {
-  color: #a5b39b;
-}
-.coverage-note {
-  background: #263f2840;
-  border-color: #87965b40;
-}
-.coverage-note h3 {
-  color: #ccca9e;
-}
-.source-links a {
-  color: #baa678;
-}
 .resolution-page {
   background: #101e17;
 }

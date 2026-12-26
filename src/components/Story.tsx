@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { BookOpen, ArrowRight, Check } from "@phosphor-icons/react";
+import { ArrowRight, Check, MapPin, Key } from "@phosphor-icons/react";
 import {
   INTRODUCTION,
   PURSUER_RESOLUTION,
@@ -7,7 +7,7 @@ import {
 } from "../game/story";
 import type { GameState } from "../game/types";
 import { Button } from "./Common";
-import { Embers } from "./Motion";
+import { AmbientScene } from "./AmbientScene";
 
 export function Introduction({
   page,
@@ -21,22 +21,25 @@ export function Introduction({
   const passage = INTRODUCTION[page === "campaign" ? 0 : 1];
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [page]);
+    const node = heading.current;
+    node?.focus({ preventScroll: true });
+    if (replay) node?.closest(".modal")?.scrollTo(0, 0);
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page, replay]);
   return (
     <section
       className={`campaign-story intro-${page}`}
       aria-label="Campaign introduction"
     >
-      <div className="story-atmosphere">
-        <Embers />
-      </div>
-      <article className="story-paper" key={page}>
-        <div className="story-folio">
-          <BookOpen size={21} />
-          <span>{page === "campaign" ? "I" : "II"}</span>
+      <AmbientScene
+        key={page}
+        scene={page === "campaign" ? "flood" : "study"}
+      />
+      <article className="story-paper" key={page + "-text"}>
+        <div className="case-caption">
+          <span />
+          {passage.chapter}
         </div>
-        <div className="eyebrow">{passage.chapter}</div>
         <h1 ref={heading} tabIndex={-1}>
           {passage.title}
         </h1>
@@ -45,20 +48,19 @@ export function Introduction({
         </div>
         {page === "scenario" && (
           <p className="story-start-note">
-            Your investigation begins in Your Friend’s Room. Prepare your
-            opening hand, then search for clues.
+            <Key size={21} aria-hidden="true" />
+            <span>
+              Prepare your opening hand, then search Your Friend’s Room for
+              clues.
+            </span>
           </p>
         )}
         <footer>
-          <span>
-            {replay ? "The story so far" : "Read at your own pace"} ·{" "}
-            {page === "campaign" ? "1" : "2"} / 2
-          </span>
           <Button
             onClick={(event) => {
               if (event.detail < 2) onContinue();
             }}
-            className="story-continue"
+            className="story-continue gold-action"
           >
             {page === "campaign"
               ? "Continue to scenario intro"
@@ -69,6 +71,16 @@ export function Introduction({
           </Button>
         </footer>
       </article>
+      <div className="story-folio">
+        <MapPin size={17} aria-hidden="true" />
+        <span>
+          {page === "campaign" ? "Arkham, 1926" : "Miskatonic University"}
+        </span>
+        <i aria-hidden="true" />
+        <span aria-label={page === "campaign" ? "Page 1 of 2" : "Page 2 of 2"}>
+          {page === "campaign" ? "01" : "02"} / 02
+        </span>
+      </div>
     </section>
   );
 }

@@ -1,138 +1,450 @@
-.modal.compact:has(.test-chance) .test-values {
-  gap: clamp(12px, 6vw, 46px);
-  margin: 12px 0 0;
-  padding: 10px 0;
-  background: #0d211c;
+/* One frame for the commitment and reveal prevents the table from shifting
+   as the player moves between them. */
+.modal.compact:has(.skill-intro) {
+  --skill-line: #c49e614f;
+  width: 624px;
+  max-width: 100%;
+  padding: 23px 26px;
+  scrollbar-gutter: auto;
+  border-color: #bc9e68;
+  background:
+    radial-gradient(ellipse at 0% 0%, #26414688, transparent 65%),
+    linear-gradient(145deg, #13292d, #0b191c);
+  box-shadow:
+    inset 0 0 0 4px #bb95561c,
+    0 30px 100px #000a;
 }
-.modal.compact .test-values > div > span.game-symbol {
-  width: auto;
-  color: #dfcd92;
+.modal.compact .skill-intro {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  margin: 0 0 6px;
 }
-.modal.compact .test-values > div > span:last-child {
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  color: #c4ceb9;
+.skill-intro::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -18px;
+  bottom: -42px;
+  right: -12px;
+  width: 38%;
+  pointer-events: none;
+  background: url("/art/chaos-bag.webp") center 66% / cover;
+  mask-image: radial-gradient(ellipse at 100% 25%, #000b, transparent 74%);
 }
-.modal.compact:has(.test-chance) .test-values strong {
-  font-size: 34px;
-  line-height: 1;
+.modal.compact .skill-intro .eyebrow {
+  color: #ebc488;
+  font: 650 12px/1.35 var(--engraved);
+  letter-spacing: 0.12em;
 }
-.modal.compact .test-chance {
+.modal.compact .skill-intro h2 {
+  margin: 5px 0 0;
+  font: 550 clamp(23px, 3.1vw, 29px)/1.12 var(--engraved);
+  color: #f7ead3;
+  text-wrap: balance;
+  text-shadow: 0 2px 8px #06191c;
+}
+.modal.compact:has(.skill-intro)
+  :is(.investigation-source-summary, .test-source-summary) {
+  position: relative;
+  padding: 0;
+  margin: 0 0 12px;
+  background: none;
+  border: 0;
+  color: #c2ccc7;
+  font: 16px/1.25 var(--font-reading);
+}
+.skill-summary {
+  margin: 14px 0;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  padding: 9px 12px 0;
-  margin: 0 0 10px;
-  border-top: 0;
-  background: #162e27;
-  font-size: 12px;
-  font-weight: 600;
+  background: #071719bb;
+  border: 1px solid var(--skill-line);
+  border-radius: 11px 2px;
+}
+.modal.compact .skill-summary .test-values {
+  gap: clamp(10px, 3vw, 24px);
+  margin: 0;
+  padding: 10px 0;
+  background: none;
+  border: 0;
+}
+.skill-summary .test-values:only-child {
+  grid-column: 1 / -1;
+}
+.modal.compact .skill-summary .test-values > div {
+  gap: 3px 7px;
+  color: #e4c48d;
+}
+.modal.compact .skill-summary .test-values > div > span.game-symbol {
+  width: auto;
+  color: #e4c48d;
+}
+.modal.compact .skill-summary .test-values > div > span:last-child,
+.modal.compact .skill-summary .test-chance {
+  font: 600 12px/1.15 var(--engraved);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #d6d7c9;
+}
+.modal.compact .skill-summary .test-values .versus {
+  color: #9aaea8;
+  font-size: 22px;
+}
+.modal.compact .skill-summary .test-values strong {
+  font-size: 36px;
+  line-height: 1;
+  color: #f4e8d3;
+}
+.modal.compact .skill-summary .test-chance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 10px;
+  margin: 10px 0;
+  border: none;
+  border-left: 1px solid var(--skill-line);
+  background: none;
+}
+.skill-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 66px;
+  height: 66px;
+}
+.skill-dial svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+  stroke: #2c4040;
+}
+.skill-dial circle + circle {
+  stroke: #92d6be;
+  transition: stroke-dashoffset 320ms ease-out;
 }
 .modal.compact .test-chance strong {
-  font-size: 27px;
+  font: 600 23px/1 var(--font-reading);
+  color: #c4f3dc;
 }
 .modal.compact .test-chance small {
   display: block;
-  margin-top: 2px;
-  font-size: 13px;
-  font-weight: 400;
-  color: #bfd0bf;
+  margin-top: 4px;
+  font: 400 15px/1.1 var(--font-reading);
+  color: #b4c6c1;
+}
+.skill-comparison,
+.skill-known,
+.test-bag {
+  border-top: 1px solid var(--skill-line);
+  color: #c4d4ce;
+  font: 16px/1.2 var(--font-reading);
+  align-self: stretch;
+}
+.skill-comparison,
+.skill-known,
+.test-bag summary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
 }
 .skill-comparison {
-  justify-self: end;
-  text-transform: none;
-  color: #c7d5c9;
-  font-weight: 400;
-  font-size: 14px;
-  line-height: 1.25;
-  letter-spacing: normal;
-}
-.skill-comparison > span {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
+  grid-column: 2;
+  grid-row: 2;
+  gap: clamp(12px, 4vw, 22px);
 }
 .skill-comparison b {
-  color: #f0dfac;
+  margin-left: 3px;
+  color: #f2d39a;
 }
-.skill-meter {
-  grid-column: 1/-1;
-  background: #081913;
-  margin-inline: -12px;
+.skill-known,
+.test-bag {
+  grid-column: 1;
+  grid-row: 2;
 }
-.skill-meter > span {
-  display: block;
-  height: 3px;
-  background: linear-gradient(90deg, #c4aa69, #8ed2b6);
+.skill-known {
+  text-align: center;
+  padding: 6px;
 }
-.modal.compact .test-instructions,
-.modal.compact .test-footnote {
+.test-bag summary {
+  color: #efd19b;
+  cursor: pointer;
+  list-style: none;
+}
+.test-bag summary::-webkit-details-marker {
+  display: none;
+}
+.test-bag summary:hover {
+  background: #cbb88012;
+}
+.test-bag[open] summary svg {
+  transform: rotate(180deg);
+}
+/* An expanded bag shares the full width below the two comparisons. */
+.skill-summary:has(.test-bag[open]) .skill-comparison {
+  align-self: start;
+  pointer-events: none;
+  z-index: 1;
+}
+.test-bag[open] {
+  grid-column: 1 / -1;
+}
+.test-bag[open] summary {
+  width: 50%;
+}
+.test-bag > div {
+  border-top: 1px solid var(--skill-line);
+  text-align: center;
+  padding: 12px;
+}
+.test-bag ul {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.test-bag li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 72px;
+  font-size: 14px;
+}
+.test-bag li > span:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  text-transform: capitalize;
+}
+.test-bag [data-outcome="Pass"] {
+  color: #abe0bf;
+}
+.test-bag [data-outcome="Fail"] {
+  color: #e6a193;
+}
+.test-bag p {
+  margin: 12px 0 0;
+}
+.commit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.commit-heading h3 {
+  font: 600 17px/1.25 var(--engraved);
+  color: #f1dbb4;
+  letter-spacing: 0;
+}
+.commit-heading > span {
+  font: 500 15px/1.2 var(--font-reading);
+  color: #d7c094;
+}
+.modal.compact .test-instructions {
   font-size: 16px;
-  line-height: 1.3;
-  color: #c4ceb9;
+  line-height: 1.25;
+  margin: 4px 0 0;
+  color: #c4d0cc;
+}
+.modal.compact .commit-list {
+  margin: 10px 0 14px;
+  max-height: clamp(130px, 31dvh, 292px);
+  overscroll-behavior: contain;
+}
+.modal.compact :is(.test-instructions, .commit-list):empty {
+  display: none;
 }
 .modal.compact .commit-list > button {
   flex-shrink: 0;
-  font-size: 16px;
-  line-height: 1.13;
-  padding: 8px 11px;
+  padding: 6px 13px 6px 8px;
+  gap: 12px;
+  background: #152e32;
+  color: #ece5d3;
+  border: 1px solid #96b2a837;
+  border-radius: 4px;
+  font: 550 18px/1.1 var(--font-reading);
 }
-.modal.compact .commit-list > button.selected:disabled {
+.modal.compact .commit-list > button:hover:not(:disabled) {
+  background: #203f41;
+  border-color: #cca766a1;
+}
+.modal.compact .commit-list > button.selected {
+  background: linear-gradient(105deg, #34463b, #283429);
+  color: #fae5b5;
+  border-color: #ceaa6a;
   opacity: 1;
-  border-color: #938a56;
+}
+.commit-art {
+  flex: 0 0 52px;
+  height: 44px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #ffe1a640;
+  background-position: 58% 22%;
+  background-size: 170% auto;
 }
 .modal.compact .commit-list > button > b {
-  font-size: 18px;
-  color: #e6dca7;
+  font-size: 22px;
+  color: #f5d8a0;
 }
 .modal.compact .commit-owner {
-  font-size: 13px;
-  color: #bdcab9;
+  font: 400 15px/1.1 var(--font-reading);
+  color: #bbccc5;
   margin-top: 2px;
 }
 .modal.compact .commit-check {
   flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  color: #e7cc92;
+  border: 1px solid #cbb68277;
+  border-radius: 50%;
+}
+.modal.compact .selected .commit-check {
+  background: #edcf92;
+  color: #172f31;
+}
+.modal.compact .boost-list .test-instructions {
+  flex-basis: 100%;
 }
 .modal.compact .boost-list .button {
-  font-size: 15px;
+  font-size: 16px;
   padding: 8px 12px;
-  min-height: 40px;
+  min-height: 42px;
 }
-@media (max-width: 440px) {
-  .modal.compact:has(.test-chance) {
+.modal.compact :is(.commit-list button, .test-bag summary):focus-visible {
+  outline: 2px solid #ffde90;
+  outline-offset: -3px;
+}
+.modal.compact :is(.chaos-draw-trigger, .chaos-draw-actions .button.full) {
+  font: 600 18px/1.1 var(--font-reading);
+  color: #152524;
+  border-color: #f6dcaa;
+  background: linear-gradient(105deg, #edd4a6, #d5b278);
+  min-height: 48px;
+}
+@media (max-width: 620px) {
+  .modal-backdrop:has(.skill-intro) {
+    padding: 10px;
+  }
+  .modal.compact:has(.skill-intro) {
     padding: 16px;
-    scrollbar-gutter: auto;
+    max-height: calc(100dvh - 20px);
   }
-  .modal.compact:has(.test-chance) .modal-intro {
-    padding: 0;
-    margin-bottom: 12px;
+  .modal.compact .skill-intro .eyebrow {
+    font-size: 11px;
   }
-  .modal.compact:has(.test-chance) .modal-intro h2 {
+  .modal.compact .skill-summary .test-chance {
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+    padding: 0 5px;
+  }
+  .modal.compact .skill-summary .test-chance small {
+    font-size: 13px;
+    margin-top: 2px;
+  }
+  .modal.compact .skill-summary .test-values {
+    gap: 4px;
+    padding: 6px;
+  }
+  .modal.compact .skill-summary .test-values > div {
+    gap: 5px;
+  }
+  .modal.compact .skill-summary .test-values strong {
+    font-size: 30px;
+  }
+  .modal.compact .skill-summary .test-values > div > span:last-child,
+  .modal.compact .skill-summary .test-chance {
+    font-size: 10px;
+  }
+  .modal.compact .skill-summary .test-values:not(:only-child) {
+    flex-direction: column;
+    gap: 9px;
+  }
+  .modal.compact .skill-summary .test-values:not(:only-child) > div {
+    max-width: none;
+    flex-wrap: nowrap;
+  }
+  .modal.compact .skill-summary .test-values:not(:only-child) .versus {
+    display: none;
+  }
+  .modal.compact .skill-summary .test-values:not(:only-child) strong {
     font-size: 26px;
-    margin-top: 5px;
   }
-  .modal.compact:has(.test-chance)
-    :is(.investigation-source-summary, .test-source-summary) {
-    padding: 8px 11px;
-    font-size: 16px;
-    line-height: 1.25;
+  .modal.compact
+    .skill-summary
+    .test-values:not(:only-child)
+    > div
+    > span:last-child {
+    min-width: 65px;
+    text-align: left;
   }
-  .modal.compact:has(.test-chance) :is(.commit-list, .boost-list) {
-    margin: 10px 0;
+  .skill-dial {
+    flex-basis: 52px;
+    width: 52px;
+    height: 52px;
   }
-  .modal.compact .boost-list .button {
-    font-size: 14px;
-    padding-inline: 6px;
-    width: 100%;
-  }
-  .modal.compact .test-chance {
-    grid-template-columns: 1fr auto;
+  .modal.compact .test-chance strong {
+    font-size: 19px;
   }
   .skill-comparison {
-    grid-column: 1/-1;
-    justify-self: stretch;
+    gap: 8px;
+  }
+  .skill-comparison > span {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 6px 0;
+    font-size: 14px;
+  }
+  .skill-comparison b {
+    margin: 0;
+  }
+  .skill-known,
+  .test-bag summary {
+    font-size: 14px;
+    gap: 3px;
+    text-align: center;
+  }
+  .test-bag > div {
+    padding: 10px 5px;
+  }
+  .test-bag ul {
+    gap: 10px 2px;
+  }
+  .modal.compact .skill-intro h2 {
+    font-size: clamp(19px, 5.4vw, 25px);
+  }
+  .modal.compact .commit-list > button {
+    font-size: 16px;
+    gap: 7px;
+    padding: 6px;
+  }
+  .modal.compact .commit-owner {
+    font-size: 14px;
+  }
+  .commit-heading h3 {
+    font-size: 15px;
+  }
+  .commit-art {
+    flex-basis: 39px;
+    height: 36px;
+  }
+  .modal.compact .boost-list .button {
+    width: 100%;
   }
 }

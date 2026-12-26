@@ -37,10 +37,9 @@
 .table-jumps {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   justify-content: flex-end;
   min-width: 0;
-  margin: 0 0 10px;
 }
 .table-jumps button {
   display: flex;
@@ -52,12 +51,22 @@
   color: #edd9b6;
   background: #102327;
   min-height: 42px;
-  padding: 0 13px;
+  padding: 0 10px;
+  font-size: 16px;
   font-weight: 500;
 }
 .table-jumps button svg,
 .table-jumps button span {
   color: #e3be7d;
+}
+.table-jumps button span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.table-jumps [aria-keyshortcuts="t"] {
+  border-color: #e8966766;
+  background: #44271f;
+  color: #ffd5b7;
 }
 .table-jumps button:hover {
   background: #244349;
@@ -71,33 +80,174 @@
   border-radius: 4px;
   margin-left: 2px;
 }
-.game-page :is(.location-board, .hand-section, .objective-ribbon) {
-  scroll-margin-top: 100px;
+.game-page :is(.location-board, .hand-section, .objective-ribbon, .enemy-zone) {
+  scroll-margin-top: 66px;
 }
 .game-page
-  :is(.location-board, .hand-section, .objective-ribbon):focus-visible {
+  :is(
+    .location-board,
+    .hand-section,
+    .objective-ribbon,
+    .enemy-zone
+  ):focus-visible {
   outline: 2px solid #e7c47d;
   outline-offset: 4px;
 }
-@media (min-width: 940px) {
-  .in-game .game-page:has(.seat:only-child) .party-bar {
-    display: inline-block;
-    vertical-align: middle;
-    width: 310px;
-    margin: 0;
+@media (min-width: 961px) {
+  .table-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    padding: 6px 0;
+    background: #0c1a1ef7;
   }
-  .in-game .game-page:has(.seat:only-child) .table-jumps {
-    display: inline-flex;
-    vertical-align: middle;
-    width: calc(100% - 310px);
+  .in-game .game-page .table-toolbar .phase-track {
+    flex: 1;
+    max-width: none;
     margin: 0;
+    padding: 3px;
   }
-  .in-game .game-page:has(.seat:only-child) .seat {
-    min-width: 0;
-    max-width: 100%;
+  .in-game .game-page .table-toolbar .phase-track > div {
+    justify-content: center;
+    padding: 7px 4px;
+    font-size: 12px;
+    letter-spacing: 0.065em;
+    gap: 6px;
+  }
+  .in-game .game-page .table-toolbar .phase-track .phase-symbol {
+    margin-left: 0;
+    color: currentColor;
+  }
+  .in-game .game-page .phase-track > div > :is(span, svg:last-child) {
+    display: none;
+  }
+  .in-game .game-page .action-bar {
+    top: 54px;
+  }
+  .game-page
+    :is(
+      .hand-section,
+      .enemy-zone,
+      .investigator-mat,
+      .tool-selector,
+      .location-abilities,
+      .table-main button
+    ) {
+    scroll-margin-top: 140px;
+  }
+  .in-game .game-page .table-heading .party-bar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 0;
+    align-items: center;
+  }
+  .in-game .game-page .table-heading .seat-hint {
+    padding: 0;
+    margin: 0;
+    display: block;
+    text-wrap: pretty;
+    flex: 0 1 260px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .table-heading .seat-hint svg {
+    margin-right: 5px;
+    vertical-align: text-bottom;
+  }
+  .in-game .game-page .table-heading .party-seats {
+    flex: 1;
+  }
+  .in-game .game-page .table-heading .seat {
+    flex: 1;
+    max-width: 410px;
+  }
+  .in-game .game-page .action-bar > .action-button {
+    flex: 1;
+    justify-content: center;
+    gap: 8px;
+  }
+  .in-game .game-page .action-bar .action-price {
+    margin: 0;
+    opacity: 0.85;
+  }
+  .in-game .game-page .action-bar .action-copy small {
+    font-size: 13px;
+    line-height: 1.12;
+    white-space: normal;
+  }
+  .in-game .game-page .action-bar .undo-button {
+    margin-left: 4px;
+    min-height: 44px;
+    font-size: 14px;
   }
 }
-@media (max-width: 939px) {
+@media (min-width: 1150px) {
+  .table-heading:has(.seat:only-child) {
+    display: grid;
+    grid-template-columns: auto minmax(235px, 1fr) auto;
+    align-items: center;
+    gap: 22px;
+  }
+  .in-game .table-heading:has(.seat:only-child) .game-title {
+    display: contents;
+  }
+  .in-game
+    .game-page
+    .table-heading:has(.seat:only-child)
+    .game-title
+    > div:first-child {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .table-heading:has(.seat:only-child) .game-header-actions {
+    grid-area: 1 / 3;
+  }
+  .table-heading:has(.seat:only-child) .seat {
+    margin-inline: auto;
+  }
+}
+@media (min-width: 961px) and (max-width: 1280px) {
+  .in-game .game-page .table-heading .game-title > div:first-child {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .in-game .game-page .table-heading .game-header-actions .history-trigger {
+    font-size: 0;
+    padding: 8px 10px;
+  }
+  .table-jumps button {
+    gap: 4px;
+    padding-inline: 7px;
+    font-size: 15px;
+  }
+  .table-jumps:has([aria-keyshortcuts="t"]) kbd,
+  .in-game .game-page .action-bar .action-price,
+  .in-game .table-heading .seat-number {
+    display: none;
+  }
+  .in-game .game-page .table-toolbar .phase-track > div {
+    font-size: 11px;
+    letter-spacing: 0.01em;
+  }
+  .in-game .game-page .table-heading .seat-hint {
+    flex-basis: 160px;
+  }
+  .in-game .game-page .table-heading .seat {
+    gap: 8px;
+    padding-inline: 7px;
+  }
+  .in-game .game-page .action-bar > .action-button {
+    padding-inline: 4px;
+    gap: 5px;
+  }
+}
+@media (max-width: 960px) {
+  .table-toolbar {
+    display: contents;
+  }
   .table-jumps {
     position: sticky;
     top: 0;
@@ -120,195 +270,337 @@
     position: relative;
     top: auto;
   }
-  .game-page :is(.location-board, .hand-section, .objective-ribbon) {
-    scroll-margin-top: 68px;
-  }
   .in-game .game-title h1 {
     font-size: 22px;
   }
+  .table-main button {
+    scroll-margin-block: 56px 80px;
+  }
 }
-.in-game .app-main .campaign-story {
-  min-height: 100dvh;
+@media (max-width: 465px) {
+  .table-jumps:has([aria-keyshortcuts="t"]) button {
+    font-size: 14px;
+  }
+  .table-jumps:has([aria-keyshortcuts="t"]) button:not(:first-child) svg {
+    display: none;
+  }
+  .in-game .game-page .table-toolbar .phase-track > div {
+    font-size: 11px;
+    letter-spacing: 0;
+    padding-inline: 2px;
+  }
+  .in-game .game-page .table-toolbar .phase-track > div > svg {
+    display: none;
+  }
 }
-.in-game .intro-scenario .story-atmosphere {
-  background:
-    linear-gradient(#08161b70, #09141940),
-    url(/art/chronicle/dormitory.webp) center/cover;
-}
-.in-game .story-paper h1 {
-  font: 600 clamp(27px, 3vw, 44px)/1.14 var(--engraved);
-  letter-spacing: 0.01em;
-}
-.in-game .story-paper footer > span {
-  font-size: 14px;
-}
-.in-game .story-paper .story-continue {
-  background: #163639;
-  color: #ffebc6;
-}
-.modal.wide:has(.mulligan-hand) {
-  max-width: 1040px;
-  border-radius: 5px;
-  border: 1px solid #c9a96e;
-  background: radial-gradient(ellipse at top, #213c40, #09181e 95%);
-  padding: 30px;
-}
-.modal:has(.mulligan-hand) .modal-intro {
-  margin: 0 0 18px;
-}
-.modal:has(.mulligan-hand) .modal-intro h2 {
-  font: 600 clamp(22px, 2.2vw, 32px)/1.2 var(--font-reading);
-  color: #f4e5c8;
-  margin: 8px 0;
-}
-.modal:has(.mulligan-hand) .modal-intro .eyebrow {
-  font: 600 12px/1.3 var(--engraved);
-  color: #e7c17b;
-}
-.modal:has(.mulligan-hand) .modal-intro p {
-  font-size: 17px;
-  line-height: 1.35;
-  color: #bdcec9;
-}
-.modal .mulligan-hand {
-  display: flex;
-  justify-content: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  overflow: visible;
-  padding: 5px 0 12px;
-}
-.opening-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+.in-game .game-page .seat-copy > span {
   gap: 9px;
-  width: calc((100% - 56px) / 5);
-  max-width: 180px;
-  min-width: 0;
-}
-.mulligan-hand .opening-card .card-face {
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  min-width: 0;
-  min-height: 0;
-  aspect-ratio: 0.702;
-  transform: none;
-}
-.mulligan-hand .replacing .card-face {
-  outline: 2px solid #ffcd7e;
-  outline-offset: 3px;
-}
-.replacing .card-face img {
-  opacity: 0.55;
-  filter: saturate(0.5);
-}
-.replace-flag {
-  position: absolute;
-  top: 40%;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 5px;
-  pointer-events: none;
-  background: #10191df5;
-  color: #ffdb93;
-  padding: 9px 0;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1;
+}
+.in-game .game-page .seat-copy > span > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.in-game .game-page .seat-copy > span > span:first-child svg {
+  color: #f49c87;
+}
+.in-game .game-page .seat-copy > span > span:nth-child(2) svg {
+  color: #a4d2ee;
+}
+.in-game .game-page .seat-copy > span > span:nth-child(3) svg {
+  color: #b8d798;
+}
+.in-game .game-page .seat-copy > small,
+.in-game .game-page .objective-copy > small,
+.in-game .game-page .table-zone-label {
+  font-size: 11px;
+}
+.in-game .game-page .action-bar[data-spent="true"] .end-turn:not(:disabled) {
+  background: #e7d3a8;
+  color: #132823;
   font-weight: 600;
+}
+.in-game .game-page .action-bar[data-spent="true"] .end-turn-arrow {
+  color: currentColor;
+  border-color: #13282366;
+}
+.in-game .game-page .action-count small {
+  font-size: 13px;
+}
+.in-game .game-page .tool-selector {
+  flex-wrap: wrap;
+  padding: 0;
+  gap: 5px 12px;
+  color: #ebd5a8;
+}
+.in-game .game-page .tool-selector label {
+  display: flex;
+  flex-wrap: wrap;
+  width: auto;
+  max-width: 100%;
+  font-size: 15px;
+}
+.in-game .game-page .tool-selector select,
+.in-game .game-page .location-abilities .button {
+  font-size: 15px;
+  max-width: 100%;
+  min-height: 40px;
+  color: #f5e7c8;
+  background-color: #132a2d;
+}
+.in-game .game-page .location-abilities .button:not(:disabled):hover {
+  background-color: #23454a;
+}
+.in-game .game-page .investigator-token-pool small,
+.in-game .game-page .deck-caption {
+  font-size: 12px;
+}
+.in-game .game-page .investigator-token-pool {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.in-game .game-page .investigator-token-pool > div {
+  padding-inline: 1px;
+}
+@media (min-width: 1101px) {
+  .in-game .game-page .investigator-identity {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    column-gap: 10px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .in-game .game-page .investigator-token-pool > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .in-game .game-page .investigator-token-pool small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .in-game .game-page .investigator-token-pool small {
+    font-size: 11px;
+  }
+}
+.in-game .game-page .enemy-zone {
+  background: linear-gradient(105deg, #442620, #1a2021);
+  border: 1px solid #c47b555c;
+}
+.in-game .game-page .enemy-row {
+  min-width: 0;
+  flex-basis: 390px;
+  max-width: none;
+  background: #180f0e52;
+}
+.in-game .game-page .enemy-info {
+  width: 100%;
+  text-align: left;
+}
+.in-game .game-page .enemy-info b {
+  font: 600 21px/1.1 var(--font-reading);
+  color: #ffe4bd;
+}
+.in-game .game-page .enemy-info small {
+  font-size: 15px;
+  line-height: 1.3;
+  color: #e8c7b6;
+}
+.in-game .game-page .enemy-values {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.in-game .game-page .enemy-actions button {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 44px;
   font-size: 16px;
 }
-.read-opening {
+.in-game .game-page .enemy-actions .weapon-fight b {
+  font-size: 16px;
+}
+.in-game .game-page .weapon-fight small {
+  font-size: 14px;
+}
+@media (min-width: 961px) {
+  .in-game .game-page .enemy-row:nth-child(2):last-child {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) 2fr;
+    align-items: center;
+  }
+}
+.in-game .game-page .hand-section .zone-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
-  text-align: left;
-  gap: 6px;
-  min-height: 38px;
-  background: #0b181c;
-  border: 1px solid #b9c0a740;
-  color: #e9d7ae;
-  border-radius: 3px;
-  flex: 1;
-  font: 500 15px/1.1 var(--font-reading);
-  padding: 6px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
 }
-.read-opening:hover {
-  border-color: #c5a56a;
+.in-game .game-page .hand-section .zone-heading > button {
+  margin-left: auto;
+  font-size: 14px;
+  color: #d0ded7;
+  min-height: 40px;
 }
-.modal:has(.mulligan-hand) .modal-footer {
+.hand-nav {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 10px;
+  gap: 6px;
+  margin-left: auto;
 }
-.hand-overview {
-  flex: 1;
-  min-width: 0;
+.hand-nav button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #102327;
+  border: 1px solid #d5b87f77;
+  border-radius: 4px;
+  color: #f4d79f;
 }
-.hand-overview strong,
-.hand-overview span {
+.hand-nav button:hover:not(:disabled) {
+  background: #244349;
+}
+.hand-nav button:disabled {
+  opacity: 0.4;
+}
+.in-game .game-page .hand-row {
+  align-items: start;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 8px;
+  overscroll-behavior-inline: contain;
+}
+.in-game .game-page .hand-card-wrap {
+  scroll-snap-align: start;
+}
+.in-game .game-page .hand-card-name {
+  display: grid;
+  align-items: center;
+  min-height: 2.2em;
+  text-align: center;
+  text-wrap: balance;
+  font: 500 16px/1.1 var(--font-reading);
+  color: #f5e9ce;
+  margin-top: 8px;
+}
+.in-game .game-page .hand-card-wrap .play-card {
+  margin-top: 5px;
+  min-height: 43px;
+  font-size: 16px;
+}
+.in-game .game-page .hand-card-wrap .play-card:disabled {
+  color: #bfd2cb;
+  font-size: 14px;
+}
+.in-game .game-page .hand-card-wrap .play-card:not(:disabled) {
+  background: linear-gradient(120deg, #24554f, #173b39);
+  color: #ffe8b2;
+  border-color: #c6a76f88;
+}
+.in-game .game-page .hand-card-wrap .play-card:hover:not(:disabled) {
+  border-color: #e7c789;
+  background: #33605b;
+}
+.in-game .game-page .hand-reason,
+.empty-hand {
   display: block;
+  margin: 7px 0 0;
+  font-size: 14px;
+  line-height: 1.2;
+  text-wrap: balance;
+  text-align: center;
+  color: #f1bf95;
 }
-.hand-overview strong {
-  font-size: 18px;
-  color: #ebce9a;
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .in-game .game-page .hand-row {
+    scroll-behavior: smooth;
+  }
 }
-.hand-overview span {
-  font-size: 15px;
-  color: #bccac6;
-  margin-top: 4px;
-}
-@media (max-width: 700px) {
-  .in-game .app-main .campaign-story {
-    min-height: calc(100dvh - 68px);
+@media (max-width: 760px) {
+  .in-game .game-page .party-seats:has(.seat:nth-child(2)) {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    overflow: visible;
+    padding: 0;
   }
-  .modal-backdrop:has(.mulligan-hand) {
-    padding: 8px;
+  .in-game .game-page .table-heading .seat:not(:only-child) {
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 4px;
   }
-  .modal.wide:has(.mulligan-hand) {
-    max-height: 96dvh;
-    padding: 18px;
+  .in-game .game-page .seat-copy > small {
+    font-size: 10px;
+    letter-spacing: 0;
   }
-  .modal .mulligan-hand {
-    gap: 13px 9px;
-  }
-  .opening-card {
-    width: calc((100% - 18px) / 3);
-    gap: 6px;
-  }
-  .read-opening {
-    font-size: 14px;
+  .in-game .game-page .seat-copy > span {
     gap: 4px;
-    overflow-wrap: anywhere;
+    font-size: 13px;
   }
-  .replace-flag {
+  .in-game .game-page .seat-copy > span svg {
+    width: 12px;
+    height: 12px;
+  }
+  .in-game .game-page .seat-hint {
+    margin-top: 5px;
     font-size: 14px;
   }
-  .modal:has(.mulligan-hand) .modal-footer {
-    align-items: stretch;
-    flex-direction: column;
+  .in-game .game-page .seat-hint > span {
+    display: none;
   }
-  .modal:has(.mulligan-hand) .modal-footer > .button {
-    width: 100%;
+  .in-game .game-page .hand-section .zone-heading > button {
+    margin: 0;
+    max-width: none;
+    order: 3;
     justify-content: center;
-    min-height: 46px;
+    flex-basis: 100%;
+  }
+  .in-game .game-page .hand-section .hand-row {
+    padding-inline: 2px;
+    gap: 10px;
+    scroll-padding-inline: 2px;
+  }
+  .in-game .game-page .hand-row .hand-card-wrap {
+    width: clamp(116px, calc((100% - 10px) / 2), 170px);
+  }
+  .in-game .game-page .hand-row .hand-card-wrap .card-face {
+    width: 100%;
+    min-width: 0;
   }
 }
-@media (max-width: 379px) {
-  .modal.wide:has(.mulligan-hand) {
-    padding: 14px;
-  }
-  .read-opening svg {
-    display: none;
-  }
-  .read-opening {
+@media (max-width: 584px) {
+  .in-game .game-page .seat:not(:only-child) {
+    flex-direction: column;
     text-align: center;
-    padding: 4px 2px;
+    gap: 4px;
   }
-  .replace-flag svg {
-    display: none;
+  .in-game .game-page .seat:not(:only-child) .seat-copy {
+    width: 100%;
+    align-items: center;
+  }
+  .in-game .game-page .seat:not(:only-child) .seat-portrait {
+    width: 38px;
+    height: 38px;
+  }
+  .in-game .game-page .seat:not(:only-child) .seat-copy > strong {
+    white-space: normal;
+    font-size: clamp(14px, 4.1vw, 18px);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .in-game .game-page .seat:not(:only-child) .seat-copy > span {
+    margin-top: auto;
+    justify-content: center;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .in-game .game-page .seat:not(:only-child) .seat-copy > span > span {
+    gap: 1px;
   }
 }
 @media (min-width: 961px) and (max-height: 850px) {

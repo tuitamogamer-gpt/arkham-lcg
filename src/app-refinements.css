@@ -80,9 +80,6 @@
 .toast.is-warning > svg {
   color: #efc080;
 }
-.guide-page .coverage-note button {
-  margin-top: 16px;
-}
 @media (max-width: 760px) {
   .sidebar-control.has-update {
     position: relative;

@@ -25,7 +25,10 @@ function useCinematicMotion() {
   const [cinematic, setCinematic] = useState(cinematicMotion);
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setCinematic(cinematicMotion());
+    // Once revealed, a change back to full motion must never re-hide a result.
+    const update = () => {
+      if (!cinematicMotion()) setCinematic(false);
+    };
     const observer = new MutationObserver(update);
     observer.observe(document.documentElement, {
       attributes: true,
@@ -165,13 +168,16 @@ export function ChaosDraw({
   children: ReactNode;
 }) {
   const cinematic = useCinematicMotion();
-  const [playEntrance] = useState(() => animate && cinematic);
+  const hasTokens = test.tokens.length > 0;
+  const [requested] = useState(animate);
+  const freshDraw = requested && hasTokens && !test.early;
+  const playEntrance = freshDraw && cinematic;
   const [phase, setPhase] = useState<DrawPhase>(
     playEntrance ? "stirring" : "settled",
   );
   const [skipped, setSkipped] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const instant = !playEntrance || !cinematic || skipped;
+  const instant = !playEntrance || skipped;
   const ready = instant || phase === "settled";
   const visiblePhase = instant ? "settled" : phase;
   const stagger = Math.min(180, 1000 / Math.max(1, test.tokens.length - 1));
@@ -190,7 +196,7 @@ export function ChaosDraw({
     }
   }, [ready]);
   useEffect(() => {
-    if (!playEntrance || !cinematic || skipped) return;
+    if (instant) return;
     // These timers change presentation only. The engine has already drawn once;
     // only the player's Resolve button is allowed to apply the test's effects.
     const timers = [
@@ -199,28 +205,50 @@ export function ChaosDraw({
       window.setTimeout(() => setPhase("settled"), 2850 + tail),
     ];
     return () => timers.forEach(window.clearTimeout);
-  }, [playEntrance, cinematic, skipped, tail]);
+  }, [instant, tail]);
 
+  const tokenSoundPlayed = useRef(false);
   useEffect(() => {
-    if (visiblePhase === "revealing") audio.play("token");
-  }, [visiblePhase]);
+    if (
+      freshDraw &&
+      (ready || visiblePhase === "revealing") &&
+      !tokenSoundPlayed.current
+    ) {
+      tokenSoundPlayed.current = true;
+      audio.play("token");
+    }
+  }, [visiblePhase, freshDraw, ready]);
   useEffect(() => {
-    if (!ready) return;
-    if (instant) audio.play("token");
-    window.setTimeout(
+    if (!requested || !ready) return;
+    const timer = window.setTimeout(
       () => audio.play(test.success ? "success" : "failure"),
-      instant ? 120 : 0,
+      instant && freshDraw ? 120 : 0,
     );
-    // The outcome sound belongs to the moment the verdict becomes visible.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
-  const autoFail = test.tokens.includes("auto_fail");
+    return () => window.clearTimeout(timer);
+  }, [requested, ready, test.success, freshDraw]);
+  const autoFail = test.autoFail || test.tokens.includes("auto_fail");
   const outcome = test.success ? "passed" : "failed";
+  const raw = value + test.modifier;
+  const total = Math.max(0, raw);
+  const margin = Math.abs(test.margin ?? total - test.difficulty);
+  const result = autoFail
+    ? test.stellaSign
+      ? "Stella chose to fail"
+      : "Auto-fail token"
+    : test.success
+      ? margin
+        ? `Passed by ${margin}`
+        : "A tie passes"
+      : `Failed by ${margin}`;
   const names = test.tokens.map((t) => t.replaceAll("_", " ")).join(", ");
   const caption = ready
-    ? test.tokens.length > 1
+    ? test.tokens.length > 3
       ? `${test.tokens.length} tokens drawn`
-      : "The token is revealed"
+      : test.defiance && test.tokens.includes(test.defiance)
+        ? `${test.defiance.replaceAll("_", " ")} ignored`
+        : test.tokens.length > 1 || !Number.isFinite(Number(test.tokens[0]))
+          ? names
+          : "Skill modifier"
     : visiblePhase === "stirring"
       ? "Something stirs in the dark…"
       : visiblePhase === "drawing"
@@ -231,121 +259,124 @@ export function ChaosDraw({
     <section
       className={`chaos-draw ${instant ? "is-instant" : "is-cinematic"} ${ready ? `is-ready ${outcome}` : ""}`}
       data-phase={visiblePhase}
-      aria-label="Chaos bag draw"
+      aria-label={hasTokens ? "Chaos bag draw" : "Skill test without a draw"}
       style={{ "--draw-tail": `${tail}ms` } as CSSProperties}
     >
-      <div className="chaos-draw-heading">
-        <span>
-          <StarFour size={13} weight="thin" /> THE CHAOS BAG
-        </span>
-        <div className="chaos-draw-steps" aria-hidden="true">
-          {["Stir", "Draw", "Reveal"].map((label, i) => (
-            <span
-              key={label}
-              className={
-                i <=
-                (ready
-                  ? 2
-                  : visiblePhase === "stirring"
-                    ? 0
-                    : visiblePhase === "drawing"
-                      ? 1
-                      : 2)
-                  ? "active"
-                  : ""
-              }
-            >
-              <i />
-              {label}
+      {hasTokens ? (
+        <>
+          <div className="chaos-draw-heading">
+            <span>
+              <StarFour size={13} weight="thin" /> THE CHAOS BAG
             </span>
-          ))}
-        </div>
-      </div>
-      <div
-        className={`chaos-stage ${test.tokens.length > 3 ? "many-tokens" : ""} ${test.tokens.length > 12 ? "crowded-tokens" : ""}`}
-      >
-        <div className="chaos-atmosphere" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="chaos-orbit" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <span>✦</span>
-          <span>✦</span>
-        </div>
-        <div className="chaos-dust" aria-hidden="true">
-          {Array.from({ length: 22 }, (_, i) => (
-            <i
-              key={i}
-              style={
-                {
-                  "--angle": `${i * 137.5}deg`,
-                  "--distance": `${76 + (i % 5) * 22}px`,
-                  "--delay": `${(i % 8) * 90}ms`,
-                  "--drift": `${(i % 2 ? -1 : 1) * (10 + i * 2)}px`,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
-        <div className="chaos-mixing-tokens" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, i) => (
-            <i key={i} style={{ "--mix-index": i } as CSSProperties}>
-              <StarFour weight="thin" />
-            </i>
-          ))}
-        </div>
-        <div className="chaos-bag-wrap">
-          <ChaosPouch />
-        </div>
-        <div className="chaos-impact" aria-hidden="true">
-          <i />
-          <i />
-        </div>
-        <div className="chaos-token-cast" aria-hidden={!ready}>
-          {test.tokens.map((token, i) => (
-            <div
-              className="chaos-coin-flight revealed-token"
-              key={`${i}-${token}`}
-              style={
-                {
-                  "--coin-delay": `${i * stagger}ms`,
-                  "--coin-tilt": `${i % 2 ? 8 : -8}deg`,
-                } as CSSProperties
-              }
-            >
-              <div className="chaos-coin-shadow" />
-              <div className="chaos-coin-rotor">
-                <div className="chaos-coin-face chaos-coin-front">
-                  <Token token={token} large />
-                  <i className="chaos-coin-glint" />
-                </div>
-                <div
-                  className="chaos-coin-face chaos-coin-back"
-                  aria-hidden="true"
+            <div className="chaos-draw-steps" aria-hidden="true">
+              {["Stir", "Draw", "Reveal"].map((label, i) => (
+                <span
+                  key={label}
+                  className={
+                    i <=
+                    (ready
+                      ? 2
+                      : visiblePhase === "stirring"
+                        ? 0
+                        : visiblePhase === "drawing"
+                          ? 1
+                          : 2)
+                      ? "active"
+                      : ""
+                  }
                 >
-                  <span>
-                    <Eye size={42} weight="thin" />
-                  </span>
-                  <i className="chaos-coin-glint" />
-                </div>
-              </div>
+                  <i />
+                  {label}
+                </span>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="chaos-stage-caption" role="status">
-          <span key={caption}>{caption}</span>
-        </div>
-      </div>
-      <div className="chaos-verdict-slot">
-        {ready ? (
+          </div>
           <div
-            className={`test-outcome chaos-verdict ${outcome}`}
-            aria-live="polite"
+            className={`chaos-stage ${test.tokens.length > 3 ? "many-tokens" : ""} ${test.tokens.length > 12 ? "crowded-tokens" : ""}`}
           >
+            <div className="chaos-atmosphere" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+            <div className="chaos-orbit" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <span>✦</span>
+              <span>✦</span>
+            </div>
+            <div className="chaos-dust" aria-hidden="true">
+              {Array.from({ length: 22 }, (_, i) => (
+                <i
+                  key={i}
+                  style={
+                    {
+                      "--angle": `${i * 137.5}deg`,
+                      "--distance": `${76 + (i % 5) * 22}px`,
+                      "--delay": `${(i % 8) * 90}ms`,
+                      "--drift": `${(i % 2 ? -1 : 1) * (10 + i * 2)}px`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+            <div className="chaos-mixing-tokens" aria-hidden="true">
+              {Array.from({ length: 5 }, (_, i) => (
+                <i key={i} style={{ "--mix-index": i } as CSSProperties}>
+                  <StarFour weight="thin" />
+                </i>
+              ))}
+            </div>
+            <div className="chaos-bag-wrap">
+              <ChaosPouch />
+            </div>
+            <div className="chaos-impact" aria-hidden="true">
+              <i />
+              <i />
+            </div>
+            <div className="chaos-token-cast" aria-hidden={!ready}>
+              {test.tokens.map((token, i) => (
+                <div
+                  className="chaos-coin-flight revealed-token"
+                  key={`${i}-${token}`}
+                  style={
+                    {
+                      "--coin-delay": `${i * stagger}ms`,
+                      "--coin-tilt": `${i % 2 ? 8 : -8}deg`,
+                    } as CSSProperties
+                  }
+                >
+                  <div className="chaos-coin-shadow" />
+                  <div className="chaos-coin-rotor">
+                    <div className="chaos-coin-face chaos-coin-front">
+                      <Token token={token} large />
+                      <i className="chaos-coin-glint" />
+                    </div>
+                    <div
+                      className="chaos-coin-face chaos-coin-back"
+                      aria-hidden="true"
+                    >
+                      <span>
+                        <Eye size={42} weight="thin" />
+                      </span>
+                      <i className="chaos-coin-glint" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="chaos-stage-caption" role="status">
+              <span key={caption}>{caption}</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        <p className="chaos-no-draw">No chaos token drawn</p>
+      )}
+      <div className="chaos-verdict-slot" aria-live="polite" aria-atomic="true">
+        {ready ? (
+          <div className={`test-outcome chaos-verdict ${outcome}`}>
             <div className="chaos-verdict-label">
               {test.success ? <Check size={14} /> : <X size={14} />}
               {test.success
@@ -354,26 +385,39 @@ export function ChaosDraw({
                   ? "AUTOMATIC FAILURE"
                   : "TEST FAILED"}
             </div>
-            <h2>{test.success ? "A steady hand." : "The darkness answers."}</h2>
+            <h2>{result}</h2>
             <p
               className="chaos-equation"
-              aria-label={`Tokens: ${names}. ${autoFail ? "Automatic failure" : `${value} ${test.modifier >= 0 ? "plus" : "minus"} ${Math.abs(test.modifier)} equals ${Math.max(0, value + test.modifier)}. Difficulty ${test.difficulty}. ${test.success ? "Success" : "Failure"}`}`}
+              aria-label={`${hasTokens ? `Tokens: ${names}.` : "No token."} ${autoFail ? "Automatic failure" : `Skill ${value}. Modifier ${test.modifier}. Final skill ${total}. Difficulty ${test.difficulty}.`}`}
             >
               {autoFail ? (
-                <span>No skill can overcome this token.</span>
+                <span>
+                  {test.stellaSign
+                    ? "Elder Sign · Heal 1 damage and 1 horror."
+                    : "Your skill value becomes zero."}
+                </span>
               ) : (
                 <>
                   <span>{value}</span>
-                  <i>{test.modifier >= 0 ? "+" : "−"}</i>
-                  <span>{Math.abs(test.modifier)}</span>
-                  <i>=</i>
-                  <strong>{Math.max(0, value + test.modifier)}</strong>
+                  {hasTokens && (
+                    <>
+                      <i>{test.modifier >= 0 ? "+" : "−"}</i>
+                      <span>{Math.abs(test.modifier)}</span>
+                      <i>{raw < 0 ? "→" : "="}</i>
+                      <strong>{total}</strong>
+                    </>
+                  )}
                   <span className="chaos-equation-target">
                     vs {test.difficulty}
                   </span>
                 </>
               )}
             </p>
+            {test.marginShift && !test.success ? (
+              <p>Granny Orne adjusted the failure margin.</p>
+            ) : !autoFail && raw < 0 ? (
+              <p>Skill cannot fall below zero.</p>
+            ) : null}
           </div>
         ) : (
           <div className="chaos-suspense" aria-hidden="true">
@@ -383,7 +427,14 @@ export function ChaosDraw({
           </div>
         )}
       </div>
-      <div className="chaos-draw-actions" ref={actionsRef}>
+      <div
+        className="chaos-draw-actions"
+        ref={actionsRef}
+        onKeyDown={(event) => {
+          // Holding Enter on Draw or Reveal must not also resolve the test.
+          if (event.repeat && event.key === "Enter") event.preventDefault();
+        }}
+      >
         {ready ? (
           children
         ) : (

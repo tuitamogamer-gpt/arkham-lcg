@@ -9,7 +9,6 @@ import {
   Fire,
   MagnifyingGlass,
   MapPin,
-  Pause,
   Play,
   Plus,
   Shield,
@@ -18,108 +17,19 @@ import {
 } from "@phosphor-icons/react";
 import { card, CARD_ART, PLAYABLE_INVESTIGATORS, thumbArt } from "../game/data";
 import type { GameState } from "../game/types";
-import type { MotionPreference } from "./Motion";
+import { AmbientScene } from "./AmbientScene";
 
-const poster = "/art/chronicle/midnight.webp";
 const reduced = "(prefers-reduced-motion: reduce)";
-function LivingCover({
-  enabled,
-  obscured,
-}: {
-  enabled: boolean;
-  obscured: boolean;
-}) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [paused, setPaused] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [reduce, setReduce] = useState(() => matchMedia(reduced).matches);
-  useEffect(() => {
-    const query = matchMedia(reduced);
-    const update = () => setReduce(query.matches);
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  const play =
-    enabled &&
-    !reduce &&
-    !failed &&
-    !(navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection?.saveData;
-  useEffect(() => {
-    const node = video.current;
-    if (!node || !play) return;
-    let visible = true;
-    let active = true;
-    const sync = () => {
-      if (!visible || paused || obscured || document.hidden) node.pause();
-      else
-        void node.play().catch((err) => {
-          if (active && err.name !== "AbortError") setFailed(true);
-        });
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      sync();
-    });
-    observer.observe(node);
-    document.addEventListener("visibilitychange", sync);
-    sync();
-    return () => {
-      active = false;
-      observer.disconnect();
-      node.pause();
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [play, paused, obscured]);
-  return (
-    <>
-      <div className="cover-scene" aria-hidden="true">
-        <img fetchPriority="high" alt="" src={poster} />
-        {play && (
-          <video
-            ref={video}
-            src="/art/chronicle/midnight.mp4"
-            poster={poster}
-            muted
-            loop
-            playsInline
-            disablePictureInPicture
-            aria-hidden="true"
-            onPlaying={() => setReady(true)}
-            onError={() => setFailed(true)}
-          />
-        )}
-      </div>
-      {play && ready && (
-        <button
-          className="cover-pause"
-          onClick={() => setPaused(!paused)}
-          aria-label={
-            paused ? "Play background animation" : "Pause background animation"
-          }
-          title={
-            paused ? "Play background animation" : "Pause background animation"
-          }
-        >
-          {paused ? <Play weight="fill" /> : <Pause weight="fill" />}
-        </button>
-      )}
-    </>
-  );
-}
 
 export function CampaignCover({
   game,
-  motion,
-  obscured,
+  context,
   onStart,
   onDaily,
   onResume,
 }: {
   game: GameState | null;
-  motion: MotionPreference;
-  obscured: boolean;
+  context?: string;
   onStart: () => void;
   onDaily: () => void;
   onResume: () => void;
@@ -132,7 +42,7 @@ export function CampaignCover({
         : "Begin your investigation";
   return (
     <section className="campaign-cover" aria-labelledby="case-title">
-      <LivingCover enabled={motion === "full"} obscured={obscured} />
+      <AmbientScene scene="midnight" />
       <div className="cover-copy">
         <div className="case-caption">
           <span />
@@ -142,12 +52,21 @@ export function CampaignCover({
           Spreading <span>Flames</span>
         </h1>
         <p>
-          Your friend has vanished from Miskatonic University. Only the smell of
-          smoke remains.
+          {context ??
+            "Your friend has vanished from Miskatonic University. Only the smell of smoke remains."}
         </p>
         <div className="case-facts">
           <span>
-            <MapPin /> Arkham, 1926
+            <MapPin />
+            {!game
+              ? "Arkham, 1926"
+              : game.status === "resolution"
+                ? "Case closed"
+                : game.introduction && game.introduction !== "complete"
+                  ? "Introduction"
+                  : game.status === "mulligan"
+                    ? "Opening hands"
+                    : `Round ${game.round} · Act ${game.act}`}
           </span>
           <i />
           <span>
@@ -156,18 +75,6 @@ export function CampaignCover({
               ? game.partyOrder.map((id) => card(id).name).join(" · ")
               : "1–3 investigators"}
           </span>
-          {game && (
-            <>
-              <i />
-              <span>
-                {game.status === "resolution"
-                  ? "Case closed"
-                  : game.status === "mulligan"
-                    ? "Opening hands"
-                    : "Round " + game.round}
-              </span>
-            </>
-          )}
         </div>
         <div className="cover-actions">
           <button
@@ -178,7 +85,7 @@ export function CampaignCover({
             <Play weight="fill" />
             {game ? label : "Begin investigation"}
           </button>
-          {game ? (
+          {game && (
             <button
               className="ghost-action"
               onClick={onStart}
@@ -187,12 +94,14 @@ export function CampaignCover({
               <Plus />
               New case
             </button>
-          ) : (
-            <button className="ghost-action" onClick={onDaily}>
-              <CalendarBlank />
-              Daily case
-            </button>
           )}
+          <button
+            className={game ? "daily-replay" : "ghost-action"}
+            onClick={onDaily}
+          >
+            <CalendarBlank />
+            Daily case
+          </button>
         </div>
       </div>
     </section>
@@ -215,17 +124,30 @@ export function InvestigatorRail({
   onChoose: (code: string) => void;
 }) {
   const rail = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: false });
+  const [range, setRange] = useState({ first: 1, last: 5 });
+  const [loadedThrough, setLoadedThrough] = useState(5);
   useEffect(() => {
     const el = rail.current!;
-    const measure = () =>
-      setEdges({
-        start: el.scrollLeft < 2,
-        end: el.scrollWidth - el.scrollLeft - el.clientWidth < 2,
+    const measure = () => {
+      const bounds = el.getBoundingClientRect();
+      const cards = Array.from(el.children);
+      const visible = cards.filter((child) => {
+        const rect = child.getBoundingClientRect();
+        const center = rect.left + rect.width / 2;
+        return center >= bounds.left && center <= bounds.right;
       });
+      if (!visible.length) return;
+      const first = cards.indexOf(visible[0]) + 1;
+      const last = first + visible.length - 1;
+      // Keep thumbnails ready for a fast swipe, then sharpen each new spread.
+      setLoadedThrough((previous) => Math.max(previous, last));
+      setRange((old) =>
+        old.first === first && old.last === last ? old : { first, last },
+      );
+    };
     const resize = new ResizeObserver(measure);
     resize.observe(el);
-    el.addEventListener("scroll", measure);
+    el.addEventListener("scroll", measure, { passive: true });
     return () => {
       resize.disconnect();
       el.removeEventListener("scroll", measure);
@@ -250,6 +172,9 @@ export function InvestigatorRail({
     <section className="case-roster" aria-labelledby="roster-heading">
       <div className="roster-heading">
         <h2 id="roster-heading">Investigators</h2>
+        <span className="roster-range" aria-live="polite" aria-atomic="true">
+          {range.first}–{range.last} / {PLAYABLE_INVESTIGATORS.length}
+        </span>
         <span className="engraved-rule" />
         <button className="all-files" onClick={onFiles}>
           View all files
@@ -257,14 +182,14 @@ export function InvestigatorRail({
         </button>
         <button
           aria-label="Previous investigators"
-          disabled={edges.start}
+          disabled={range.first === 1}
           onClick={() => browse(-1)}
         >
           <CaretLeft />
         </button>
         <button
           aria-label="Next investigators"
-          disabled={edges.end}
+          disabled={range.last === PLAYABLE_INVESTIGATORS.length}
           onClick={() => browse(1)}
         >
           <CaretRight />
@@ -280,9 +205,38 @@ export function InvestigatorRail({
               key={code}
               aria-label={`Start with ${c.name}, ${c.faction_code}`}
               onClick={() => onChoose(code)}
+              onKeyDown={(event) => {
+                if (event.altKey || event.ctrlKey || event.metaKey) return;
+                const cards = rail.current!.children;
+                const next = {
+                  ArrowLeft: i - 1,
+                  ArrowRight: i + 1,
+                  Home: 0,
+                  End: cards.length - 1,
+                }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                const target = cards[next] as HTMLButtonElement | undefined;
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({
+                  block: "nearest",
+                  inline: "nearest",
+                  behavior: "instant",
+                });
+              }}
             >
               <img
-                src={i < 5 ? CARD_ART[code] : thumbArt(CARD_ART[code])}
+                src={
+                  i < loadedThrough ? CARD_ART[code] : thumbArt(CARD_ART[code])
+                }
+                onError={(event) => {
+                  const thumb = thumbArt(CARD_ART[code]);
+                  if (
+                    thumb &&
+                    event.currentTarget.getAttribute("src") !== thumb
+                  )
+                    event.currentTarget.src = thumb;
+                }}
                 alt=""
                 fetchPriority={i < 5 ? "auto" : "low"}
                 decoding="async"

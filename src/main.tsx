@@ -17,6 +17,7 @@ import "./collection.css";
 import "./expanded-play.css";
 import "@fontsource-variable/cinzel";
 import "./chronicle.css";
+import "./field-guide.css";
 import "./case-setup.css";
 import "./case-table.css";
 import { registerOfflineShell } from "./pwa";

@@ -1,13 +1,20 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   CheckCircle,
+  Cards,
+  CaretDown,
   SlidersHorizontal,
   DiceFive,
   Eye,
   GraduationCap,
   X,
 } from "@phosphor-icons/react";
-import { card, CARD_ART, PLAYABLE_INVESTIGATORS } from "../game/data";
+import {
+  card,
+  CARD_ART,
+  PLAYABLE_INVESTIGATORS,
+  STARTER_DECKS,
+} from "../game/data";
 import { exportSave } from "../game/storage";
 import type { Difficulty, GameState } from "../game/types";
 import type { Tempo } from "../game/presentation";
@@ -15,6 +22,48 @@ import { Button, Modal, SkillStats } from "./Common";
 import { ClassTeamPicker } from "./ClassTeamPicker";
 import { ChaosBagPreview } from "./ChaosBagPreview";
 import { InvestigatorLibrary } from "./InvestigatorLibrary";
+
+function PartyDecks({ investigators }: { investigators: string[] }) {
+  const sources = investigators.map((code) =>
+    card(code).pack_code === "core_2026"
+      ? "Included in the 2026 core set"
+      : "Investigator deck · sold separately",
+  );
+  const sharedSource = sources.every((source) => source === sources[0]);
+  return (
+    <details className="party-decks library-product-copy">
+      <summary>
+        <Cards size={18} />
+        <span>
+          {investigators.length === 1
+            ? "Starter deck"
+            : "Compare starter decks"}
+          {sharedSource && <small>{sources[0]}</small>}
+        </span>
+        <CaretDown size={14} />
+      </summary>
+      {investigators.map((code, index) => {
+        const investigator = card(code);
+        const deck = STARTER_DECKS[code].map(card);
+        const count = (type: string) =>
+          deck.filter((c) =>
+            c.subtype_code ? type === "weakness" : c.type_code === type,
+          ).length;
+        return (
+          <div key={code}>
+            <strong>{investigator.name}</strong>
+            <span>{deck.length} cards</span>
+            <p>
+              {count("asset")} assets · {count("event")} events ·{" "}
+              {count("skill")} skills · {count("weakness")} weaknesses
+            </p>
+            {!sharedSource && <small>{sources[index]}</small>}
+          </div>
+        );
+      })}
+    </details>
+  );
+}
 
 export function CaseSetup({
   game,
@@ -76,11 +125,14 @@ export function CaseSetup({
           <div className="setup-content" tabIndex={-1} ref={partyPanel}>
             <div className="party-setup-heading">
               <h3>Choose your investigators</h3>
-              <span>{selectedInvestigators.length} / 3 selected</span>
+              <span aria-live="polite">
+                {selectedInvestigators.length} / 3 selected
+              </span>
             </div>
             <p className="party-setup-help">
-              Lead one investigator or control a team of up to three. Each comes
-              with a deck.
+              {selectedInvestigators.length === 3
+                ? "Party full. Remove a member to make room or choose Solo to start over."
+                : "Choose Solo for one investigator, or select portraits to build a team."}
             </p>
             <ClassTeamPicker
               party={selectedInvestigators}
@@ -91,6 +143,7 @@ export function CaseSetup({
               selectedInvestigators={selectedInvestigators}
               maxSelected={3}
               inspect={inspect}
+              onChooseSolo={(code) => setSelectedInvestigators([code])}
               onToggleInvestigator={(code) =>
                 setSelectedInvestigators((current) =>
                   current.includes(code)
@@ -192,6 +245,7 @@ export function CaseSetup({
                 </select>
               </label>
             )}
+            <PartyDecks investigators={selectedInvestigators} />
             <div className="difficulty-label" id="difficulty-label">
               Difficulty
             </div>
@@ -272,7 +326,7 @@ export function CaseSetup({
         <footer className="setup-confirm">
           <div className="quick-setup-nav">
             <button onClick={() => jumpTo(partyPanel.current)}>
-              {selectedInvestigators.length} selected
+              Party · {selectedInvestigators.length} / 3
             </button>
             <button onClick={() => jumpTo(optionsPanel.current)}>
               <SlidersHorizontal size={16} /> {difficulty} · {tempo}

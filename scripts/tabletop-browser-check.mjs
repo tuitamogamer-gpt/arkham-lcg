@@ -259,6 +259,30 @@ for (const viewport of [
   geometry.push({ viewport, action, boxes });
 }
 // Small screens start on the itinerary, but both views are available.
+await page.keyboard.press("h");
+const hand = page.locator(".hand-row");
+const nextCards = page.getByRole("button", { name: "Next cards in hand" });
+const previousCards = page.getByRole("button", {
+  name: "Previous cards in hand",
+});
+assert.ok(await previousCards.isDisabled());
+await nextCards.click();
+await page.waitForFunction(
+  () => document.querySelector(".hand-row").scrollLeft > 15,
+);
+await previousCards.click();
+await page.waitForFunction(
+  () => document.querySelector(".hand-row").scrollLeft < 1,
+);
+assert.equal(
+  await hand.locator(".hand-card-name").first().innerText(),
+  "Magnifying Glass",
+);
+assert.match(
+  await hand.locator(".hand-reason").first().innerText(),
+  /No clues/,
+);
+await page.keyboard.press("m");
 await page.getByRole("button", { name: "Map view" }).click();
 assert.equal(await page.locator(".campus-graph .location-card").count(), 5);
 await page.getByRole("button", { name: "List view" }).click();
@@ -345,6 +369,19 @@ threat.enemies = [
   },
 ];
 await load(threat);
+const beforeNav = await saved();
+assert.match(await page.locator(".table-warnings").innerText(), /opportunity/);
+await page.keyboard.press("t");
+assert.ok(
+  await page
+    .locator(".enemy-zone")
+    .evaluate((n) => n === document.activeElement),
+);
+assert.deepEqual(
+  await saved(),
+  beforeNav,
+  "jumping to threats does not spend an action",
+);
 assert.equal(await page.locator(".enemy-card-preview img").count(), 1);
 await shot("threat-area", true);
 await page.getByRole("button", { name: /^Fight .* with bare hands$/ }).click();
@@ -382,6 +419,8 @@ await writeFile(
         "public inspection does not mutate play",
         "unrevealed faces keep clues hidden",
         "desktop and mobile geometry",
+        "paging a hand and jumping to threats spend no actions",
+        "attack warnings and unavailable card reasons are visible before play",
         "map and list views preserve progress",
         "the act meter counts contributions at the library",
         "the Quad waives the action cost for two survivors",

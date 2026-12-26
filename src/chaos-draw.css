@@ -1,36 +1,4 @@
 /* A self-contained presentation layer. No animation advances game state. */
-.modal.compact:has(.chaos-draw) {
-  width: 680px;
-  max-width: 100%;
-  background:
-    radial-gradient(ellipse at 50% 45%, #25413855, transparent 66%),
-    linear-gradient(140deg, #263b31, #10241d 80%);
-  border-color: #c6ab7180;
-  box-shadow:
-    inset 0 0 0 4px #b6aa7030,
-    0 30px 100px #0009;
-}
-.modal:has(.chaos-draw) .modal-intro h2 {
-  font-size: clamp(25px, 3vw, 32px);
-}
-.modal:has(.chaos-draw) .test-values {
-  padding: 9px 0;
-  margin: 12px 0 15px;
-}
-.modal:has(.chaos-draw) .test-values > div {
-  flex-direction: row;
-  flex-wrap: wrap;
-  column-gap: 10px;
-}
-.modal:has(.chaos-draw) .test-values > div > span {
-  width: 100%;
-  font-size: 10px;
-  letter-spacing: 0.13em;
-}
-.modal:has(.chaos-draw) .test-values strong {
-  font-size: 30px;
-  line-height: 1;
-}
 .chaos-draw {
   --chaos-gold: #d4b779;
   --chaos-light: #edddb3;
@@ -40,10 +8,15 @@
   isolation: isolate;
 }
 .chaos-draw.passed {
-  --chaos-accent: #b7d4a5;
+  --chaos-accent: #a9e2bd;
 }
 .chaos-draw.failed {
-  --chaos-accent: #dc997c;
+  --chaos-accent: #ffb59a;
+}
+.chaos-no-draw {
+  text-align: center;
+  font-size: 18px;
+  color: var(--chaos-gold);
 }
 .chaos-draw-heading {
   display: flex;
@@ -53,7 +26,7 @@
   padding: 0 1px 10px;
   border-bottom: 1px solid #c5b07a30;
   color: var(--chaos-gold);
-  font: 600 10px var(--font-ui);
+  font: 600 12px var(--font-ui);
   letter-spacing: 0.18em;
 }
 .chaos-draw-heading > span {
@@ -184,7 +157,7 @@
   left: 50%;
   transform-origin: 50% 80%;
   transform: translate(-108%, -7%) scale(0.57) rotate(-12deg);
-  opacity: 0.48;
+  opacity: 0;
   filter: drop-shadow(0 12px 10px #0006);
   animation: chaos-bag-draw 2.3s cubic-bezier(0.2, 0.65, 0.25, 1) both;
 }
@@ -343,11 +316,11 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.chaos-coin-front > .chaos-token.fail {
+.chaos-draw .chaos-coin-front > .chaos-token.fail {
   background: radial-gradient(circle at 35% 25%, #945c4b, #582c29 54%, #281316);
   color: #f2c7a5;
 }
-.chaos-coin-front > .chaos-token.bless {
+.chaos-draw .chaos-coin-front > .chaos-token.bless {
   background: radial-gradient(circle at 35% 25%, #719c91, #2c5c58 54%, #173831);
   color: #e6efd4;
 }
@@ -389,6 +362,9 @@
 }
 .chaos-draw.is-ready .chaos-coin-rotor {
   animation: none;
+  transform: none;
+}
+.chaos-draw.is-ready .chaos-coin-front {
   transform: none;
 }
 .chaos-coin-glint {
@@ -448,7 +424,7 @@
 }
 .chaos-stage-caption {
   position: absolute;
-  bottom: 14px;
+  bottom: 9px;
   left: 0;
   width: 100%;
   text-align: center;
@@ -456,6 +432,9 @@
   color: #cbbf9f;
   font: italic 16px var(--font-reading);
   letter-spacing: 0.02em;
+}
+.chaos-draw.is-ready .chaos-stage-caption {
+  text-transform: capitalize;
 }
 .chaos-stage-caption > span {
   display: inline-block;
@@ -477,15 +456,19 @@
   justify-content: center;
   gap: 6px;
   color: var(--chaos-accent);
-  font: 600 10px var(--font-ui);
+  font: 600 12px var(--font-ui);
   letter-spacing: 0.19em;
 }
 .modal .chaos-verdict.test-outcome h2 {
-  font-size: 31px;
+  font: 550 27px/1.1 var(--engraved);
   margin: 5px 0 6px;
-  line-height: 1.05;
   color: #f0dfb5;
   animation: none;
+}
+.modal .chaos-verdict .chaos-equation + p {
+  font: 15px/1.25 var(--font-reading);
+  margin: 5px 0 0;
+  color: #c8d3cd;
 }
 .modal .chaos-equation {
   display: flex;
@@ -537,7 +520,6 @@
 }
 .chaos-draw-actions > .button {
   min-height: 48px;
-  animation: chaos-caption 0.35s ease-out both;
 }
 .chaos-skip {
   display: flex;
@@ -644,7 +626,7 @@
   }
   100% {
     transform: translate(-108%, -7%) scale(0.57) rotate(-12deg);
-    opacity: 0.48;
+    opacity: 0;
   }
 }
 @keyframes chaos-cloth-stir {
@@ -837,26 +819,29 @@
 .chaos-draw.is-instant .chaos-impact {
   display: none;
 }
-@media (max-width: 600px) {
-  .modal.compact:has(.chaos-draw) {
-    padding: 20px;
-  }
+@media (max-width: 620px) {
   .chaos-draw {
-    --coin-size: 122px;
+    --coin-size: clamp(96px, 15dvh, 122px);
   }
   .chaos-stage {
-    height: 255px;
+    height: clamp(188px, 30dvh, 245px);
+  }
+  .chaos-stage.many-tokens {
+    min-height: 230px;
+  }
+  .chaos-stage.crowded-tokens {
+    min-height: 250px;
   }
   .chaos-draw-heading {
-    font-size: 9px;
+    font-size: 11px;
     letter-spacing: 0.11em;
   }
   .chaos-draw-steps {
     gap: 8px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .chaos-token-cast:has(> :nth-child(2)) {
-    --coin-size: 88px;
+    --coin-size: clamp(68px, 21vw, 88px);
     gap: 9px;
   }
   .chaos-stage.many-tokens .chaos-token-cast {
@@ -874,29 +859,29 @@
     inset: 4px;
   }
   .chaos-orbit {
-    width: 213px;
-    height: 213px;
+    width: clamp(162px, 26dvh, 209px);
+    height: clamp(162px, 26dvh, 209px);
   }
   .chaos-bag-wrap {
-    width: 195px;
+    width: clamp(145px, 23dvh, 190px);
   }
   .chaos-stage-caption {
     font-size: 14px;
   }
   .modal .chaos-verdict.test-outcome h2 {
-    font-size: 28px;
+    font-size: 22px;
   }
 }
-@media (max-height: 900px) and (min-width: 601px) {
-  .modal.compact:has(.chaos-draw) {
-    padding: 20px 26px;
-  }
+@media (max-height: 900px) and (min-width: 621px) {
   .chaos-stage {
-    height: 230px;
+    height: clamp(190px, 29dvh, 246px);
+  }
+  .chaos-stage.crowded-tokens {
+    min-height: 260px;
   }
   .chaos-orbit {
-    width: 205px;
-    height: 205px;
+    width: clamp(160px, 25dvh, 216px);
+    height: clamp(160px, 25dvh, 216px);
   }
   .chaos-draw {
     --coin-size: 120px;

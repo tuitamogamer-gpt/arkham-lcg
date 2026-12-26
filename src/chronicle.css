@@ -414,6 +414,15 @@
 .case-facts span {
   gap: 8px;
 }
+.case-facts span:last-child {
+  min-width: min-content;
+  flex: 1;
+  text-wrap: pretty;
+  line-height: 1.25;
+}
+.case-facts span:first-child {
+  white-space: nowrap;
+}
 .case-facts svg {
   width: 19px;
   height: 19px;
@@ -504,6 +513,12 @@
   font: 550 clamp(23px, 1.95vw, 38px)/1.2 var(--engraved);
   color: #f0e4c9;
   letter-spacing: 0.025em;
+}
+.roster-range {
+  color: #c8b998;
+  font: 550 14px/1.25 var(--engraved);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 .engraved-rule {
   flex: 1;
@@ -692,8 +707,17 @@
 .night-dossier:is(:hover, :focus-visible) .portrait-plus {
   opacity: 1;
 }
-.daily-replay {
-  margin: 0 0 20px;
+.cover-actions:has(.daily-replay) {
+  flex-wrap: wrap;
+}
+.cover-actions button.daily-replay {
+  gap: 8px;
+  padding: 0 7px;
+  text-shadow: 0 2px 5px #000;
+  white-space: nowrap;
+}
+.cover-actions button:active {
+  transform: translateY(1px);
 }
 .night-home .home-session {
   background: #101c20;
@@ -713,9 +737,10 @@
 .night-home .night-chapter.locked:hover {
   opacity: 1;
 }
-.night-home .chapter-3 .night-chapter-art {
-  background-position: 80% 40%;
-  background-size: 155%;
+.night-home .night-chapter.chapter-3 .night-chapter-art {
+  background:
+    linear-gradient(#070f1266, #070f1288),
+    url(/art/chronicle/dispatch.webp) 70% center/cover;
 }
 .night-home .night-chapter h3 {
   font: 500 26px/1.1 var(--font-reading);
@@ -764,6 +789,9 @@
   }
 }
 @media (max-width: 840px) {
+  .roster-range {
+    display: none;
+  }
   .portrait-rail {
     grid-auto-columns: calc((100% - 2 * var(--gap)) / 3);
   }
@@ -847,6 +875,12 @@
   }
   .cover-actions .ghost-action {
     flex: 1;
+  }
+  .cover-actions button.daily-replay {
+    width: 100%;
+    min-height: 40px;
+    padding: 0;
+    justify-content: flex-start;
   }
   .cover-actions button svg {
     width: 16px;

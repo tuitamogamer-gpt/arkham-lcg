@@ -1,6 +1,5 @@
 import {
   ArrowUpRight,
-  CalendarBlank,
   BookOpenText,
   Books,
   LockKey,
@@ -12,7 +11,6 @@ import { card, CARD_ART, thumbArt } from "../game/data";
 import { party } from "../game/engine";
 import { readRecord } from "../game/storage";
 import { Button } from "./Common";
-import type { MotionPreference } from "./Motion";
 import { CampaignCover, InvestigatorRail } from "./CampaignCover";
 import "../home-refinements.css";
 
@@ -219,8 +217,6 @@ function Record() {
   );
 }
 export function Home({
-  motion,
-  obscured,
   onDaily,
   game,
   onStart,
@@ -233,8 +229,6 @@ export function Home({
   onSaves,
   savedCount = 0,
 }: {
-  motion: MotionPreference;
-  obscured: boolean;
   onDaily: () => void;
   game: GameState | null;
   onStart: () => void;
@@ -250,15 +244,11 @@ export function Home({
   return (
     <div className="night-home">
       <CampaignCover
-        {...{ game, motion, obscured, onStart, onDaily, onResume }}
+        {...{ game, onStart, onDaily, onResume }}
+        context={game ? resumeContext(game) : undefined}
       />
       <section className="night-desk">
         <InvestigatorRail onChoose={onChooseInvestigator} onFiles={onFiles} />
-        {game && (
-          <button className="daily-replay" onClick={onDaily}>
-            <CalendarBlank size={19} /> Daily case <ArrowUpRight size={17} />
-          </button>
-        )}
         {game && (
           <CurrentInvestigation
             game={game}

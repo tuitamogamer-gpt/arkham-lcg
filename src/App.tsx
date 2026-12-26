@@ -9,11 +9,8 @@ import {
 } from "react";
 import { applyUpdate, getUpdateAvailable, subscribeUpdate } from "./pwa";
 import {
-  ArrowRight,
   CornersOut,
-  ArrowUpRight,
   BookOpenText,
-  CheckCircle,
   Compass,
   FolderOpen,
   Gear,
@@ -83,7 +80,9 @@ import "./app-refinements.css";
 import { CardPreviewLayer } from "./components/Previews";
 import { InvestigationAbility } from "./components/InvestigationAbility";
 import { DailyBriefing } from "./components/DailyCase";
-import { dailyCase, type DailyCase } from "./game/daily";
+import type { DailyCase } from "./game/daily";
+import { ScenePlayback } from "./components/AmbientScene";
+import { FieldGuide } from "./components/FieldGuide";
 import { Home } from "./components/Home";
 import { Game } from "./components/Game";
 import { EventController, EventJournal } from "./components/Events";
@@ -125,111 +124,6 @@ function PageLoading() {
   return (
     <div className="page-content" role="status" aria-live="polite">
       <p className="page-subtitle">Opening…</p>
-    </div>
-  );
-}
-function Guide({ onExpanded }: { onExpanded: () => void }) {
-  return (
-    <div className="page-content guide-page">
-      <div className="eyebrow">A field guide to the unknown</div>
-      <h1>Every clue is a way forward.</h1>
-      <p className="page-subtitle">
-        For your first case, choose First game in setup to start with Joe
-        Diamond, Easy difficulty and Smart tempo.
-      </p>
-      <div className="guide-grid">
-        {[
-          [
-            "01",
-            "Three actions. Make them count.",
-            "During your turn, take up to three actions: investigate, move, fight, evade, play a card, draw a card, or gain a resource. Fast abilities do not spend an action. You may end your turn early.",
-          ],
-          [
-            "02",
-            "Investigate. Follow the story.",
-            "Match or beat the shroud of your location with your intellect to find a clue. In the first act, collect two clues per investigator by the end of the round. Open Turn guide for a hint. It highlights the relevant control without spending an action.",
-          ],
-          [
-            "03",
-            "Trust your skills. Fear the bag.",
-            "Commit cards with matching skill or wild icons, then reveal a chaos token. Your modified skill must equal or exceed the difficulty. Committed cards are discarded whether you succeed or fail.",
-          ],
-          [
-            "04",
-            "The city fights back.",
-            "Fight with combat or evade with agility. Evading exhausts and disengages an enemy, giving you a chance to escape. Other actions while engaged usually provoke an enemy attack. Parley with Bystanders to avoid their Doomed penalty.",
-          ],
-          [
-            "05",
-            "The round unfolds in phases.",
-            "After every investigator has finished their turn, hunters move and engaged enemies attack their targets. Upkeep readies cards, draws a card, and grants a resource for each investigator. The next mythos phase adds one doom and draws one encounter per investigator. The first round skips mythos.",
-          ],
-          [
-            "06",
-            "You control the pace.",
-            "Read each event, its card, and the before-and-after changes, then choose Continue when you are ready. Attacks and encounters wait for confirmation before resolving. View table keeps the game paused; Event history lets you revisit recent events. Your save preserves the exact pause, test, or choice. Scenario outcomes record experience and trauma in your campaign log.",
-          ],
-        ].map(([n, title, text]) => (
-          <article key={n}>
-            <span>{n}</span>
-            <h2>{title}</h2>
-            <p>{text}</p>
-          </article>
-        ))}
-      </div>
-      <section className="coverage-note">
-        <CheckCircle size={21} />
-        <div>
-          <h3>Your party and daily cases</h3>
-          <p>
-            You control one to three of the 15 playable investigators. Each
-            investigator has a separate hand, deck, resources, clues, health,
-            sanity, and three-action turn. Trish also has her extra evade
-            action, and Miguel his extra action to play an event.
-          </p>
-          <p>
-            Finish an investigator’s turn before changing seats. You may choose
-            a different ready investigator before taking your first action. At
-            the same location, teammates can each commit one card to your test.
-            The shared scenario scales with the original party size, even after
-            an investigator is eliminated.
-          </p>
-          <p>
-            Press M for the map, A for actions, or H for your hand. For a solo
-            challenge, choose Daily case. Everyone starts with the same
-            investigator and shuffle for that UTC date. You can resume a
-            previous attempt or replay in a new slot.
-          </p>
-          <p>
-            Expansions & campaigns lets you explore the imported collection.
-            Spreading Flames is playable directly in your browser, including
-            offline once the app is cached. Other scenarios are available to
-            browse. No desktop installation or account is needed.
-          </p>
-          <Button secondary onClick={onExpanded}>
-            Explore expansions & campaigns <ArrowRight size={17} />
-          </Button>
-        </div>
-      </section>
-      <div className="source-links">
-        <a href="https://arkhamdb.com/api/doc" target="_blank" rel="noreferrer">
-          ArkhamDB API <ArrowUpRight size={15} />
-        </a>
-        <a
-          href="https://github.com/zzorba/arkhamdb-json-data"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Card data repository <ArrowUpRight size={15} />
-        </a>
-        <a
-          href="https://images-cdn.fantasyflightgames.com/filer_public/0e/d0/0ed09507-1705-47ed-a630-cd15885cabb0/ahc100_rulebook-web.pdf"
-          target="_blank"
-          rel="noreferrer"
-        >
-          2026 rulebook <ArrowUpRight size={15} />
-        </a>
-      </div>
     </div>
   );
 }
@@ -322,7 +216,7 @@ export default function App() {
   const [inspect, setInspect] = useState<string | null>(null);
   const [inspectCatalog, setInspectCatalog] = useState(false);
   const [inspectAssetId, setInspectAssetId] = useState<string | null>(null);
-  const [daily, setDaily] = useState<DailyCase | null>(null);
+  const [daily, setDaily] = useState(false);
   const [setup, setSetup] = useState(false);
   const [selectedInvestigators, setSelectedInvestigators] = useState<string[]>([
     "12004",
@@ -330,6 +224,7 @@ export default function App() {
   const [difficulty, setDifficulty] = useState<Difficulty>("standard");
   const [scenario, setScenario] = useState<number | null>(null);
   const [settings, setSettings] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [motion, setMotion] = useState<MotionPreference>(readMotionPreference);
   useEffect(() => {
@@ -369,6 +264,7 @@ export default function App() {
         "",
         `${window.location.pathname}${window.location.search}`,
       );
+    setGuideOpen(false);
     setPage(p);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -405,6 +301,7 @@ export default function App() {
         !settings &&
         !setup &&
         !historyOpen &&
+        !guideOpen &&
         !(e.target as HTMLElement | null)?.closest(
           "input, textarea, select, [contenteditable=true]",
         )
@@ -415,7 +312,7 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [page, undo, inspect, settings, setup, historyOpen]);
+  }, [page, undo, inspect, settings, setup, historyOpen, guideOpen]);
   useEffect(() => {
     window.render_game_to_text = () =>
       JSON.stringify({
@@ -455,6 +352,23 @@ export default function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
+        page === "game" &&
+        e.key === "?" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.repeat &&
+        !e.defaultPrevented &&
+        !topDialog() &&
+        !(e.target as HTMLElement)?.closest(
+          "input, textarea, select, [contenteditable=true]",
+        )
+      ) {
+        e.preventDefault();
+        setGuideOpen(true);
+        return;
+      }
+      if (
         e.key.toLowerCase() === "f" &&
         // Ctrl/⌘+F is the browser's find; Alt+F and held keys are not requests.
         !e.ctrlKey &&
@@ -470,7 +384,7 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [toggleFullscreen]);
+  }, [toggleFullscreen, page]);
   const toggleSound = () => {
     const next = !ambience;
     setAmbience(next);
@@ -677,7 +591,11 @@ export default function App() {
               title={label}
               aria-label={label}
               aria-current={page === id ? "page" : undefined}
-              onClick={() => navigate(id)}
+              onClick={() =>
+                id === "guide" && page === "game"
+                  ? setGuideOpen(true)
+                  : navigate(id)
+              }
             >
               <Icon size={20} weight="light" />
               <span data-short={short} data-tiny={tiny}>
@@ -791,7 +709,9 @@ export default function App() {
               <i /> THE NIGHT IS YOURS
             </span>
             <button
-              onClick={() => navigate("guide")}
+              onClick={() =>
+                page === "game" ? setGuideOpen(true) : navigate("guide")
+              }
               className="help-button"
               aria-label="Open field guide"
             >
@@ -807,136 +727,153 @@ export default function App() {
             </div>
           </div>
         </header>
-        <main
-          id="main-content"
-          className="page-content-root"
-          ref={mainContent}
-          tabIndex={-1}
+        <ScenePlayback
+          motion={motion}
+          obscured={
+            setup ||
+            daily ||
+            !!inspect ||
+            settings ||
+            historyOpen ||
+            guideOpen ||
+            scenario !== null
+          }
         >
-          {game && saveFailed && (
-            <section
-              className="save-integrity-banner"
-              aria-label="Investigation save status"
-            >
-              <span>
-                {saveStatus === "conflict"
-                  ? "Another tab changed this investigation. Your version is still open here."
-                  : "Your latest changes are not saved. Keep this tab open until you save or export them."}
-              </span>
-              <button onClick={() => setSettings(true)}>
-                Review save options
-              </button>
-            </section>
-          )}
-          {page === "home" && (
-            <Home
-              motion={motion}
-              obscured={
-                setup || !!daily || !!inspect || settings || scenario !== null
-              }
-              onDaily={() => setDaily(dailyCase())}
-              game={game}
-              onStart={onStart}
-              onChooseInvestigator={(code) => {
-                setSelectedInvestigators([code]);
-                onStart();
-              }}
-              onResume={() => navigate("game")}
-              onFiles={() => navigate("investigators")}
-              onGuide={() => navigate("guide")}
-              onExpanded={() => navigate("expanded")}
-              onSaves={() => setSettings(true)}
-              savedCount={saves.length}
-              onScenario={(n) =>
-                n === 0 ? (game ? navigate("game") : onStart()) : setScenario(n)
-              }
-            />
-          )}{" "}
-          {page === "archive" && (
-            <PageBoundary
-              title="The card archive"
-              onHome={() => navigate("home")}
-            >
-              <Suspense fallback={<PageLoading />}>
-                <Archive
-                  key={archiveProduct || "all"}
-                  initialProductCode={archiveProduct}
-                  game={game}
-                  inspect={(code, spoilers = false) => {
-                    setInspectCatalog(spoilers);
-                    setInspect(code);
-                  }}
-                />
-              </Suspense>
-            </PageBoundary>
-          )}{" "}
-          {page === "investigators" && (
-            <InvestigatorLibrary
-              inspect={setInspect}
-              onExpandedPlay={
-                localRulesEnabled
-                  ? (code) => {
-                      setExpandedInvestigator(code);
-                      navigate("expanded");
-                    }
-                  : undefined
-              }
-              onStart={(code) => {
-                if (code) setSelectedInvestigators([code]);
-                onStart();
-              }}
-            />
-          )}{" "}
-          {page === "expanded" && (
-            <PageBoundary
-              title="Expansions & campaigns"
-              onHome={() => navigate("home")}
-            >
-              <Suspense fallback={<PageLoading />}>
-                {ExpandedPlay ? (
-                  <ExpandedPlay
-                    investigatorCode={expandedInvestigator}
-                    inspect={setInspect}
-                    onTableOpen={setCompanionTableOpen}
-                  />
-                ) : (
-                  <CampaignLibrary
-                    hasGame={!!game}
-                    onPlay={() => (game ? navigate("game") : onStart())}
-                    onCards={(code) => {
-                      setArchiveProduct(code);
-                      navigate("archive");
+          <main
+            id="main-content"
+            className="page-content-root"
+            ref={mainContent}
+            tabIndex={-1}
+          >
+            {game && saveFailed && (
+              <section
+                className="save-integrity-banner"
+                aria-label="Investigation save status"
+              >
+                <span>
+                  {saveStatus === "conflict"
+                    ? "Another tab changed this investigation. Your version is still open here."
+                    : "Your latest changes are not saved. Keep this tab open until you save or export them."}
+                </span>
+                <button onClick={() => setSettings(true)}>
+                  Review save options
+                </button>
+              </section>
+            )}
+            {page === "home" && (
+              <Home
+                onDaily={() => setDaily(true)}
+                game={game}
+                onStart={onStart}
+                onChooseInvestigator={(code) => {
+                  setSelectedInvestigators([code]);
+                  onStart();
+                }}
+                onResume={() => navigate("game")}
+                onFiles={() => navigate("investigators")}
+                onGuide={() => navigate("guide")}
+                onExpanded={() => navigate("expanded")}
+                onSaves={() => setSettings(true)}
+                savedCount={saves.length}
+                onScenario={(n) =>
+                  n === 0
+                    ? game
+                      ? navigate("game")
+                      : onStart()
+                    : setScenario(n)
+                }
+              />
+            )}{" "}
+            {page === "archive" && (
+              <PageBoundary
+                title="The card archive"
+                onHome={() => navigate("home")}
+              >
+                <Suspense fallback={<PageLoading />}>
+                  <Archive
+                    key={archiveProduct || "all"}
+                    initialProductCode={archiveProduct}
+                    game={game}
+                    inspect={(code, spoilers = false) => {
+                      setInspectCatalog(spoilers);
+                      setInspect(code);
                     }}
                   />
-                )}
-              </Suspense>
-            </PageBoundary>
-          )}
-          {page === "guide" && (
-            <Guide onExpanded={() => navigate("expanded")} />
-          )}{" "}
-          {page === "game" && game && (
-            <Game
-              key={`${game.id}:${restorationSerial}`}
-              game={game}
-              dispatch={dispatch}
-              inspect={(code, assetId) => {
-                setInspect(code);
-                setInspectAssetId(assetId || null);
-              }}
-              onHome={() => navigate("home")}
-              onExport={() => exportSave(game)}
-              onHistory={() => setHistoryOpen(true)}
-              canUndo={undoDepth > 0}
-              onUndo={undo}
-              saved={saveStatus === "saved"}
-              saving={saveStatus === "saving"}
-              onPlayAgain={(decks) =>
-                startWith(game.partyOrder, decks, game.difficulty)
-              }
-            />
-          )}
-        </main>
+                </Suspense>
+              </PageBoundary>
+            )}{" "}
+            {page === "investigators" && (
+              <InvestigatorLibrary
+                inspect={setInspect}
+                onExpandedPlay={
+                  localRulesEnabled
+                    ? (code) => {
+                        setExpandedInvestigator(code);
+                        navigate("expanded");
+                      }
+                    : undefined
+                }
+                onStart={(code) => {
+                  if (code) setSelectedInvestigators([code]);
+                  onStart();
+                }}
+              />
+            )}{" "}
+            {page === "expanded" && (
+              <PageBoundary
+                title="Expansions & campaigns"
+                onHome={() => navigate("home")}
+              >
+                <Suspense fallback={<PageLoading />}>
+                  {ExpandedPlay ? (
+                    <ExpandedPlay
+                      investigatorCode={expandedInvestigator}
+                      inspect={setInspect}
+                      onTableOpen={setCompanionTableOpen}
+                    />
+                  ) : (
+                    <CampaignLibrary
+                      hasGame={!!game}
+                      onPlay={() => (game ? navigate("game") : onStart())}
+                      onCards={(code) => {
+                        setArchiveProduct(code);
+                        navigate("archive");
+                      }}
+                    />
+                  )}
+                </Suspense>
+              </PageBoundary>
+            )}
+            {page === "guide" && (
+              <FieldGuide
+                hasGame={!!game}
+                onPlay={game ? () => navigate("game") : onStart}
+                onExpanded={() => navigate("expanded")}
+              />
+            )}{" "}
+            {page === "game" && game && (
+              <Game
+                key={`${game.id}:${restorationSerial}`}
+                game={game}
+                dispatch={dispatch}
+                inspect={(code, assetId) => {
+                  setInspect(code);
+                  setInspectAssetId(assetId || null);
+                }}
+                onHome={() => navigate("home")}
+                onExport={() => exportSave(game)}
+                onHistory={() => setHistoryOpen(true)}
+                canUndo={undoDepth > 0}
+                onUndo={undo}
+                saved={saveStatus === "saved"}
+                saving={saveStatus === "saving"}
+                onPlayAgain={(decks) =>
+                  startWith(game.partyOrder, decks, game.difficulty)
+                }
+              />
+            )}
+          </main>
+        </ScenePlayback>
       </div>
       {page === "game" && game && (
         <EventController
@@ -961,7 +898,8 @@ export default function App() {
             settings ||
             setup ||
             !!inspect ||
-            historyOpen
+            historyOpen ||
+            guideOpen
           }
           onFinish={() => setTutorial(false)}
         />
@@ -969,17 +907,21 @@ export default function App() {
       {page === "game" && game && historyOpen && (
         <EventJournal game={game} onClose={() => setHistoryOpen(false)} />
       )}
+      {guideOpen && page === "game" && (
+        <Modal title="Field guide" onClose={() => setGuideOpen(false)} wide>
+          <FieldGuide hasGame onPlay={() => setGuideOpen(false)} />
+        </Modal>
+      )}
       {daily && (
         <DailyBriefing
-          day={daily}
-          previous={saves.find((slot) => slot.dailyDate === daily.date)}
-          onClose={() => setDaily(null)}
-          onBegin={() => {
-            setDaily(null);
-            void start(daily);
+          saves={saves}
+          onClose={() => setDaily(false)}
+          onBegin={(day) => {
+            setDaily(false);
+            void start(day);
           }}
           onOpen={(id) => {
-            setDaily(null);
+            setDaily(false);
             if (game?.id === id) navigate("game");
             else void openSave(id);
           }}

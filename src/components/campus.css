@@ -556,23 +556,6 @@
 }
 /* On small laptops the four main actions should fit below the map
    without having to scroll past the story every turn. */
-@media (min-width: 1150px) and (max-height: 960px) {
-  /* Share one rail between the party hint and keyboard shortcuts. */
-  .in-game .game-page .party-bar:has(.seat-hint) {
-    margin-bottom: 0;
-  }
-  .in-game .game-page .party-bar .seat-hint {
-    padding-inline-end: 420px;
-    min-height: 34px;
-  }
-  .in-game .game-page .party-bar:has(.seat-hint) + .table-jumps {
-    margin: -34px 0 0 auto;
-    width: fit-content;
-  }
-  .in-game .game-page .party-bar:has(.seat-hint) + .table-jumps button {
-    min-height: 34px;
-  }
-}
 @media (min-width: 961px) and (max-height: 935px) {
   .in-game .game-page .game-title {
     margin-bottom: 8px;

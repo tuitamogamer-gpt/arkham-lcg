@@ -1,0 +1,249 @@
+.field-guide {
+  --edge: clamp(22px, 6vw, 100px);
+  max-width: 1440px;
+  margin: auto;
+  padding: 0 var(--edge) 56px;
+  color: #e6ded0;
+  font: 18px/1.5 var(--font-reading);
+}
+.field-guide > header {
+  margin: 0 calc(-1 * var(--edge));
+  padding: 42px var(--edge) 55px;
+  background:
+    linear-gradient(0deg, var(--night), transparent 30%),
+    linear-gradient(
+      90deg,
+      #071014 15%,
+      #071014e0 39%,
+      #07101422 70%,
+      #07101466
+    ),
+    url(/art/chronicle/evidence.webp) 90% 54% / cover;
+}
+.field-guide h1 {
+  color: #efdfbe;
+  font: 550 clamp(36px, 4.8vw, 70px)/1.1 var(--engraved);
+  margin: 18px 0 12px;
+  letter-spacing: -0.02em;
+}
+.field-guide header p {
+  max-width: 430px;
+  color: #e3dfd0;
+  text-wrap: pretty;
+}
+.field-guide .gold-action,
+.field-guide footer button,
+.field-guide footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 16px/1.25 var(--font-reading);
+}
+.field-guide .gold-action {
+  margin-top: 18px;
+  min-height: 44px;
+  padding: 9px 21px;
+  border-radius: 3px;
+}
+.guide-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -14px 0 0;
+  color: var(--brass);
+  border: 1px solid #bd9f695c;
+  background: #0f2026;
+  border-radius: 4px;
+  padding: 0 15px;
+}
+.guide-search:focus-within {
+  border-color: #efd28b;
+}
+.guide-search input {
+  flex: 1;
+  min-height: 51px;
+  min-width: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #f4e9d3;
+  outline: none;
+}
+.guide-search input::placeholder {
+  color: #b6c2c2;
+}
+.guide-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.guide-search button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: #e7c687;
+  background: transparent;
+}
+.guide-results:not(:empty) {
+  margin-top: 16px;
+  color: #d4c9b0;
+}
+.guide-index {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 34px clamp(32px, 5vw, 80px);
+  margin: 36px 0;
+}
+.field-guide h2 {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font: 560 clamp(20px, 1.7vw, 27px)/1.2 var(--engraved);
+  color: #f3e2c3;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #b691585e;
+}
+.field-guide h2 svg {
+  color: var(--brass);
+}
+.field-guide details {
+  border-bottom: 1px solid #b691583b;
+  color: #cbd6d4;
+}
+.field-guide summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  min-height: 48px;
+  gap: 12px;
+  padding: 10px 0;
+}
+.field-guide summary::-webkit-details-marker {
+  display: none;
+}
+.field-guide summary:after {
+  content: "+";
+  margin-left: auto;
+  color: var(--brass);
+  font: 22px/1 var(--font-reading);
+}
+.field-guide summary .game-symbol {
+  color: #c4b187;
+}
+.field-guide details[open] summary:after {
+  content: "−";
+}
+.field-guide summary:hover,
+.field-guide details[open] summary {
+  color: #f3cf8f;
+}
+.field-guide details p {
+  margin: 0 0 18px;
+  font-size: 17px;
+  line-height: 1.54;
+  color: #b9c7c6;
+  max-width: 62ch;
+}
+.guide-keys dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+  gap: 16px 30px;
+  margin-top: 20px;
+}
+.guide-keys dl div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.guide-keys dd {
+  margin: 0;
+  font-size: 16px;
+  color: #c4cecc;
+}
+.guide-keys kbd {
+  display: inline-block;
+  font: 600 14px/1.4 var(--font-reading);
+  color: #e4c385;
+  background: #14242a;
+  padding: 4px 9px;
+  min-width: 35px;
+  text-align: center;
+  border: 1px solid #c4a67469;
+  border-radius: 4px;
+  box-shadow: 0 2px #b69a694a;
+}
+.field-guide footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+  margin-top: 45px;
+  border-top: 1px solid #c4a6744a;
+  padding-top: 22px;
+}
+.field-guide footer a,
+.field-guide footer button {
+  background: none;
+  padding: 0;
+  color: #d9bc84;
+}
+.field-guide footer button {
+  margin-right: auto;
+}
+.field-guide footer :is(a, button):hover {
+  color: #fff3da;
+}
+.modal.wide:has(> .field-guide) {
+  padding: 0;
+  background: var(--night);
+  border-radius: 6px;
+  border-color: #b9965a88;
+  width: min(980px, 96vw);
+  max-width: none;
+  scrollbar-width: thin;
+}
+.modal .field-guide {
+  --edge: clamp(20px, 3vw, 38px);
+}
+.modal .field-guide > header {
+  padding-top: 26px;
+  padding-bottom: 42px;
+}
+.modal .field-guide h1 {
+  font-size: 35px;
+  margin-bottom: 0;
+}
+.modal .guide-index {
+  column-gap: 32px;
+}
+@media (max-width: 760px) {
+  .guide-index {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin-top: 26px;
+  }
+  .field-guide > header {
+    background:
+      linear-gradient(0deg, var(--night), transparent 40%),
+      linear-gradient(90deg, #071014f7, #071014b3 63%, #07101433),
+      url(/art/chronicle/evidence.webp) 71% center / cover;
+    padding-top: 32px;
+  }
+  .field-guide header p {
+    font-size: 17px;
+    text-shadow: 0 1px 4px #000;
+  }
+  .guide-search {
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  .field-guide summary {
+    min-height: 45px;
+    font-size: 17px;
+  }
+  .field-guide footer {
+    gap: 18px;
+  }
+}
