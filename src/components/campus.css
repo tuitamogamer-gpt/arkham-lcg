@@ -222,6 +222,22 @@
 .in-game .campus-graph.act-2 .map-location {
   width: clamp(72px, 20cqw, 142px);
 }
+.in-game .table-surface .campus-graph.gathering {
+  min-height: 510px;
+}
+.in-game .campus-graph.gathering .map-stage .map-location {
+  width: clamp(68px, 17cqw, 94px);
+}
+.in-game .table-surface .campus-graph.many-locations {
+  min-height: 640px;
+}
+.in-game .campus-graph.many-locations .map-stage .map-location {
+  width: clamp(62px, 17cqw, 88px);
+}
+.in-game .campus-graph.many-locations .map-stage .location-caption h3 {
+  font-size: 14px;
+  line-height: 1.08;
+}
 .in-game .campus-graph .map-location.connected .location-card {
   outline: 2px solid #80c5b7;
 }
@@ -287,6 +303,45 @@
 .campus-list .map-stage {
   position: static;
   padding: 0 10px 10px;
+}
+.in-game .campus-list.location-board .map-stage > .map-location {
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 760px) {
+  .in-game .campus-list.location-board .map-stage > .map-location {
+    width: calc(100% - 47px);
+  }
+}
+.unexplored-print {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #f9e3ae;
+  border: 3px double #d1b274;
+  background:
+    linear-gradient(#0518188c, #092221e8),
+    url("/art/chronicle/midnight.webp") center / cover;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 3px #12231f, inset 0 0 0 4px #bca06a60;
+  padding: 5px;
+}
+.unexplored-print > span {
+  font: 600 12px/1.1 var(--font-reading);
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.campus-list .unexplored-print > span {
+  display: none;
+}
+.campus .location-card:has(.unexplored-print) {
+  position: relative;
+  aspect-ratio: 5/7;
 }
 .in-game .campus-list .map-stage .map-location {
   position: relative;

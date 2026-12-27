@@ -1,3 +1,4 @@
+import { withoutRemoteArt } from "./browser-offline-art.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -51,6 +52,7 @@ await page.addInitScript((game) => {
     localStorage.setItem("review-initialized", "1");
   }
 }, fixture);
+await withoutRemoteArt(page, base);
 await page.goto(base);
 await page.getByRole("button", { name: "Current investigation" }).click();
 await page.locator(".tutorial-next").click();
@@ -180,6 +182,7 @@ await doomPage.addInitScript((game) => {
   );
   localStorage.setItem("arkham-chronicle:tutorial", "done");
 }, doomCase);
+await withoutRemoteArt(doomPage, base);
 await doomPage.goto(base);
 await doomPage.getByRole("button", { name: "Current investigation" }).click();
 await doomPage.getByText("1 on agenda · 3 on player cards").waitFor();
@@ -219,6 +222,7 @@ await tommyPage.addInitScript((game) => {
   );
   localStorage.setItem("arkham-chronicle:tutorial", "done");
 }, tommy);
+await withoutRemoteArt(tommyPage, base);
 await tommyPage.goto(base);
 await tommyPage.getByRole("button", { name: "Current investigation" }).click();
 const seat = async () => {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { card, cards, chaosSymbolRule } from "../src/game/data";
+import { card, cards as runtime, chaosSymbolRule } from "../src/game/data";
+const cards = runtime.filter(c=>c.pack_code==="core_2026" || /^60[1-5]/.test(c.code));
 import { printedUses, usesKind } from "../src/game/cards";
 
 // The browser engine reads a few printed keywords and traits to decide what a
@@ -11,7 +12,7 @@ const codes = (matches: (text: string, traits: string) => boolean) =>
   cards.filter((c) => matches(c.text || "", c.traits || "")).map((c) => c.code);
 
 test("a data refresh cannot silently change the printed keywords and traits the engine reads", () => {
-  assert.equal(cards.length, 454);
+  assert.equal(cards.length, 519);
   assert.deepEqual(
     codes((text) => text.includes("Hunter")),
     [
@@ -73,6 +74,13 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60112",
       "60113",
       "60115",
+      "60120",
+      "60121",
+      "60122",
+      "60123",
+      "60124",
+      "60129",
+      "60130",
       // Tommy Muldoon: Bounty, Custom Grip, Iron Sights, Restrained, and the
       // upgrades Extended Barrel and On the Beat.
       "60161",
@@ -81,18 +89,22 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60165",
       "60172",
       "60173",
+      "60226",
       // Magnifying Glass (1).
       "60270",
       // Switchblade, Leather Jacket, Daring Maneuver.
       "60307",
       "60310",
       "60313",
+      "60322",
       // Right Under Their Noses.
       "60368",
       "60382",
       // Hypnotic Gaze and Dark Prophecy.
       "60414",
       "60417",
+      "60420",
+      "60423",
       // Mirror Form.
       "60465",
       // Blood Ward, Retribution, Ultimate Sacrifice.
@@ -107,6 +119,10 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60516",
       "60517",
       "60518",
+      "60523",
+      "60524",
+      "60525",
+      "60528",
       // Decoy Trap, Glassing, Lie in Wait.
       "60562",
       "60563",
@@ -127,16 +143,21 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12092",
       "12093",
       "12094",
+      "60126",
+      "60228",
+      "60325",
       // Easy Street.
       "60369",
       // Prescient.
       "60419",
+      "60424",
       // Blood Curse.
       "60467",
       "60471",
       "60477",
       // Take Heart.
       "60519",
+      "60526",
       // On the Brink.
       "60569",
       "60582",
@@ -239,12 +260,28 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60208": 5,
       "60209": 3,
       "60210": 5,
+      "60131": 2,
+      "60222": 4,
+      "60233": 6,
+      "60320": 4,
+      "60321": 5,
+      "60331": 4,
+      "60421": 3,
+      "60425": 4,
+      "60426": 3,
+      "60427": 3,
+      "60428": 2,
+      "60430": 4,
+      "60431": 3,
+      "60432": 3,
+      "60522": 3,
+      "60529": 3,
     },
   );
   for (const c of cards.filter((c) => printedUses(c.code)))
     assert.match(
       usesKind(c.code) || "",
-      /^(ammo|charges|supplies|secrets|renown|rumors|offerings|keys|arrows)$/,
+      /^(ammo|charges|supplies|secrets|renown|rumors|offerings|keys|arrows|resources)$/,
     );
   assert.deepEqual(
     codes((_, traits) => traits.includes("Elite")),
@@ -277,6 +314,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Randall Cho and Grete Wagner.
       "60102",
       "60107",
+      "60128",
       // Police Dog and Rookie Cop, Police Dog (1) and Detective Sherman.
       "60156",
       "60157",
@@ -285,11 +323,14 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Laboratory Assistant and Whitton Greene.
       "60212",
       "60213",
+      "60220",
+      "60223",
       // Psychology Student and University Archivist.
       "60258",
       "60260",
       // Lonnie Ritter.
       "60309",
+      "60332",
       // Marcus Sengstacke.
       "60362",
       "60375",
@@ -301,6 +342,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       // Granny Orne and Mysterious Raven.
       "60508",
       "60509",
+      "60527",
       // Daniel Jameson and Hunting Dog.
       "60555",
       "60556",
@@ -328,6 +370,15 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60413",
       "60414",
       "60416",
+      "60420",
+      "60423",
+      "60425",
+      "60426",
+      "60427",
+      "60429",
+      "60430",
+      "60431",
+      "60432",
       // Marie Lambeau's Spells.
       "60459",
       "60460",
@@ -365,6 +416,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60361",
       "60372",
       "60507",
+      "60529",
       // Old Compass and Pocketknife.
       "60558",
       "60559",
@@ -384,6 +436,7 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "12085",
       "12086",
       "60105",
+      "60127",
       "60152",
       "60155",
       "60158",
@@ -391,16 +444,20 @@ test("a data refresh cannot silently change the printed keywords and traits the 
       "60182",
       "60306",
       "60307",
+      "60321",
+      "60331",
       "60363",
       "60475",
       "60505",
+      "60522",
+      "60529",
       "60559",
       "60575",
       "60580",
     ],
   );
   // Iron Sights (60163) is an Item event, the only Item that is not an asset.
-  assert.equal(codes((_, traits) => traits.includes("Item")).length, 83);
+  assert.equal(codes((_, traits) => traits.includes("Item")).length, 98);
   assert.deepEqual(
     cards
       .filter((c) => c.traits?.includes("Item") && c.type_code !== "asset")

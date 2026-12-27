@@ -27,6 +27,34 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { card, CARD_ART, plain, thumbArt } from "../game/data";
+import { DISTRICT_ACTIONS, investigationTax } from "../game/districts";
+import { GATHERING, PARLOR } from "../game/gathering";
+import { CAMPUS } from "../game/activityBoard";
+import { activityControls } from "../game/activity";
+import { MUSEUM } from "../game/museumBoard";
+import { museumControls } from "../game/museum";
+import { altarControls } from "../game/altar";
+import { ALTAR } from "../game/altarBoard";
+import { K } from "../game/lastKingBoard";
+import { kingControls } from "../game/lastKing";
+import { ECHO } from "../game/echoesBoard";
+import { echoControls } from "../game/echoes";
+import { organist, parisControls } from "../game/phantom";
+import { atParis, conviction } from "../game/phantomBoard";
+import { DWS, exposed } from "../game/dunwichSeeker";
+import { originalAbility } from "../game/originalGuardianSeeker";
+import { DEV, devourerAwake } from "../game/devourer";
+import { MASK, MASKS_ACTIONS, caughtCultists } from "../game/midnightMasks";
+import { trainActions, trainHint } from "../game/trainActions";
+import { unseenControls, village } from "../game/undimensioned";
+import { sentinelControls } from "../game/whereDoomAwaits";
+import { isHidden, sharedCarcosaControls } from "../game/carcosaEncounters";
+import { riseControls } from "../game/blackStarsRise";
+import { dimControls } from "../game/dimCarcosa";
+import { evadeHint, exhaustToEvade } from "../game/carcosaRogue";
+import { houseExit } from "../game/houseAlwaysWins";
+import { curtainExit } from "../game/curtainCall";
+import { oathHorror } from "../game/unspeakableOath";
 import { useTableMotion } from "./Motion";
 import { useCoreMilestones } from "./Milestones";
 import { ChaosDraw } from "./ChaosDraw";
@@ -43,11 +71,22 @@ import {
   SupplyTray,
   TableCard,
 } from "./Tabletop";
+import { lamProtects, rogueMysticControls } from "../game/originalRogueMystic";
+import { dunwichControls } from "../game/dunwichRogueMystic";
 import {
   availableConnections,
+  effectiveShroud,
+  movementExtras,
   canAct,
   tomeSecrets,
+  seekerAbilities,
+  daisyAction,
+  parleyAction,
+  printedInvestigator,
   canPlay,
+  amuletEvent,
+  engaged,
+  chuckFor,
   fastOptions,
   canCommit,
   canUncommit,
@@ -55,11 +94,16 @@ import {
   commitValue,
   location,
   testValue,
+  commitmentBlock,
   party,
   partySize,
   health,
   sanity,
   enemyHealth,
+  enemyFight,
+  enemyEvade,
+  massive,
+  protectedByFire,
   canSwitch,
   commitOwner,
   commitCards,
@@ -67,8 +111,26 @@ import {
   playCost,
 } from "../game/engine";
 import type { Action, GameState } from "../game/types";
-import { REMOVABLE_THREATS, WEAPONS, isTool, isWeapon } from "../game/cards";
-import { SPREADING_FLAMES as SCENARIO } from "../game/scenario";
+import { pendingPlan, playablePlan } from "../game/carcosaGuardian";
+import {
+  REMOVABLE_THREATS,
+  WEAPONS,
+  isTool,
+  isWeapon,
+  isWillpowerEvade,
+  FINE_SPELLS,
+  threatActionCost,
+} from "../game/cards";
+import { gearControls } from "../game/carcosaGear";
+import { peopleActions } from "../game/carcosaPeople";
+import {
+  SPREADING_FLAMES as SCENARIO,
+  scenarioFor,
+  chapterObjective,
+  chapterNumeral,
+  nextScenario,
+  ritualAwake,
+} from "../game/scenario";
 import {
   Button,
   CardFace,
@@ -77,8 +139,42 @@ import {
   HoverPreview,
   RulesText,
 } from "./Common";
-/** Choices asked by one of Tommy Muldoon's cards show that card beside them. */
+/** Card decisions show the corresponding printing beside the options. */
 const DECISION_CARDS: Record<string, string> = {
+  "Lita Chantler": "01117",
+  "The Gathering": GATHERING.code,
+  "Hunting Shadow": MASK.shadow,
+  "The Masked Hunter": MASK.hunter,
+  Graveyard: MASK.graveyard,
+  "Herman Collins · discard 4 cards": MASK.herman,
+  "David Renfield": "12139",
+  "Cornelia Akely": "12140",
+  "Margaret Liu": "12144",
+  "First Bank of Arkham": "12145",
+  "Arkham Sanatorium": "12146",
+  "St. Mary's Hospital": "12147",
+  "Ye Olde Magick Shoppe": "12148",
+  Northside: "12149",
+  Easttown: "12150",
+  Southside: "12153",
+  "French Hill": "12154",
+  "Quiet Campus": "12156",
+  Amnesia: "12097",
+  "The Nameless Lurker": "12099",
+  "Wendy Adams": "01005",
+  Scavenging: "01073",
+  "Survival Instinct": "01081",
+  Aquinnah: "01082",
+  "Close Call": "01083",
+  Counterattack: "12026",
+  "Bodyguard (2)": "12027",
+  Sledgehammer: "12028",
+  "Sticky Fingers (2)": "12054",
+  "Decisive Strike": "12055",
+  "Out of Sight (3)": "12057",
+  "Mysterious Grimoire": "12040",
+  "Through the Cracks (2)": "12041",
+  "Unbridled Knowledge": "12043",
   "Tommy Muldoon": "60151",
   "Tommy’s elder sign": "60151",
   Becky: "60152",
@@ -166,6 +262,18 @@ const DECISION_CARDS: Record<string, string> = {
   Glory: "60115",
   "One-Two Punch": "60117",
   "Stand Together": "60118",
+  "Nathaniel Cho": "60101",
+  "Evidence! (1)": "60120",
+  Galvanize: "60121",
+  "Counterpunch (2)": "60122",
+  "“Get over here!” (2)": "60123",
+  "Lesson Learned (2)": "60124",
+  "Mano a Mano (2)": "60125",
+  "Boxing Gloves (3)": "60127",
+  "Grete Wagner (3)": "60128",
+  "Dynamite Blast (3)": "60129",
+  "Taunt (3)": "60130",
+  "One-Two Punch (5)": "60132",
   "Harvey Walters": "60201",
   "Harvey’s elder sign": "60201",
   "Vault of Knowledge": "60202",
@@ -175,11 +283,30 @@ const DECISION_CARDS: Record<string, string> = {
   "Whitton Greene": "60213",
   "Cryptic Writings": "60215",
   "Occult Invocation": "60217",
+  "Library Docent": "60220",
+  "Glimpse the Unthinkable": "60221",
+  "Esoteric Atlas": "60222",
+  "Whitton Greene (2)": "60223",
+  "Cryptic Writings (2)": "60224",
+  '"I\'ve got a plan!"': "60225",
+  "Seeking Answers": "60227",
+  "Dark Knowledge": "60229",
+  "Secrets Revealed": "60230",
+  Farsight: "60231",
+  "The Necronomicon · Petrus de Dacia Translation": "60233",
   "Winifred’s elder sign": "60301",
   "Lonnie Ritter": "60309",
   "Lucky Cigarette Case": "60308",
   "Mauser C96": "60306",
   "Daring Maneuver": "60313",
+  "Liquid Courage": "60320",
+  "Mauser C96 (2)": "60321",
+  "Daring Maneuver (2)": "60322",
+  "Lucky Cigarette Case (3)": "60326",
+  Sharpshooter: "60327",
+  Copycat: "60330",
+  "Beretta M1918": "60331",
+  "Chuck Fergus": "60332",
   Nimble: "60317",
   "Jacqueline Fine": "60401",
   "Crystal Pendulum": "60411",
@@ -209,8 +336,13 @@ export function Game({
   saved = true,
   saving = false,
   onPlayAgain,
+  onUpgrade,
 }: {
-  onPlayAgain?: (decks: Record<string, string[]>) => void;
+  onPlayAgain?: (
+    decks: NonNullable<GameState["upgrades"]>,
+    mode?: "continue" | "replay",
+  ) => void;
+  onUpgrade?: (decks: NonNullable<GameState["upgrades"]>) => void;
   game: GameState;
   dispatch: (a: Action) => void;
   inspect: (c: string, assetId?: string) => void;
@@ -226,9 +358,9 @@ export function Game({
   const milestone = useCoreMilestones(s);
   const roster = party(s),
     member = card(s.player.code);
-  const actText = [1, 2, 3, 4].map((act) =>
-    SCENARIO.actObjective(act, partySize(s)),
-  );
+  const scenario = scenarioFor(s);
+  const chapter = nextScenario(s);
+  const objective = chapterObjective(s);
   const [chaosDrawRequested, setChaosDrawRequested] = useState(false);
   const [investigateSource, setInvestigateSource] = useState("");
   const [investigateTarget, setInvestigateTarget] = useState("");
@@ -274,6 +406,14 @@ export function Game({
   const a = (kind: string, target?: string, source?: string) =>
     dispatch({ type: "act", kind, target, source });
   const loc = location(s);
+  const abilityLabel = (kind: string, label: string) =>
+    daisyAction(s, kind)
+      ? label.replace(/(\d+) actions?$/, (_, count) =>
+          Number(count) === 1
+            ? "Daisy’s Tome action"
+            : `${Number(count) - 1} action${Number(count) === 2 ? "" : "s"} + Daisy’s Tome action`,
+        )
+      : label;
   const near = availableConnections(s);
   const nearbyEnemies = s.enemies.filter(
     (enemy) =>
@@ -288,6 +428,8 @@ export function Game({
     s.status !== "playing" ||
     s.phase !== "investigation";
   const tools = s.player.assets.filter((a) => isTool(a.code));
+  const amulet = amuletEvent(s.player);
+  const extraFights = Number(s.player.flags.galvanize || 0);
   const weapons = s.player.assets.filter((a) => isWeapon(a.code));
   const source = tools.some((a) => a.id === investigateSource)
     ? investigateSource
@@ -300,10 +442,13 @@ export function Game({
     s.test?.kind === "investigate"
       ? s.player.assets.find((a) => a.id === s.test?.source)
       : undefined;
-  const target =
-    tools.find((a) => a.id === source)?.code === "12033"
-      ? investigateTarget || s.player.location
-      : s.player.location;
+  const target = ["12033", "03027"].includes(
+    tools.find((a) => a.id === source)?.code || "",
+  )
+    ? investigateTarget || s.player.location
+    : s.player.location;
+  const investigateCost = 1 + investigationTax(target);
+  const investigatePrice = investigateCost === 1 ? "1 action" : "2 actions";
   const testCards =
     s.test?.stage === "commit"
       ? roster
@@ -318,17 +463,21 @@ export function Game({
           )
           .filter((c) => s.test!.committed.includes(c.id) || canCommit(s, c.id))
       : [];
+  const blockedCommit = commitmentBlock(s);
   const boosts =
-    s.test?.stage === "commit"
-      ? s.player.assets.flatMap((asset) => {
-          const boost = skillBoost(s, asset);
-          return boost ? [{ asset, ...boost }] : [];
-        })
+    s.test?.stage === "commit" && !blockedCommit
+      ? s.player.assets.flatMap((asset) =>
+          [true, false].flatMap((fromAsset) => {
+            const boost = skillBoost(s, asset, fromAsset);
+            return boost ? [{ asset, fromAsset, ...boost }] : [];
+          }),
+        )
       : [];
 
   if (s.introduction && s.introduction !== "complete")
     return (
       <Introduction
+        game={s}
         page={s.introduction}
         onContinue={() =>
           dispatch({
@@ -344,7 +493,7 @@ export function Game({
         {milestone}
         <div className="resolution-art" />
         <div className="resolution-content">
-          <div className="eyebrow">Spreading Flames · Case closed</div>
+          <div className="eyebrow">{scenario.name} · Case closed</div>
           <StarFour size={40} weight="light" />
           <ResolutionPassage game={s} />
           <div className="resolution-stats">
@@ -363,11 +512,13 @@ export function Game({
               <div key={p.code}>
                 <strong>{card(p.code).name}</strong>
                 <span>
-                  {p.status === "active"
-                    ? "Survived"
-                    : p.status === "resigned"
-                      ? "Resigned"
-                      : "Defeated"}{" "}
+                  {s.campaign.killed?.includes(p.code)
+                    ? "Killed"
+                    : p.status === "active"
+                      ? "Survived"
+                      : p.status === "resigned"
+                        ? "Resigned"
+                        : "Defeated"}{" "}
                   · {p.xp} XP · {p.physicalTrauma} physical / {p.mentalTrauma}{" "}
                   mental trauma
                 </span>
@@ -384,8 +535,8 @@ export function Game({
             ))}
           </div>
           <div className="coming-note">
-            <span>THE NEXT CHAPTER</span>
-            <h3>A sealed case file</h3>
+            <span>{chapter ? "THE NEXT CHAPTER" : "CAMPAIGN COMPLETE"}</span>
+            <h3>{chapter?.name || scenario.campaign}</h3>
             <p role={saved || saving ? "status" : "alert"}>
               {saving
                 ? "Saving your campaign record…"
@@ -393,9 +544,21 @@ export function Game({
                   ? "Your campaign record is saved on this device."
                   : "Your latest campaign record could not be saved. Export a copy before leaving this page."}
             </p>
-            <p>Scenario II is not yet playable in this browser campaign.</p>
+            {chapter && (
+              <p>
+                Continue with this party, their trauma, campaign records and
+                upgraded decks.
+              </p>
+            )}
           </div>
-          {onPlayAgain && <UpgradePanel game={s} onPlay={onPlayAgain} />}
+          {onPlayAgain && onUpgrade && (
+            <UpgradePanel
+              key={s.id}
+              game={s}
+              onPlay={onPlayAgain}
+              onUpgrade={onUpgrade}
+            />
+          )}
           <div className="resolution-buttons">
             <Button onClick={onHome} arrow>
               Return to the archive
@@ -416,13 +579,13 @@ export function Game({
             <div className="eyebrow">
               {s.dailyDate
                 ? `Daily case · ${s.dailyDate}`
-                : "Brethren of Ash / Scenario I"}
+                : `${scenario.campaign} / Scenario ${chapterNumeral(s)}`}
             </div>
             <HoverPreview
-              title="Brethren of Ash · Spreading Flames"
-              text={`Act ${s.act} · ${actText[s.act - 1]}\nAgenda ${s.agenda} · ${totalDoom(s)} doom in play\n\nCampaign record\n${s.campaign.notes.length ? s.campaign.notes.join("\n") : "Your discoveries will be recorded here."}`}
+              title={`${scenario.campaign} · ${scenario.name}`}
+              text={`Act ${s.act} · ${objective}\nAgenda ${s.agenda} · ${totalDoom(s)} doom in play\n\nCampaign record\n${s.campaign.notes.length ? s.campaign.notes.join("\n") : "Your discoveries will be recorded here."}`}
             >
-              <h1 tabIndex={0}>Spreading Flames</h1>
+              <h1 tabIndex={0}>{scenario.name}</h1>
             </HoverPreview>
           </div>
           <div className="game-header-actions">
@@ -490,8 +653,22 @@ export function Game({
               >
                 <div
                   className="seat-portrait"
-                  style={{ backgroundImage: `url(${CARD_ART[p.code]})` }}
-                />
+                  style={
+                    CARD_ART[p.code]
+                      ? { backgroundImage: `url(${CARD_ART[p.code]})` }
+                      : undefined
+                  }
+                  aria-hidden="true"
+                >
+                  {!CARD_ART[p.code] && (
+                    <span className="investigator-initials">
+                      {card(p.code)
+                        .name.split(" ")
+                        .map((x) => x[0])
+                        .join("")}
+                    </span>
+                  )}
+                </div>
                 <span className="seat-copy">
                   <small>
                     {p.status !== "active"
@@ -589,11 +766,7 @@ export function Game({
       <div className="game-layout">
         <div className="table-main">
           <div className={`table-surface scenario-act-${s.act}`}>
-            <ScenarioTray
-              game={s}
-              objective={actText[s.act - 1]}
-              inspect={inspect}
-            />
+            <ScenarioTray game={s} objective={objective} inspect={inspect} />
             <LocationTable
               game={s}
               locked={locked}
@@ -604,11 +777,14 @@ export function Game({
           </div>
           <TurnGuide
             game={s}
-            objective={actText[s.act - 1]}
+            objective={objective}
             target={target}
             source={source}
           />
-          <div className="action-bar" data-spent={s.player.actions === 0}>
+          <div
+            className="action-bar"
+            data-spent={s.player.actions + extraFights === 0}
+          >
             <div
               className="action-count"
               role="status"
@@ -625,12 +801,16 @@ export function Game({
               <small>
                 {s.player.actions} action{s.player.actions === 1 ? "" : "s"}{" "}
                 left
-                {s.player.code === "12007" && !s.player.flags.extraEvade
+                {printedInvestigator(s) === "12007" &&
+                !s.player.flags.extraEvade
                   ? " + evade"
                   : ""}
-                {s.player.code === "60551" && !s.player.flags.extraEvent
+                {printedInvestigator(s) === "60551" &&
+                !s.player.flags.extraEvent
                   ? " + event"
                   : ""}
+                {extraFights > 0 &&
+                  ` + ${extraFights} fight${extraFights === 1 ? "" : "s"}`}
               </small>
             </div>
             <button
@@ -641,7 +821,7 @@ export function Game({
               disabled={!!canAct(s, "investigate", target, source || undefined)}
               title={
                 canAct(s, "investigate", target, source || undefined) ||
-                "Investigate for 1 action"
+                `Investigate for ${investigatePrice}`
               }
             >
               <span className="action-emblem">
@@ -653,12 +833,13 @@ export function Game({
                   {source
                     ? `Use ${card(tools.find((tool) => tool.id === source)!.code).name}`
                     : loc.clues
-                      ? `Shroud ${Math.max(0, (card(loc.code).shroud || 0) - loc.reduction)} · ${loc.clues} clue${loc.clues === 1 ? "" : "s"}`
+                      ? `Shroud ${effectiveShroud(loc)} · ${loc.clues} clue${loc.clues === 1 ? "" : "s"}`
                       : "No clues here"}
                 </small>
               </span>
-              <span className="action-price" title="1 action">
-                1<span aria-hidden="true">◆</span>
+              <span className="action-price" title={investigatePrice}>
+                {investigateCost}
+                <span aria-hidden="true">◆</span>
               </span>
             </button>
             <button
@@ -730,13 +911,13 @@ export function Game({
               className="end-turn"
               data-guide-target="end"
               onClick={() =>
-                s.player.actions > 0
+                !s.quick?.length && s.player.actions + extraFights > 0
                   ? setEndConfirm(true)
                   : dispatch({ type: "endTurn" })
               }
               disabled={locked}
             >
-              End turn{" "}
+              {s.quick?.length ? "Pass Quick Thinking" : "End turn"}{" "}
               <span className="end-turn-arrow">
                 <ArrowRight size={17} />
               </span>
@@ -765,14 +946,23 @@ export function Game({
                   ))}
                 </select>
               </label>
-              {tools.find((a) => a.id === source)?.code === "12033" && (
+              {["12033", "03027"].includes(
+                tools.find((a) => a.id === source)?.code || "",
+              ) && (
                 <select
-                  aria-label="Local Map target"
+                  aria-label={
+                    tools.find((a) => a.id === source)?.code === "03027"
+                      ? "In the Know target"
+                      : "Local Map target"
+                  }
                   value={target}
                   onChange={(e) => setInvestigateTarget(e.target.value)}
                 >
                   <option value="">Choose location</option>
-                  {near
+                  {(tools.find((a) => a.id === source)?.code === "03027"
+                    ? s.locations.filter((l) => l.active).map((l) => l.code)
+                    : near
+                  )
                     .filter(
                       (c) => s.locations.find((l) => l.code === c)?.revealed,
                     )
@@ -786,6 +976,273 @@ export function Game({
             </div>
           )}
           <div className="location-abilities">
+            {s.locations
+              .find((l) => l.code === s.player.location)
+              ?.attached?.filter((x) => x.code === "03232")
+              .map((x) => (
+                <Button
+                  key={x.id}
+                  secondary
+                  disabled={!!canAct(s, "shortcutMove", x.id)}
+                  title={
+                    canAct(s, "shortcutMove", x.id) ||
+                    "Move to a connecting location"
+                  }
+                  onClick={() => a("shortcutMove", x.id)}
+                >
+                  Shortcut · move · Fast
+                </Button>
+              ))}
+            {s.scenarioId === DEV.scenario &&
+              !devourerAwake(s) &&
+              s.act === 1 && (
+                <Button
+                  secondary
+                  className="guide-followTrail"
+                  disabled={!!canAct(s, "followTrail")}
+                  title={
+                    canAct(s, "followTrail") ||
+                    "Advance without spending an action"
+                  }
+                  onClick={() => a("followTrail")}
+                >
+                  Find the Ritual Site · {3 * partySize(s)} group clues
+                </Button>
+              )}
+            {s.scenarioId === DEV.scenario &&
+              !devourerAwake(s) &&
+              s.act === 3 &&
+              ["willpower", "agility"].map((skill) => (
+                <Button
+                  secondary
+                  key={skill}
+                  className="guide-disruptRitual"
+                  disabled={!!canAct(s, "disruptRitual", skill)}
+                  title={
+                    canAct(s, "disruptRitual", skill) ||
+                    "Spend 1 clue and 1 action"
+                  }
+                  onClick={() => a("disruptRitual", skill)}
+                >
+                  Disrupt ritual · {skill} (3) · 1 clue
+                </Button>
+              ))}
+            {loc.code === DEV.glade &&
+              ["damage", "horror"].map((type) => (
+                <Button
+                  secondary
+                  key={type}
+                  disabled={!!canAct(s, "quietGlade", type)}
+                  onClick={() => a("quietGlade", type)}
+                >
+                  Quiet Glade · Heal 1 {type}
+                </Button>
+              ))}
+            {devourerAwake(s) &&
+              s.enemies.some(
+                (en) => en.code === DEV.boss && en.location === loc.code,
+              ) &&
+              s.player.assets.some((a) => a.code === "01117") && (
+                <Button
+                  secondary
+                  disabled={!!canAct(s, "offerLita")}
+                  onClick={() => a("offerLita")}
+                >
+                  Sacrifice Lita Chantler · End campaign
+                </Button>
+              )}
+            {[
+              ...unseenControls(s),
+              ...sentinelControls(s),
+              ...sharedCarcosaControls(s),
+              ...riseControls(s),
+              ...dimControls(s),
+            ].map(({ kind, target, label }) => {
+              const reason = canAct(s, kind, target);
+              return (
+                <Button
+                  key={kind + (target || "")}
+                  secondary
+                  disabled={!!reason}
+                  title={reason || label}
+                  onClick={() => a(kind, target)}
+                >
+                  {label}
+                </Button>
+              );
+            })}
+            {trainHint(s) && <p className="action-note">{trainHint(s)}</p>}
+            {trainActions(s).map(({ kind, target, label, fast }) => {
+              const reason = canAct(s, kind, target);
+              return (
+                <Button
+                  secondary
+                  key={kind + (target || "")}
+                  disabled={!!reason}
+                  title={reason || label}
+                  onClick={() => a(kind, target)}
+                >
+                  {label} · {fast ? "Fast" : "1 action"}
+                </Button>
+              );
+            })}
+            {s.scenarioId === MASK.scenario && (
+              <Button
+                secondary
+                className="guide-masksDraw"
+                disabled={!!canAct(s, "masksDraw")}
+                title={
+                  canAct(s, "masksDraw") ||
+                  "Draw the top card of the Cultist deck"
+                }
+                onClick={() => a("masksDraw")}
+              >
+                Draw a Cultist · {2 * partySize(s)} group clues
+                {" · "}
+                {s.cultistDeck?.length || 0} left · {caughtCultists(s).length}/6
+                caught
+              </Button>
+            )}
+            {MASKS_ACTIONS[loc.code] && (
+              <Button
+                secondary
+                className="guide-masksLocation"
+                disabled={!!canAct(s, "masksLocation", loc.code)}
+                title={
+                  canAct(s, "masksLocation", loc.code) ||
+                  "Use this location’s action"
+                }
+                onClick={() => a("masksLocation", loc.code)}
+              >
+                {MASKS_ACTIONS[loc.code]}
+              </Button>
+            )}
+            {atParis(s) && (
+              <small className="muted">
+                Night {s.agenda} of 3 · {conviction(s) ? "Conviction" : "Doubt"}
+                {s.act === 2 && !conviction(s) && (
+                  <>
+                    {" "}
+                    · Organist clues {organist(s)?.clues || 0} /{" "}
+                    {3 * s.partyOrder.length}
+                  </>
+                )}
+                {!!s.player.chords?.length && (
+                  <> · Chords {s.player.chords.join(" / ")}</>
+                )}
+              </small>
+            )}
+            {s.king && (
+              <small className="muted">
+                Clues on act {s.king.actClues} · Guests remaining{" "}
+                {s.king.guests.length}
+                {!!s.king.crowd && <> · Parley costs +{s.king.crowd}</>}
+              </small>
+            )}
+            {s.altar && (
+              <small className="muted">
+                Potential sacrifices {s.altar.potential.length} · Beneath agenda{" "}
+                {s.altar.sacrificed.length}
+                {s.altar.kidnapped > 0 && (
+                  <> · Kidnapped! ×{s.altar.kidnapped}</>
+                )}
+                {s.altar.chamberFrom && (
+                  <> · Chamber door {s.altar.unlocked ? "open" : "locked"}</>
+                )}
+              </small>
+            )}
+            {[
+              ...activityControls(s),
+              ...museumControls(s),
+              ...altarControls(s),
+              ...kingControls(s),
+              ...echoControls(s),
+              ...parisControls(s),
+            ].map(({ kind, label, target }) => {
+              const reason = canAct(s, kind, target);
+              return (
+                <Button
+                  secondary
+                  key={kind + (target || "")}
+                  disabled={!!reason}
+                  title={reason || label}
+                  onClick={() => a(kind, target)}
+                >
+                  {abilityLabel(kind, label)}
+                </Button>
+              );
+            })}
+            {s.scenarioId === GATHERING.code && s.act === 1 && (
+              <Button
+                secondary
+                className="guide-leaveStudy"
+                disabled={!!canAct(s, "leaveStudy")}
+                title={
+                  canAct(s, "leaveStudy") ||
+                  "Spend the clues without using an action"
+                }
+                onClick={() => a("leaveStudy")}
+              >
+                Leave the Study · {2 * partySize(s)} group clues
+              </Button>
+            )}
+            {loc.code === PARLOR && s.flags.game_litaInParlor && (
+              <Button
+                secondary
+                className="guide-parleyLita"
+                disabled={!!canAct(s, "parleyLita")}
+                title={
+                  canAct(s, "parleyLita") ||
+                  "Take control of Lita Chantler on success"
+                }
+                onClick={() => a("parleyLita")}
+              >
+                Parley with Lita Chantler · intellect (4)
+              </Button>
+            )}
+            {DISTRICT_ACTIONS[loc.code] && (
+              <Button
+                secondary
+                disabled={!!canAct(s, "district", loc.code)}
+                title={canAct(s, "district", loc.code) || undefined}
+                onClick={() => a("district", loc.code)}
+              >
+                {DISTRICT_ACTIONS[loc.code]}
+              </Button>
+            )}
+            {loc.lockedDoor &&
+              ["combat", "agility"].map((skill) => (
+                <Button
+                  key={skill}
+                  secondary
+                  disabled={!!canAct(s, "unlock", skill)}
+                  title={
+                    canAct(s, "unlock", skill) ||
+                    "Discard Locked Door on success"
+                  }
+                  data-guide-target={`unlock-${skill}`}
+                  onClick={() => a("unlock", skill)}
+                >
+                  {skill === "combat" ? "Break down the door" : "Pick the lock"}{" "}
+                  · {skill} (4) · 1 action
+                </Button>
+              ))}
+            {loc.arcaneLock &&
+              ["willpower", "intellect"].map((skill) => (
+                <Button
+                  key={skill}
+                  secondary
+                  disabled={!!canAct(s, "unlock", skill)}
+                  title={
+                    canAct(s, "unlock", skill) ||
+                    "Remove Arcane Lock on success"
+                  }
+                  className={`guide-unlock-${skill}`}
+                  onClick={() => a("unlock", skill)}
+                >
+                  Arcane Lock · {skill} (4) · 1 action
+                </Button>
+              ))}
             {loc.fire && (
               <Button
                 secondary
@@ -818,7 +1275,60 @@ export function Game({
                 Library · draw 3 cards · 2 actions
               </Button>
             )}
-            {s.act === 4 && (
+            {s.underLocations?.[loc.code] && (
+              <Button
+                secondary
+                className="guide-uncover"
+                disabled={!!canAct(s, "uncover")}
+                title={
+                  canAct(s, "uncover") ||
+                  "Draw the facedown card beneath this location"
+                }
+                onClick={() => a("uncover")}
+              >
+                Uncover a suspect · {2 * partySize(s)} group clues
+              </Button>
+            )}
+            {s.scenarioId === "12168" &&
+              s.act === 2 &&
+              !ritualAwake(s) &&
+              loc.fire && (
+                <Button
+                  secondary
+                  className="guide-containFire"
+                  disabled={!!canAct(s, "containFire")}
+                  title={canAct(s, "containFire") || "Discard a copy of Fire!"}
+                  onClick={() => a("containFire")}
+                >
+                  Fast · Discard Fire! · {partySize(s)} group clues
+                </Button>
+              )}
+            {loc.code === "12175" &&
+              (["agility", "combat"] as const).map((skill) => (
+                <Button
+                  secondary
+                  key={skill}
+                  disabled={!!canAct(s, "sluice", undefined, skill)}
+                  onClick={() => a("sluice", undefined, skill)}
+                >
+                  Open the sluice · {skill} (5) · lethal on success
+                </Button>
+              ))}
+            {(s.act === 4 ||
+              loc.code === "02282" ||
+              village(loc.code) ||
+              houseExit(s) ||
+              curtainExit(s) ||
+              loc.code === ECHO.entry ||
+              loc.code === K.foyer ||
+              loc.code === ALTAR.commons ||
+              loc.code === MUSEUM.entrance ||
+              loc.code === CAMPUS.quad ||
+              s.scenarioId === "12133" ||
+              s.scenarioId === MASK.scenario ||
+              loc.code === "12182" ||
+              loc.code === DEV.start ||
+              loc.code === PARLOR) && (
               <Button
                 secondary
                 disabled={!!canAct(s, "resign")}
@@ -836,6 +1346,7 @@ export function Game({
                   onClick={() => a("olivier", c)}
                 >
                   Olivier · move to {card(c).name}
+                  {movementExtras(s, c) && ` · ${movementExtras(s, c)}`}
                 </Button>
               ))}
             {s.player.threats.includes("12012") && (
@@ -867,6 +1378,46 @@ export function Game({
                 Jumpsuit · recover a Tool or Weapon
               </Button>
             )}
+            {s.player.planned?.map((c) => {
+              const ready = playablePlan(s.player).includes(c);
+              const reason = ready
+                ? canPlay(s, c.id)
+                : "Stick to the Plan is exhausted.";
+              return (
+                <Button
+                  key={c.id}
+                  secondary
+                  disabled={!!reason}
+                  title={
+                    reason ||
+                    "Play the attached event and exhaust Stick to the Plan."
+                  }
+                  onClick={() => dispatch({ type: "play", id: c.id })}
+                >
+                  Stick to the Plan · {card(c.code).name} ·{" "}
+                  {ready
+                    ? reason?.includes("reaction")
+                      ? "reaction"
+                      : playCost(c.code, s) + " resources"
+                    : "exhausted"}
+                </Button>
+              );
+            })}
+            {amulet && (
+              <Button
+                secondary
+                disabled={!!canPlay(s, amulet.id)}
+                title={
+                  canPlay(s, amulet.id) || "Play the topmost discarded event"
+                }
+                onClick={() => dispatch({ type: "play", id: amulet.id })}
+              >
+                Wendy’s Amulet · {card(amulet.code).name} from discard ·{" "}
+                {canPlay(s, amulet.id)?.includes("reaction")
+                  ? "reaction window"
+                  : `${playCost(amulet.code, s)} resources`}
+              </Button>
+            )}
             {s.player.assets.some((a) => a.code === "12002") &&
               s.enemies
                 .filter((e) => e.location === s.player.location)
@@ -880,7 +1431,7 @@ export function Game({
                     Wrench · provoke {card(e.code).name}
                   </Button>
                 ))}
-            {s.player.code === "60151" && (
+            {printedInvestigator(s) === "60151" && (
               <Button
                 secondary
                 disabled={!!canAct(s, "tommy")}
@@ -945,6 +1496,7 @@ export function Game({
                   "60259",
                   "60256",
                   "60279",
+                  "01040",
                   "60270",
                   "60381",
                   "60570",
@@ -958,6 +1510,7 @@ export function Game({
                   "60259": "scroll",
                   "60256": "occultRecords",
                   "60279": "bast",
+                  "01040": "magnify",
                   "60270": "magnify",
                   "60381": "wellReady",
                   "60570": "rations",
@@ -970,6 +1523,7 @@ export function Game({
                   "60259": `Scroll of the Pharaohs · deal 1 horror · ${tomeSecrets(s, x)} secrets · 1 action`,
                   "60256": `Occult Records · heal 2 horror · ${tomeSecrets(s, x)} secrets · Fast`,
                   "60279": `Words of Bast · 1 horror, 1 or 2 secrets: search the encounter deck · ${tomeSecrets(s, x)} secrets · 1 action`,
+                  "01040": "Magnifying Glass · return it to your hand · Fast",
                   "60270": "Magnifying Glass · return it to your hand · Fast",
                   "60381": "Well Connected · ready it · 2 resources · Fast",
                   "60570": `Extra Rations · heal 1 damage · ${x.uses} supplies · Fast`,
@@ -985,7 +1539,7 @@ export function Game({
                     title={reason || card(x.code).name}
                     onClick={() => a(kind, x.id)}
                   >
-                    {label}
+                    {abilityLabel(kind, label)}
                   </Button>
                 );
               })}
@@ -994,6 +1548,8 @@ export function Game({
                 [
                   "60452",
                   "60455",
+                  "01063",
+                  "03271",
                   "60456",
                   "60557",
                   "60109",
@@ -1001,6 +1557,7 @@ export function Game({
                   "60209",
                   "60210",
                   "60309",
+                  "60320",
                   "60509",
                 ].includes(x.code),
               )
@@ -1008,6 +1565,8 @@ export function Game({
                 const kind = {
                   "60452": "grandmere",
                   "60455": "initiate",
+                  "03271": "initiate",
+                  "01063": "initiate",
                   "60456": "bowl",
                   "60557": "loner",
                   "60109": "relentless",
@@ -1015,12 +1574,16 @@ export function Game({
                   "60209": "feedMind",
                   "60210": "forbiddenTome",
                   "60309": "lonnie",
+                  "60320": "courage",
                   "60509": "raven",
                 }[x.code]!;
                 const label = {
                   "60452":
                     "Grand-Mère’s Charm · 1 direct damage, replenish 1 charge · Fast",
                   "60455":
+                    "Arcane Initiate · search the top 3 cards for a Spell · Fast",
+                  "03271": "Arcane Initiate · search for a Spell",
+                  "01063":
                     "Arcane Initiate · search the top 3 cards for a Spell · Fast",
                   "60456": `Offering Bowl · take 1 damage, gain 2 resources · ${x.uses} offerings · Fast`,
                   "60557":
@@ -1031,6 +1594,7 @@ export function Game({
                   "60210": `Forbidden Tome · draw 1 card · ${x.uses} secrets · 1 action`,
                   "60309":
                     "Lonnie Ritter · heal 1 damage from an Item · 1 resource · Fast",
+                  "60320": `Liquid Courage · heal 1 horror, then test willpower (2) · ${x.uses} supplies · 1 action`,
                   "60509":
                     "Mysterious Raven · discard, 1 horror, discover 1 clue · Fast",
                 }[x.code]!;
@@ -1043,10 +1607,158 @@ export function Game({
                     title={reason || card(x.code).name}
                     onClick={() => a(kind, x.id)}
                   >
-                    {label}
+                    {abilityLabel(kind, label)}
                   </Button>
                 );
               })}
+            {s.player.assets.flatMap((x) =>
+              seekerAbilities(s, x).map(({ kind, label }) => {
+                const reason = canAct(s, kind, x.id);
+                return (
+                  <Button
+                    secondary
+                    key={`${kind}-${x.id}`}
+                    disabled={!!reason}
+                    title={reason || card(x.code).name}
+                    onClick={() => a(kind, x.id)}
+                  >
+                    {abilityLabel(kind, label)}
+                  </Button>
+                );
+              }),
+            )}
+            {roster
+              .filter(
+                (p) =>
+                  p.status === "active" &&
+                  p.location === loc.code &&
+                  p.threats.includes("01009"),
+              )
+              .map((p) => (
+                <Button
+                  key={p.code}
+                  secondary
+                  disabled={!!canAct(s, "readNecronomicon")}
+                  title={
+                    canAct(s, "readNecronomicon") ||
+                    "Move 1 horror to Daisy Walker"
+                  }
+                  onClick={() => a("readNecronomicon")}
+                >
+                  {abilityLabel(
+                    "readNecronomicon",
+                    `The Necronomicon · move 1 horror to Daisy · ${p.flags.game_bookHorror} left · 1 action`,
+                  )}
+                </Button>
+              ))}
+            {s.player.assets.map((x) => {
+              const control = originalAbility(x, tomeSecrets(s, x));
+              if (!control) return null;
+              const { kind, label, fast } = control;
+              const reason = canAct(s, kind, x.id);
+              return (
+                <Button
+                  key={x.id}
+                  secondary
+                  title={reason || label}
+                  disabled={!!reason}
+                  onClick={() => a(kind, x.id)}
+                >
+                  {abilityLabel(
+                    kind,
+                    `${label} · ${fast ? "Fast" : "1 action"}`,
+                  )}
+                </Button>
+              );
+            })}
+            {[...peopleActions(s), ...gearControls(s)].map(
+              ({ kind, label, target }) => {
+                const blocked = canAct(s, kind, target);
+                return (
+                  <Button
+                    secondary
+                    key={kind + target}
+                    disabled={!!blocked}
+                    title={blocked || label}
+                    onClick={() => a(kind, target)}
+                  >
+                    {label}
+                  </Button>
+                );
+              },
+            )}
+            {s.player.assets
+              .filter((a) => ["02021", "02024", "02030"].includes(a.code))
+              .map((asset) => {
+                const kind = asset.code === "02021" ? "solution" : "legacyHeal";
+                const reason = canAct(s, kind, asset.id);
+                return (
+                  <Button
+                    key={asset.id}
+                    secondary
+                    title={reason || "1 action"}
+                    disabled={!!reason}
+                    onClick={() => a(kind, asset.id)}
+                  >
+                    {kind === "solution"
+                      ? "Identify solution · intellect (4)"
+                      : `${card(asset.code).name} · heal horror · ${asset.uses} uses`}
+                  </Button>
+                );
+              })}
+            {s.player.assets
+              .filter((a) => ["02116", "02117"].includes(a.code))
+              .map((asset) => (
+                <Button
+                  secondary
+                  key={asset.id}
+                  disabled={!!canAct(s, "relief", asset.id)}
+                  onClick={() => a("relief", asset.id)}
+                >
+                  {card(asset.code).name} ·{" "}
+                  {asset.code === "02116"
+                    ? "Take 1 damage and heal 1 horror"
+                    : "Take 1 horror and heal 1 damage"}
+                </Button>
+              ))}
+            {s.player.code === "02005" &&
+              s.player.assets
+                .filter((a) => a.exhausted)
+                .map((asset) => (
+                  <Button
+                    secondary
+                    key={asset.id}
+                    disabled={!!canAct(s, "readyPete", asset.id)}
+                    onClick={() => a("readyPete", asset.id)}
+                  >
+                    Discard to ready {card(asset.code).name}
+                  </Button>
+                ))}
+            {party(s).some((q) => q.flags["game_izzie_" + loc.code]) && (
+              <Button
+                secondary
+                disabled={!!canAct(s, "searchIzzie")}
+                onClick={() => a("searchIzzie")}
+              >
+                Searching for Izzie · investigate · 2 actions
+              </Button>
+            )}
+            {[...rogueMysticControls(s), ...dunwichControls(s)].map(
+              ({ kind, label, target }) => {
+                const reason = canAct(s, kind, target);
+                return (
+                  <Button
+                    secondary
+                    key={`${kind}-${target || ""}`}
+                    disabled={!!reason}
+                    title={reason || label}
+                    onClick={() => a(kind, target)}
+                  >
+                    {abilityLabel(kind, label)}
+                  </Button>
+                );
+              },
+            )}
             {s.player.threats.includes("60453") && (
               <Button
                 secondary
@@ -1121,11 +1833,12 @@ export function Game({
                       disabled={!!canAct(s, "removeThreat", c, p.code)}
                       onClick={() => a("removeThreat", c, p.code)}
                     >
-                      Remove {card(c).name}
+                      {c === "12098" ? "Shuffle back" : "Remove"} {card(c).name}
+                      {c === "01182" && " · willpower (3)"}
                       {p.code !== s.player.code
                         ? ` (${card(p.code).name})`
                         : ""}{" "}
-                      · 2 actions
+                      · {threatActionCost(c) === 1 ? "1 action" : "2 actions"}
                     </Button>
                   )),
               )}
@@ -1165,46 +1878,117 @@ export function Game({
                             ? "Restrained · cannot ready"
                             : e.exhausted
                               ? "Exhausted"
-                              : e.engaged
-                                ? `Engaged · ${card(e.engagedWith || s.player.code).name}`
-                                : card(e.location).name}{" "}
+                              : massive(e)
+                                ? "Massive · engaged with everyone here"
+                                : e.engaged
+                                  ? `Engaged · ${card(e.engagedWith || s.player.code).name}`
+                                  : card(e.location).name}{" "}
                           · {Math.max(0, enemyHealth(s, e) - e.damage)} health
+                          {e.aloof && !e.engaged ? " · Aloof" : ""}
+                          {e.blanked &&
+                            " · Mind Wipe · abilities blank this phase"}
+                          {lamProtects(s.player, e) &&
+                            " · On the Lam · cannot attack you"}
+                          {!e.blanked &&
+                            ["12166", "02090"].includes(e.code) &&
+                            " · −1 to all skills here"}
+                          {!!e.alteredBeasts &&
+                            ` · Altered Beast ×${e.alteredBeasts}`}
+                          {!e.blanked &&
+                            e.code === "02097" &&
+                            e.engaged &&
+                            " · Cannot gain resources while engaged"}
+                          {!e.blanked &&
+                            e.code === "02094" &&
+                            " · −3 fight vs Ranged, Firearm or Spell assets"}
+                          {e.shadow !== undefined && (
+                            <span data-preview-code="02142">
+                              {" "}
+                              · Shadow-spawned ×{e.shadow}
+                            </span>
+                          )}
+                          {e.code === MASK.hunter &&
+                            e.engaged &&
+                            " · Engaged investigator cannot discover or spend clues"}
+                          {!e.blanked &&
+                            e.code === MASK.ruth &&
+                            " · Evade to add to the victory display"}
+                          {e.doom ? ` · ${e.doom} doom` : ""}
+                          {protectedByFire(s, e) && " · Fire! prevents damage"}
+                          {e.code === "12179" && ` · ${e.clues || 0}/5 clues`}
+                          {s.unseen &&
+                            (e.code === "02255" || !!e.clues) &&
+                            ` · ${e.clues || 0} clues · Formula +${2 * (e.clues || 0)}`}
+                          {!s.unseen &&
+                            !!e.clues &&
+                            card(e.code).traits?.includes("Cultist") &&
+                            ` · ${e.clues} clues`}
+                          {e.code === "03086" &&
+                            s.phase === "enemy" &&
+                            !!s.flags["swiftPass_" + e.id] &&
+                            " · Cannot attack this phase"}
+                          {!!e.towering && ` · Towering Beasts ×${e.towering}`}
+                          {!!s.player.flags[`elokossEvaded_${e.id}`] &&
+                            " · Cannot attack you this round"}
                         </small>
                         <small className="enemy-values">
-                          <span>Fight {card(e.code).enemy_fight ?? "–"}</span>
-                          <span>Evade {card(e.code).enemy_evade ?? "–"}</span>
+                          <span>
+                            Fight{" "}
+                            {card(e.code).enemy_fight == null
+                              ? "–"
+                              : enemyFight(s, e)}
+                          </span>
+                          {!!exposed(s, e.id) && (
+                            <span title="Expose Weakness · next attack this phase">
+                              Next fight{" "}
+                              {Math.max(0, enemyFight(s, e) - exposed(s, e.id))}
+                            </span>
+                          )}
+                          <span>
+                            Evade{" "}
+                            {card(e.code).enemy_evade == null
+                              ? "–"
+                              : enemyEvade(s, e)}
+                          </span>
                         </small>
                         <small>
                           Attack · {card(e.code).enemy_damage ?? 0} damage ·{" "}
-                          {card(e.code).enemy_horror ?? 0} horror
+                          {(card(e.code).enemy_horror ?? 0) + oathHorror(e)}{" "}
+                          horror
                         </small>
                       </span>
                     </button>
                   </HoverPreview>
                   <div className="enemy-actions">
                     {[
-                      ...weapons.map((w) => ({
-                        id: w.id,
-                        code: w.code,
-                        uses: w.uses,
-                      })),
-                      { id: "", code: "", uses: 0 },
+                      ...weapons.flatMap((w) => [
+                        { ...w, kind: "fight" },
+                        ...(w.code === "12028"
+                          ? [{ ...w, kind: "sledgehammer" }]
+                          : []),
+                      ]),
+                      {
+                        id: "",
+                        code: "",
+                        uses: 0,
+                        kind: "fight",
+                        exhausted: false,
+                      },
                     ].map((w) => {
-                      const reason = canAct(
-                        s,
-                        "fight",
-                        e.id,
-                        w.id || undefined,
-                      );
+                      const heavy = w.kind === "sledgehammer";
+                      const reason = canAct(s, w.kind, e.id, w.id || undefined);
                       return (
                         <button
-                          key={w.id}
+                          key={`${w.kind}-${w.id}`}
                           className="weapon-fight"
-                          data-guide-target={`fight-${e.id}-${w.id}`}
+                          data-guide-target={`${w.kind}-${e.id}-${w.id}`}
                           disabled={!!reason}
-                          title={reason || "Fight · 1 action"}
-                          aria-label={`Fight ${card(e.code).name} with ${w.code ? card(w.code).name : "bare hands"}`}
-                          onClick={() => a("fight", e.id, w.id || undefined)}
+                          title={
+                            reason ||
+                            (heavy ? "Fight · 2 actions" : "Fight · 1 action")
+                          }
+                          aria-label={`Fight ${card(e.code).name} with ${w.code ? card(w.code).name : "bare hands"}${heavy ? " · 2 actions" : ""}`}
+                          onClick={() => a(w.kind, e.id, w.id || undefined)}
                         >
                           <SkillIcon
                             skill={
@@ -1213,22 +1997,67 @@ export function Game({
                             size={16}
                           />
                           <span>
-                            <b>{w.code ? card(w.code).name : "Bare hands"}</b>
+                            <b>
+                              {w.code === DWS.acid
+                                ? "Acidic Ichor"
+                                : w.code
+                                  ? card(w.code).name
+                                  : "Bare hands"}
+                            </b>
                             <small>
                               {reason && !locked
                                 ? reason
-                                : w.code && WEAPONS[w.code]?.uses === "ammo"
-                                  ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? `+${Number(s.player.flags[`sights_${w.id}`])} Iron Sights, ` : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
-                                      WEAPONS[w.code].damage === "always" ||
-                                      (WEAPONS[w.code].damage ===
-                                        "targetExhausted" &&
-                                        e.exhausted)
-                                        ? 2
-                                        : 1
-                                    } damage`
-                                  : w.code
-                                    ? "1 action · use Fight ability"
-                                    : "1 action · 1 damage"}
+                                : heavy
+                                  ? `2 actions · +3 combat · ${w.exhausted ? "1 damage" : "exhaust on success for +2 damage"}`
+                                  : w.code === DWS.acid
+                                    ? `1 action + 1 supply · ${w.uses} left · base 6 combat · 3 damage`
+                                    : w.code === "12028"
+                                      ? "1 action · 2 damage"
+                                      : w.code === "01006"
+                                        ? `1 action + 1 ammo · ${w.uses} left · +${loc.clues ? 3 : 1} combat · 2 damage`
+                                        : w.code === "03147"
+                                          ? "1 action · +" +
+                                            engaged(s).length +
+                                            " combat · 1 damage"
+                                          : w.code === "03190"
+                                            ? "1 action + 1 ammo · " +
+                                              w.uses +
+                                              " left · +2 combat · 2 damage · ignore Retaliate"
+                                            : w.code === "01020"
+                                              ? "1 action · +1 combat · +1 damage if only this enemy is engaged with you"
+                                              : w.code === "12029" ||
+                                                  w.code === "01029"
+                                                ? `1 action + 1 ammo · ${w.uses} left · +3 combat · 1–5 damage`
+                                                : w.code === "02254"
+                                                  ? `1 action · +${2 * (e.clues || 0)} willpower · 1 damage`
+                                                  : w.code === "02114"
+                                                    ? "1 action · +1 combat · 1 damage"
+                                                    : w.code === "02226" ||
+                                                        w.code === "02301"
+                                                      ? `1 action + 1 ammo · ${w.uses} left · +${WEAPONS[w.code].bonus} combat · 3 damage`
+                                                      : w.code === "01060"
+                                                        ? `1 action + 1 charge · ${w.uses} left · 2 damage`
+                                                        : w.code === "01047" ||
+                                                            w.code === "01044"
+                                                          ? `1 action${w.code === "01047" ? ` + 1 ammo · ${w.uses} left · +2 combat` : ""} · 2 damage if you succeed by 2`
+                                                          : w.code &&
+                                                              WEAPONS[w.code]
+                                                                ?.uses ===
+                                                                "ammo"
+                                                            ? `1 action + 1 ammo · ${w.uses} left · ${s.player.flags[`sights_${w.id}`] ? `+${Number(s.player.flags[`sights_${w.id}`])} Iron Sights, ` : ""}${WEAPONS[w.code].bonus ? `+${WEAPONS[w.code].bonus} ${WEAPONS[w.code].skill}, ` : ""}${
+                                                                WEAPONS[w.code]
+                                                                  .damage ===
+                                                                  "always" ||
+                                                                (WEAPONS[w.code]
+                                                                  .damage ===
+                                                                  "targetExhausted" &&
+                                                                  e.exhausted)
+                                                                  ? 2
+                                                                  : 1
+                                                              } damage`
+                                                            : w.code
+                                                              ? "1 action · use Fight ability"
+                                                              : "1 action · 1 damage"}
                             </small>
                           </span>
                         </button>
@@ -1240,11 +2069,15 @@ export function Game({
                       onClick={() => a("evade", e.id)}
                     >
                       <SkillIcon skill="agility" size={14} /> Evade{" "}
-                      {card(e.code).enemy_evade}
+                      {enemyEvade(s, e)}
                     </button>
                     {s.player.assets
-                      .filter((m) =>
-                        ["60461", "60482", "60409"].includes(m.code),
+                      .filter(
+                        (m) =>
+                          isWillpowerEvade(m.code) ||
+                          m.code === "02114" ||
+                          m.code === DWS.freezing ||
+                          exhaustToEvade(m.code),
                       )
                       .map((m) => (
                         <button
@@ -1252,34 +2085,77 @@ export function Game({
                           disabled={!!canAct(s, "evade", e.id, m.id)}
                           title={
                             canAct(s, "evade", e.id, m.id) ||
-                            "Evade with willpower. On success you may spend 1 charge to move to a connecting location."
+                            evadeHint(m.code, m.uses) ||
+                            (m.code === DWS.freezing
+                              ? "Spend 1 supply to evade with base agility 6."
+                              : m.code === "02114"
+                                ? "Exile to evade with +3 agility. On success, evade all other engaged enemies too."
+                                : FINE_SPELLS[m.code]
+                                  ? `Spend 1 charge to evade with willpower${FINE_SPELLS[m.code].bonus ? ` +${FINE_SPELLS[m.code].bonus}` : ""}. Deal ${FINE_SPELLS[m.code].amount} damage on success.`
+                                  : "Evade with willpower. On success you may spend 1 charge to move to a connecting location.")
                           }
                           onClick={() => a("evade", e.id, m.id)}
                         >
-                          <SkillIcon skill="willpower" size={14} />{" "}
-                          {card(m.code).name} {card(e.code).enemy_evade} ·{" "}
-                          {m.uses} charges
+                          <SkillIcon
+                            skill={
+                              m.code === "02114" ||
+                              m.code === DWS.freezing ||
+                              exhaustToEvade(m.code)
+                                ? "agility"
+                                : "willpower"
+                            }
+                            size={14}
+                          />{" "}
+                          {evadeHint(m.code, m.uses) ||
+                            (m.code === DWS.freezing
+                              ? `Freezing Variant · evade at 6 · ${m.uses} supplies`
+                              : m.code === "02114"
+                                ? "Exile Fire Extinguisher · +3 agility"
+                                : `${card(m.code).name} ${enemyEvade(s, e)} · ${m.uses} charges`)}
                         </button>
                       ))}
-                    {(!e.engaged ||
-                      (e.engagedWith && e.engagedWith !== s.player.code)) && (
+                    {!massive(e) &&
+                      (!e.engaged ||
+                        (e.engagedWith && e.engagedWith !== s.player.code)) && (
+                        <button
+                          disabled={!!canAct(s, "engage", e.id)}
+                          onClick={() => a("engage", e.id)}
+                        >
+                          Engage
+                        </button>
+                      )}
+                    {e.code === "12179" && (
                       <button
-                        disabled={!!canAct(s, "engage", e.id)}
-                        onClick={() => a("engage", e.id)}
+                        disabled={!!canAct(s, "elokossClue", e.id)}
+                        data-guide-target={`elokossClue-${e.id}`}
+                        onClick={() => a("elokossClue", e.id)}
                       >
-                        Engage
+                        Fast · Spend {partySize(s)} of your clues to place 1
+                        clue
                       </button>
                     )}
-                    {e.code === "12123" && (
+                    {s.player.assets.some((a) => a.code === "01076") && (
+                      <button
+                        disabled={!!canAct(s, "strayCat", e.id)}
+                        title={
+                          canAct(s, "strayCat", e.id) ||
+                          "Automatically evade this non-Elite enemy"
+                        }
+                        onClick={() => a("strayCat", e.id)}
+                      >
+                        Fast · Discard Stray Cat to evade
+                      </button>
+                    )}
+                    {parleyAction(s, e) && (
                       <button
                         disabled={!!canAct(s, "parley", e.id)}
                         data-guide-target={`parley-${e.id}`}
                         onClick={() => a("parley", e.id)}
                       >
-                        Parley 2
+                        {parleyAction(s, e)?.label}
                       </button>
                     )}
-                    {s.act === 4 && (
+                    {s.act === 4 && scenario.code === "12105" && (
                       <button
                         disabled={!!canAct(s, "clueDamage", e.id)}
                         data-guide-target={`clueDamage-${e.id}`}
@@ -1336,6 +2212,7 @@ export function Game({
           onClose={() => setReplayIntro(null)}
         >
           <Introduction
+            game={s}
             replay
             page={replayIntro}
             onContinue={() =>
@@ -1346,10 +2223,13 @@ export function Game({
       )}
       {s.status === "mulligan" && (
         <OpeningHand
-          key={s.player.code}
+          key={s.player.code + (pendingPlan(s.player) ? "-plan" : "-hand")}
+          onPlan={(planned) => dispatch({ type: "mulligan", ids: [], planned })}
           game={s}
           inspect={inspect}
-          onBegin={(ids) => dispatch({ type: "mulligan", ids })}
+          onBegin={(ids, beneath, role) =>
+            dispatch({ type: "mulligan", ids, beneath, role })
+          }
         />
       )}
       {s.window && !s.event && (
@@ -1484,8 +2364,11 @@ export function Game({
                         </small>
                       </span>
                       <b>
-                        {value > 0 ? "+" : ""}
-                        {value}
+                        {c.code === "03340"
+                          ? "Fail"
+                          : value > 0
+                            ? "+" + value
+                            : value}
                       </b>
                       <span className="commit-check">
                         {selected ? <Check size={16} /> : <Plus size={16} />}
@@ -1504,19 +2387,29 @@ export function Game({
                       "Using a boost locks commitments. "}
                     Resources left · {s.player.resources}
                   </p>
-                  {boosts.map(({ asset, bonus, cost }) => (
+                  {boosts.map(({ asset, bonus, cost, fromAsset }) => (
                     <Button
-                      key={asset.id}
+                      key={`${asset.id}-${fromAsset}`}
                       secondary
-                      onClick={() => dispatch({ type: "boost", id: asset.id })}
+                      onClick={() =>
+                        dispatch({ type: "boost", id: asset.id, fromAsset })
+                      }
                     >
-                      {card(asset.code).name} · +{bonus} skill · pay {cost}{" "}
-                      resource{cost === 1 ? "" : "s"}
+                      {card(asset.code).name} · +{bonus} skill ·{" "}
+                      {asset.code === "02191"
+                        ? "place 1 doom"
+                        : `pay ${cost} resource${cost === 1 ? "" : "s"}${fromAsset ? ` from card (${asset.uses} left)` : " from pool"}`}
                     </Button>
                   ))}
                 </div>
               )}
+              {blockedCommit && (
+                <p className="test-instructions" role="status">
+                  {blockedCommit}
+                </p>
+              )}
               <Button
+                disabled={!!blockedCommit}
                 className="full chaos-draw-trigger"
                 onClick={() => {
                   setChaosDrawRequested(true);
@@ -1624,8 +2517,8 @@ export function Game({
             <div className="eyebrow">Investigation phase</div>
             <h2>End your turn?</h2>
             <p>
-              You have {s.player.actions} unused action
-              {s.player.actions === 1 ? "" : "s"}.{" "}
+              You have {s.player.actions + extraFights} unused action
+              {s.player.actions + extraFights === 1 ? "" : "s"}.{" "}
               {roster.some(
                 (p) =>
                   p.code !== s.player.code &&
@@ -1788,7 +2681,17 @@ function TableHand({
         {hand.map((c, i) => {
           const info = card(c.code);
           const reason = canPlay(s, c.id);
-          const cost = (info.cost ?? 0) < 0 ? "X" : playCost(c.code, s);
+          const chuck = !reason && chuckFor(s, c.code);
+          const price = playCost(c.code, s);
+          const surcharge = investigationTax(s.player.location, c.code)
+            ? "Waterfront District costs 1 extra action."
+            : "";
+          const cost =
+            (info.cost ?? 0) < 0
+              ? "X"
+              : chuck && price > 0
+                ? `${Math.max(0, price - 2)}+`
+                : price;
           const skill = info.type_code === "skill";
           const reaction = reason?.includes("reaction");
           const label = skill
@@ -1804,7 +2707,7 @@ function TableHand({
             !s.window &&
             s.status === "playing" &&
             s.phase === "investigation"
-              ? reason
+              ? reason || surcharge
               : null;
           return (
             <div
@@ -1814,14 +2717,28 @@ function TableHand({
               style={{ animationDelay: `${Math.min(i, 7) * 45}ms` }}
             >
               <CardFace c={info} compact onClick={() => inspect(c.code)} />
-              <strong className="hand-card-name">{info.name}</strong>
+              <strong className="hand-card-name">
+                {isHidden(c.code)
+                  ? `Hidden · ${info.subname || info.name}`
+                  : info.name}
+              </strong>
               <button
                 className="play-card"
                 data-guide-target={`play-${c.id}`}
                 aria-label={label ?? `Play · ${cost} resources`}
-                aria-description={reason || info.name}
+                aria-description={
+                  reason ||
+                  (chuck
+                    ? `${info.name} · Chuck Fergus can reduce the cost, make it Fast or boost your skill`
+                    : info.name)
+                }
                 disabled={!!reason}
-                title={reason || `Play ${info.name}`}
+                title={
+                  reason ||
+                  (chuck
+                    ? `Play ${info.name} · choose Chuck Fergus benefits`
+                    : `Play ${info.name}`)
+                }
                 onClick={() => play(c.id)}
               >
                 {label ? (
@@ -1836,7 +2753,9 @@ function TableHand({
                 ) : (
                   <>
                     <span className="play-label">
-                      {info.text?.startsWith("Fast.") ? "Fast" : "Play"}{" "}
+                      {info.code === "02266" || info.text?.startsWith("Fast.")
+                        ? "Fast"
+                        : "Play"}{" "}
                       <ArrowRight size={13} />
                     </span>
                     <span className="play-cost">

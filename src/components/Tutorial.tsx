@@ -40,7 +40,7 @@ const STEPS: Step[] = [
   },
   {
     title: "The map",
-    text: "Start in your friend’s room. Its shroud sets the difficulty of investigating. Once the campus opens, use the map or list to find connected locations. The eye lets you read a card.",
+    text: "Your location’s shroud sets the difficulty of investigating. Use the map or list to find connected locations. Select the eye to read a location card.",
     anchor: ".location-board",
   },
   {

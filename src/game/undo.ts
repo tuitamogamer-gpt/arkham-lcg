@@ -15,6 +15,7 @@ export function isUndoBarrier(
     after.turnInvestigator !== before.turnInvestigator ||
     after.player.code !== before.player.code ||
     after.seed !== before.seed ||
+    Object.keys(after.underLocations || {}).length !== Object.keys(before.underLocations || {}).length ||
     after.flags.game_lastDeckLook !== before.flags.game_lastDeckLook ||
     after.act !== before.act ||
     after.agenda !== before.agenda

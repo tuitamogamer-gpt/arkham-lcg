@@ -30,7 +30,7 @@ const topics = [
       ],
       [
         "Clues and shroud",
-        "At a location with clues, investigate using intellect against the location’s shroud. A success usually finds one clue. In Act 1, gather two clues per investigator as a group. Advance at the end of the round.",
+        "At a location with clues, investigate using intellect against the location’s shroud. A success usually finds one clue. Check the current act for how many clues you need, where to spend them and when you can advance.",
         "intellect",
       ],
     ],
@@ -145,7 +145,7 @@ const topics = [
       ],
       [
         "Campaigns and expansions",
-        "Spreading Flames is playable here, including offline after the app is cached. Other products are available to browse. Story cards remain sealed until you choose to reveal them in the archive.",
+        "Open Expansions & campaigns to start any scripted chapter. Finish a scenario to spend XP and carry your party forward. The manual table has its own save and lets you play the full collection with your campaign guide. You resolve its special rules yourself.",
       ],
     ],
   },
@@ -157,7 +157,7 @@ const keys = [
   ["H", "Hand"],
   ["T", "Nearby threats"],
   ["1–3", "Choose a seat"],
-  ["1–5", "Mark opening cards"],
+  ["1–7", "Mark opening cards, including extra cards from Studious"],
   ["Enter", "Continue an event"],
   ["Ctrl / ⌘ Z", "Undo"],
   ["?", "Field guide at the table"],

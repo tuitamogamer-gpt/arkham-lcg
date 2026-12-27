@@ -317,11 +317,101 @@ async function sourceInventory(source, project) {
 /** The files that alone decide the browser engine's own section. */
 const CORE_INPUTS = [
   "src/game/scriptSupport.ts",
+  "src/game/coverage.ts",
+  "src/game/tableDrafts.ts",
+  "src/game/openTable.ts",
+  "src/game/startingDeck.ts",
+  "src/game/progression.ts",
   "src/game/scenario.ts",
   "src/game/data.ts",
+  "src/game/carcosaDecks.ts",
+  "src/game/gathering.ts",
+  "src/game/midnightMasks.ts",
+  "src/game/devourer.ts",
+  "src/game/dunwichEncounters.ts",
+  "src/game/dunwichScholar.ts",
+  "src/game/dunwichTrain.ts",
+  "src/game/dunwichHills.ts",
+  "src/game/activityBoard.ts",
+  "src/game/altarBoard.ts",
+  "src/game/museumBoard.ts",
+  "src/game/lostBoard.ts",
+  "src/game/carcosaStage.ts",
+  "src/game/carcosaGuests.ts",
+  "src/game/carcosaShores.ts",
+  "src/game/catacombBoard.ts",
+  "src/game/echoesBoard.ts",
+  "src/game/lastKingBoard.ts",
+  "src/game/oathBoard.ts",
+  "src/game/phantomBoard.ts",
+  "public/data/scenario-cards.json",
+  "public/data/original-core.json",
+  "public/data/revised-upgrades.json",
+  "public/data/dunwich.json",
+  "public/data/carcosa.json",
   "public/data/core-2026.json",
   "public/data/investigator-decks.json",
 ];
+
+// Keep the current browser snapshot independent from the dated native
+// registry comparison, whose top-level catalog is pinned to another release.
+async function browserCoverage(project, core, chapters) {
+  const manifest = await readRecord(
+    resolve(project, "public/data/catalog.json"),
+    project,
+  );
+  const inputs = [manifest.provenance];
+  const definitions = [];
+  for (const file of manifest.value.cardFiles) {
+    if (!/^\/data\/cards-\d+\.json$/.test(file))
+      throw Error("Expected a local card snapshot.");
+    const source = await readRecord(resolve(project, "public" + file), project);
+    inputs.push(source.provenance);
+    definitions.push(...source.value);
+  }
+  const { tsImport } = await import("tsx/esm/api");
+  const { coverageIndex, coverageCount } = await tsImport(
+    pathToFileURL(resolve(project, "src/game/coverage.ts")).href,
+    import.meta.url,
+  );
+  const index = coverageIndex(definitions);
+  const counts = coverageCount(
+    index,
+    definitions.map((c) => c.code),
+  );
+  if (
+    index.size !== definitions.length ||
+    counts.scripted !== core.NATIVE_SCRIPT_CODES.length
+  )
+    throw Error(
+      "Browser registry and card snapshots differ. Refresh the card extracts.",
+    );
+  return {
+    scenarios: chapters.map(({ code, name }) => ({ id: code, name })),
+    investigatorCodes: [...core.NATIVE_INVESTIGATOR_CODES],
+    reachableScriptedCardCodes: [...core.NATIVE_SCRIPT_CODES],
+    browserCatalog: {
+      asOf: manifest.value.asOf,
+      revision: manifest.value.revision,
+      cardDefinitions: definitions.length,
+      products: manifest.value.products.length,
+      ...counts,
+      scenarioReferences: definitions.filter((c) => c.type_code === "scenario")
+        .length,
+      investigatorPrintings: definitions.filter(
+        (c) => c.type_code === "investigator",
+      ).length,
+      equivalentPrintings: Object.fromEntries(
+        [...index]
+          .filter(([, row]) => row.status === "matching")
+          .map(([code, row]) => [code, row.script]),
+      ),
+      inputs,
+    },
+    scope:
+      "Browser rules for the listed cards and scenarios. Matching printings share a rules signature. The manual table accepts the full catalog. Registration does not certify every rule interaction.",
+  };
+}
 
 /**
  * Refresh only the browser engine's section of the published inventory. The
@@ -340,16 +430,11 @@ export async function refreshCoreCoverage({
     pathToFileURL(resolve(project, "src/game/scriptSupport.ts")).href,
     import.meta.url,
   );
-  const { SPREADING_FLAMES } = await tsImport(
+  const { CHAPTERS } = await tsImport(
     pathToFileURL(resolve(project, "src/game/scenario.ts")).href,
     import.meta.url,
   );
-  published.core = {
-    ...published.core,
-    scenarios: [{ id: SPREADING_FLAMES.code, name: SPREADING_FLAMES.name }],
-    investigatorCodes: [...core.NATIVE_INVESTIGATOR_CODES],
-    reachableScriptedCardCodes: [...core.NATIVE_SCRIPT_CODES],
-  };
+  published.core = await browserCoverage(project, core, CHAPTERS);
   for (const path of CORE_INPUTS) {
     const sha256 = hash(await readFile(resolve(project, path)));
     const recorded = published.provenance.find((entry) => entry.path === path);
@@ -409,7 +494,7 @@ export async function buildSupportCoverage({
     pathToFileURL(resolve(project, "src/game/scriptSupport.ts")).href,
     import.meta.url,
   );
-  const { SPREADING_FLAMES } = await tsImport(
+  const { CHAPTERS } = await tsImport(
     pathToFileURL(resolve(project, "src/game/scenario.ts")).href,
     import.meta.url,
   );
@@ -472,13 +557,7 @@ export async function buildSupportCoverage({
       products: catalog.products.length,
       ...catalogRegistryCoverage(cards, registry?.value),
     },
-    core: {
-      scenarios: [{ id: SPREADING_FLAMES.code, name: SPREADING_FLAMES.name }],
-      investigatorCodes: [...core.NATIVE_INVESTIGATOR_CODES],
-      reachableScriptedCardCodes: [...core.NATIVE_SCRIPT_CODES],
-      scope:
-        "Independent Core TypeScript engine: fixed starter lists and this reachable scenario pool; focused regressions do not certify every possible interaction.",
-    },
+    core: await browserCoverage(project, core, CHAPTERS),
     native: {
       declaredBuilders: inventory.counts,
       sourceFiles: inventory.sourceFiles,

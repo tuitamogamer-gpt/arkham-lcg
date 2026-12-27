@@ -125,7 +125,7 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       if (!canAct(s, kind, e.id))
         acts.push({ type: "act", kind, target: e.id });
     for (const a of s.player.assets)
-      for (const kind of ["fight", "winchester"])
+      for (const kind of ["fight", "winchester", "sledgehammer"])
         if (!canAct(s, kind, e.id, a.id))
           acts.push({ type: "act", kind, target: e.id, source: a.id });
   }
@@ -150,6 +150,12 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "occultRecords",
       "bast",
       "magnify",
+      "firstAid",
+      "beatCop",
+      "policeBadge",
+      "bookOfLore",
+      "medicalTexts",
+      "originalEncyclopedia",
       "wellReady",
       "rations",
       "canteen",
@@ -163,12 +169,22 @@ function legalActions(s: GameState, rnd: () => number): Action[] {
       "encyclopedia",
       "feedMind",
       "forbiddenTome",
+      "esotericAtlas",
+      "grimoire",
+      "darkKnowledge",
+      "secretsRevealed",
+      "farsight",
+      "petrusDraw",
+      "petrusClue",
+      "petrusDamage",
       "lonnie",
+      "courage",
       "raven",
     ])
       if (!canAct(s, kind, a.id))
         acts.push({ type: "act", kind, target: a.id });
   if (!canAct(s, "tommy")) acts.push({ type: "act", kind: "tommy" });
+  if (!canAct(s, "readNecronomicon")) acts.push({ type:"act", kind:"readNecronomicon" });
   // Marie Lambeau's deck: Called to Guinée and Shadowmeld's evasion.
   if (!canAct(s, "guinee")) acts.push({ type: "act", kind: "guinee" });
   for (const a of s.player.assets)

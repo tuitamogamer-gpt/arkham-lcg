@@ -1,4 +1,8 @@
 import { card, code } from "./data";
+import { actCode, agendaCode, scenarioFor } from "./scenario";
+import { riseDeck, riseIsAct } from "./carcosaShores";
+import { isHidden } from "./carcosaEncounters";
+import { totalDoom } from "./doom";
 import { recordDiscoveries } from "./knowledge";
 import type {
   Action,
@@ -70,17 +74,8 @@ export function visibleSnapshot(s: GameState) {
     phase: s.phase,
     act: s.act,
     agenda: s.agenda,
-    doom:
-      s.doom +
-      [s.player, ...s.companions]
-        .filter((p) => p.status === "active")
-        .reduce(
-          (n, p) =>
-            n +
-            (p.doom || 0) +
-            p.assets.reduce((sum, a) => sum + (a.doom || 0), 0),
-          0,
-        ),
+    doom: totalDoom(s),
+    rise: s.rise,
     status: s.status,
     actor: s.player.code,
     party: [s.player, ...s.companions].map((p) => ({
@@ -129,8 +124,25 @@ export function visibleChanges(
     ["agenda", "Agenda"],
     ["doom", "Doom"],
   ] as const)
-    if (before[field] !== after[field])
+    if (
+      before[field] !== after[field] &&
+      !(s.rise && ["act", "agenda", "doom"].includes(field))
+    )
       changes.push(change(label, before[field], after[field]));
+  if (before.rise && s.rise) {
+    for (const [key, label] of [
+      ["a", "Tide · stage"],
+      ["c", "Ritual · stage"],
+      ["tide", "Tide · doom"],
+      ["ritual", "Ritual · doom"],
+    ] as const)
+      if (before.rise[key] !== s.rise[key])
+        changes.push(change(label, before.rise[key], s.rise[key]));
+    const oldShared = before.doom - before.rise.tide - before.rise.ritual;
+    const shared = after.doom - s.rise.tide - s.rise.ritual;
+    if (oldShared !== shared)
+      changes.push(change("Shared doom", oldShared, shared));
+  }
   if (before.phase !== after.phase)
     changes.push(change("Phase", before.phase, after.phase));
   for (const p of after.party) {
@@ -159,7 +171,7 @@ export function visibleChanges(
     for (const c of p.hand.filter((c) => !prev.hand.some((v) => v.id === c.id)))
       changes.push(
         change(
-          `${name(p.code)} · ${name(c.code)}`,
+          `${name(p.code)} · ${isHidden(c.code) ? "Hidden card" : name(c.code)}`,
           prev.discard.some((v) => v.id === c.id) ? "Discard pile" : "—",
           "In hand",
         ),
@@ -167,7 +179,7 @@ export function visibleChanges(
     for (const c of prev.hand.filter((c) => !p.hand.some((v) => v.id === c.id)))
       changes.push(
         change(
-          `${name(p.code)} · ${name(c.code)}`,
+          `${name(p.code)} · ${isHidden(c.code) ? "Hidden card" : name(c.code)}`,
           "In hand",
           p.assets.some((a) => a.id === c.id)
             ? "In play"
@@ -238,7 +250,18 @@ export function visibleChanges(
         ),
       );
   for (const l of after.locations) {
-    const old = before.locations.find((v) => v.code === l.code)!;
+    // A Dim Carcosa story replaces a location with another printing in
+    // the same map slot. Its attachments and the occupants stay there.
+    const old =
+      before.locations.find((v) => v.code === l.code) ??
+      (s.dim ? before.locations[after.locations.indexOf(l)] : undefined);
+    if (!old) {
+      if (l.active)
+        changes.push(change(name(l.code), "Set aside", "On the map"));
+      continue;
+    }
+    if (old.code !== l.code)
+      changes.push(change(name(l.code), "Story resolved", "Another copy"));
     if (!old.active && l.active)
       changes.push(change(name(l.code), "Set aside", "On the map"));
     if (old.active && !l.active)
@@ -247,6 +270,34 @@ export function visibleChanges(
       changes.push(change(name(l.code), "Unrevealed", "Revealed"));
     if (old.clues !== l.clues && l.active)
       changes.push(change(`${name(l.code)} · Clues`, old.clues, l.clues));
+    for (const [key, label] of [
+      ["lockedDoor", "Locked Door"],
+      ["fog", "Obscuring Fog"],
+    ] as const)
+      if (!!old[key] !== !!l[key])
+        changes.push(
+          change(
+            `${name(l.code)} · ${label}`,
+            old[key] ? "Attached" : "None",
+            l[key] ? "Attached" : "Discarded",
+          ),
+        );
+    if (!!old.arcaneLock !== !!l.arcaneLock)
+      changes.push(
+        change(
+          `${name(l.code)} · Arcane Lock`,
+          old.arcaneLock ? "Attached" : "None",
+          l.arcaneLock ? "Attached" : "Discarded",
+        ),
+      );
+    if (old.flashFloods !== l.flashFloods)
+      changes.push(
+        change(
+          `${name(l.code)} · Flash Flood shroud`,
+          4 * (old.flashFloods || 0),
+          4 * (l.flashFloods || 0),
+        ),
+      );
     if (old.reduction !== l.reduction && l.active)
       changes.push(
         change(
@@ -282,6 +333,14 @@ export function visibleChanges(
       );
     if (old.damage !== en.damage)
       changes.push(change(`${name(en.code)} · Damage`, old.damage, en.damage));
+    if ((old.doom || 0) !== (en.doom || 0))
+      changes.push(
+        change(`${name(en.code)} · Doom`, old.doom || 0, en.doom || 0),
+      );
+    if ((old.clues || 0) !== (en.clues || 0))
+      changes.push(
+        change(`${name(en.code)} · Clues`, old.clues || 0, en.clues || 0),
+      );
     if (old.exhausted !== en.exhausted)
       changes.push(
         change(
@@ -335,9 +394,10 @@ function sourceCard(
 ): string | undefined {
   if (e.code && card(e.code)) return e.code;
   if (["fire", "attachFire", "fireEnemies"].includes(e.kind)) return code(129);
-  if (e.kind === "doom") return code(105 + Math.min(3, s.agenda));
+  if (e.kind === "doom")
+    return agendaCode(s, Math.min(scenarioFor(s).agendas.length, s.agenda));
   if (e.kind === "playerDoom") return code(66);
-  if (before.act !== s.act) return code(108 + s.act);
+  if (before.act !== s.act) return actCode(s);
   const id =
     e.id ||
     e.source ||
@@ -365,7 +425,19 @@ export function rememberEvent(
     phase: s.phase,
     actor,
   };
-  s.eventHistory.push(entry);
+  // Keep the current player's full reveal, but no link to their Hidden
+  // treachery in the public chronicle until it has been discarded.
+  s.eventHistory.push(
+    entry.card &&
+      isHidden(entry.card) &&
+      !s.encounterDiscard.includes(entry.card)
+      ? {
+          ...entry,
+          card: undefined,
+          description: name(actor) + " draws a Hidden card.",
+        }
+      : entry,
+  );
   recordDiscoveries(s);
   if (s.eventHistory.length > 500) s.eventHistory.shift();
   if (pause && pausesAt(eventImportance(entry))) s.event = entry;
@@ -390,10 +462,13 @@ export function presentEffect(
         ? "Chaos token revealed"
         : "Fast ability resolved",
     roundEnd: "End of round",
-    newRound: `Mythos · Round ${s.round}`,
+    newRound: `Round ${s.round} begins`,
+    startMythos: `Mythos · Round ${s.round}`,
     investigation: "Investigation phase",
     encounter: "Encounter revealed",
     drawSearchedEnemy: "Encounter revealed",
+    drawCultist: "Encounter revealed",
+    zealot: e.code ? name(e.code) : "Encounter effect",
     revelation: "Revelation resolves",
     endEncounter: "Encounter complete",
     drawOne: e.title || "Card drawn",
@@ -411,7 +486,12 @@ export function presentEffect(
           : e.source === "opportunity"
             ? "Attack of opportunity"
             : "Enemy attack",
-    enemyMove: "Hunter moves",
+    enemyMove: e.source === code(163) ? "Aerial Pursuit" : "Hunter moves",
+    gangster: "Rogue Gangster",
+    downpourLoss: "Downpour",
+    raiseSuspicions: "Raising Suspicions",
+    unlock: "Arcane Lock removed",
+    enterPaid: "Investigator moves",
     engagement: "Enemy engagement",
     assignEngagement: "Enemy engagement",
     damage: "Damage assignment",
@@ -425,8 +505,29 @@ export function presentEffect(
     fire: "Fire spreads",
     attachFire: "Fire spreads",
     doom: before.agenda !== s.agenda ? "The agenda advances" : "Doom placed",
+    lurkerDoom: "Doom placed on The Nameless Lurker",
+    lurkerSpawn: "The Nameless Lurker appears",
+    cultistDoom: "Doom placed on an enemy",
+    decayDoom: "Unnatural Decay",
+    heraldHeal: "Herald of Flame heals enemies",
+    languor: "Languor",
+    nameCardType: (e.code && name(e.code)) || "Choose a card type",
+    exhaustMassive: "Massive enemies exhaust",
+    amnesia: "Amnesia",
     playerDoom: "Doom placed",
     advanceAct: "The story advances",
+    rise: "Black Stars Rise",
+    dim: e.code && card(e.code) ? card(e.code).name : "Dim Carcosa",
+    carcosaEncounter:
+      e.code && card(e.code) ? card(e.code).name : "Encounter effect",
+    carcosaRogue:
+      e.source === "pockets"
+        ? "Pickpocketing"
+        : e.source === "narrow"
+          ? "Narrow Escape"
+          : e.source === "charge"
+            ? "Suggestion"
+            : "Cheat Death",
     discover: "Clues discovered",
     gain: "Resources gained",
     heal: "Healing resolved",
@@ -440,6 +541,12 @@ export function presentEffect(
     supply: "Supply spent",
     finish: "Scenario resolution",
     payGroup: "Group clues spent",
+    masks: e.code && card(e.code) ? card(e.code).name : "The Midnight Masks",
+    graveyardTest: "Graveyard · test willpower",
+    survivor: e.code && card(e.code) ? card(e.code).name : "Survivor",
+    abandoned: "Abandoned and Alone",
+    house: e.code && card(e.code) ? card(e.code).name : "Clover Club",
+    houseReveal: "Reveal a chaos token",
     contributeClue: "Clue contributed",
     removeThreat: "Threat discarded",
     move: "Investigator moves",
@@ -511,8 +618,11 @@ export function presentEffect(
     encyBoost: "Encyclopedia",
     returnCommitted: "Card returned to hand",
     daringBoost: "Daring Maneuver",
+    copycatCommit: "Copycat",
+    chuckPlay: "Event cost paid",
+    sharpshooter: "Firearm attack",
     reckless: "Reckless",
-    readyAsset: "Mauser C96 readied",
+    readyAsset: "Asset readied",
     jacKeep: "Jacqueline Fine",
     darkFuture: "Dark Future",
     astralToken: "Astral Travel",
@@ -526,6 +636,15 @@ export function presentEffect(
   };
   const actionTitles: Record<string, string> = {
     resource: "Resource gained",
+    masksDraw: "Draw a Cultist",
+    masksLocation: "District ability",
+    strayCat: "Stray Cat · automatic evasion",
+    houseAlly: "Clover Club Lounge",
+    houseDrink: "Clover Club Bar",
+    houseGamble: "Clover Club Cardroom",
+    houseVIP: "Skin Game",
+    houseParley: "Parley with the guest",
+    housePeter: "Peter Clover · evade",
     move: "Investigator moves",
     play: "Card played",
     resign: "Investigator resigns",
@@ -547,6 +666,12 @@ export function presentEffect(
     customGrip: "Custom Grip",
     grandmere: "Grand-Mère’s Charm",
     initiate: "Arcane Initiate",
+    skids: "Skids · extra action",
+    debts: "Hospital Debts",
+    forbiddenKnowledge: "Forbidden Knowledge",
+    catBurglar: "Cat Burglar",
+    scrying: "Scrying",
+    bookShadows: "Book of Shadows",
     bowl: "Offering Bowl",
     guinee: "Called to Guinée",
     loner: "Loner",
@@ -555,16 +680,24 @@ export function presentEffect(
     feedMind: "Feed the Mind",
     forbiddenTome: "Forbidden Tome",
     lonnie: "Lonnie Ritter",
+    courage: "Liquid Courage",
+    elokossClue: "Place a clue on Elokoss",
     raven: "Mysterious Raven",
   };
   let title =
     titles[e.kind] ||
     (e.kind === "perform" ? actionTitles[e.title || ""] : undefined) ||
     "Card effect resolved";
-  if (before.act !== s.act) title = "The story advances";
+  const side =
+    s.rise && before.rise
+      ? (["a", "c"] as const).find((key) => s.rise![key] !== before.rise![key])
+      : undefined;
+  if (side)
+    title = riseIsAct(s, side) ? "The story advances" : "The agenda advances";
+  else if (before.act !== s.act) title = "The story advances";
   if (before.status !== s.status && s.status === "resolution")
     title = "Scenario resolution";
-  const c = sourceCard(before, s, e);
+  const c = side ? riseDeck(s, side) : sourceCard(before, s, e);
   let description = notes.map((n) => n.text).join(" ");
   if (e.kind === "attack" && c) {
     const amount = [
@@ -579,23 +712,30 @@ export function presentEffect(
     description += ` Resolve ${amount || "the attack"} before the next event.`;
   }
   const encounterReveal =
-    e.kind === "encounter" || e.kind === "drawSearchedEnemy";
+    e.kind === "encounter" ||
+    e.kind === "drawSearchedEnemy" ||
+    e.kind === "drawCultist";
   if (encounterReveal)
     description = `${name(s.player.code)} reveals ${name(e.code!)}. Read the card, then resolve its revelation. Its effects have not resolved yet.`;
   if (!description)
     description = `${name(s.player.code)} · ${title.toLowerCase()}. Review the changes below.`;
-  const story: VisibleEvent["story"] =
-    before.act !== s.act
+  const story: VisibleEvent["story"] = side
+    ? {
+        kind: riseIsAct(s, side) ? "act" : "agenda",
+        previous: riseDeck(s, side, before.rise![side]),
+        current: riseDeck(s, side),
+      }
+    : before.act !== s.act
       ? {
           kind: "act",
-          previous: code(108 + before.act),
-          current: code(108 + s.act),
+          previous: actCode(s, before.act),
+          current: actCode(s),
         }
       : before.agenda !== s.agenda
         ? {
             kind: "agenda",
-            previous: code(105 + before.agenda),
-            current: s.agenda <= 3 ? code(105 + s.agenda) : undefined,
+            previous: agendaCode(s, before.agenda),
+            current: agendaCode(s),
           }
         : undefined;
   const encounterStage = encounterReveal
@@ -622,13 +762,46 @@ export function presentEffect(
     encounterChanges.some(
       (x) => x.label === name(c) && x.after.startsWith("Encounter discard"),
     );
-  if (c && card(c).type_code === "enemy") {
+  if (c && isHidden(c)) {
+    destination =
+      encounterReveal || s.player.hand.some((x) => x.code === c)
+        ? name(s.player.code) + " · Hidden in hand"
+        : "Encounter discard pile";
+  } else if (c && ["03091", "03094"].includes(c)) {
+    destination = wasDiscarded
+      ? "Encounter discard pile"
+      : "Attached to " + name(s.player.location);
+  } else if (c === "03101") {
+    destination = "All locations until the end of this round";
+  } else if (c && card(c).type_code === "enemy") {
     const enemy =
       !encounterReveal && [...s.enemies].reverse().find((en) => en.code === c);
     destination = enemy
-      ? `${name(enemy.location)}${enemy.engagedWith ? ` · engaged with ${name(enemy.engagedWith)}` : " · not engaged"}`
+      ? `${name(enemy.location)}${
+          enemy.engagedWith
+            ? ` · engaged with ${name(enemy.engagedWith)}`
+            : card(c).text?.includes("Massive.")
+              ? " · Massive"
+              : " · not engaged"
+        }`
       : "Spawns at the location specified by the card; otherwise, at your location.";
-  } else if (c === code(125)) {
+  } else if (c && ["01164", "01165", "01182"].includes(c)) {
+    destination =
+      encounterReveal || s.player.threats.includes(c)
+        ? `${name(s.player.code)} · threat area`
+        : "Encounter discard pile";
+  } else if (c === "01168" || c === "01174") {
+    const attached = encounterChanges.find(
+      (x) => x.label.endsWith(name(c)) && x.after === "Attached",
+    );
+    destination =
+      attached?.label ||
+      (wasDiscarded
+        ? "Encounter discard pile"
+        : c === "01168"
+          ? "Attaches to your location."
+          : "Attaches to a location with the most clues and no Locked Door.");
+  } else if (c === code(125) || c === code(193)) {
     destination = encounterReveal
       ? "Your threat area · stays in play. An extra copy is discarded."
       : wasDiscarded
@@ -645,6 +818,12 @@ export function presentEffect(
         : attached
           ? `${attached.label} · attached Fire!`
           : "Attaches to the nearest location without Fire!";
+  } else if (c === code(157) || c === code(159)) {
+    destination = encounterReveal
+      ? "Attaches to your location."
+      : wasDiscarded
+        ? "Encounter discard pile"
+        : `${name(s.player.location)} · attached ${name(c)}`;
   } else if (encounterStage === "resolved")
     destination = "Encounter discard pile";
   rememberEvent(

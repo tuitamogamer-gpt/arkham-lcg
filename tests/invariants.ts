@@ -1,5 +1,6 @@
 import {
   enemyHealth,
+  massive,
   fireCopies,
   health,
   party,
@@ -45,13 +46,16 @@ export function tableProblems(s: GameState): string[] {
   if (s.limbo?.length) problems.push("cards left in limbo");
   if (s.testInProgress || s.queuedTests?.length || s.peril)
     problems.push("a finished test or peril left its marker");
-  if (s.doom >= agendaDoomLimit(s.agenda))
+  if (s.doom >= agendaDoomLimit(s.agenda,s.scenarioId))
     problems.push("the agenda is over its doom threshold");
   for (const p of everyone.filter((p) => p.status === "active")) {
     if (p.damage >= health(s, p) || p.horror >= sanity(s, p))
       problems.push(`${p.code} should have been defeated`);
     // Dr. Armitage is the scenario's card, never the investigator's.
     const own = [
+      ...(p.exiled || []).map((c) => c.code),
+      ...(p.removed || []).map((c) => c.code),
+      ...(p.beneath || []).map(c=>c.code),
       ...[...p.hand, ...p.deck, ...p.discard, ...p.assets].map((c) => c.code),
       ...p.threats.filter((c) => card(c).subtype_code),
       ...s.enemies.filter((e) => e.owner === p.code).map((e) => e.code),
@@ -60,7 +64,7 @@ export function tableProblems(s: GameState): string[] {
         .flatMap((l) => l.attached || [])
         .filter((a) => a.owner === p.code)
         .map((a) => a.code),
-    ].filter((code) => code !== C(115));
+    ].filter((code) => code !== C(115)).map(c=>c==="03009b"?"03009":c);
     if (
       own.sort().join() !==
       [...(p.deckList || STARTER_DECKS[p.code])].sort().join()
@@ -78,15 +82,15 @@ export function tableProblems(s: GameState): string[] {
       if (slot(code))
         used[slot(code)!] = (used[slot(code)!] || 0) + slotSize(code);
     // University Archivist adds a hand slot that only a Tome may use.
-    const tomeHands = p.assets
+    const tomeHands = [...p.assets,...p.threats.map(code=>({code}))]
       .filter(
         (a) => slot(a.code) === "Hand" && card(a.code).traits?.includes("Tome"),
       )
       .reduce((n, a) => n + slotSize(a.code), 0);
-    // University Archivist and Arcane Enlightenment.
+    // University Archivist, Arcane Enlightenment and Daisy's Tote Bag.
     const archivists = p.assets.filter((a) =>
       ["60260", "60205"].includes(a.code),
-    ).length;
+    ).length + 2*p.assets.filter(a=>a.code==="01008").length;
     // Protective Vest (4): one more hand slot for a Firearm.
     const firearmHands = p.assets
       .filter(
@@ -95,6 +99,17 @@ export function tableProblems(s: GameState): string[] {
       )
       .reduce((n, a) => n + slotSize(a.code), 0);
     const vests = p.assets.filter((a) => a.code === "60181").length;
+    const funded = p.assets.some((a) => a.code === "60232")
+      ? Math.min(
+          2,
+          p.assets.filter(
+            (a) =>
+              a.code !== C(115) &&
+              slot(a.code) === "Ally" &&
+              card(a.code).traits?.includes("Miskatonic"),
+          ).length,
+        )
+      : 0;
     for (const [name, n] of Object.entries(used))
       if (
         n >
@@ -112,8 +127,12 @@ export function tableProblems(s: GameState): string[] {
                 ).length,
               ) +
               // Arcane Experience: one more arcane slot.
-              p.assets.filter((a) => a.code === "60478").length
-            : 1)
+              p.assets.filter((a) => ["60478", "01070"].includes(a.code)).length
+            : name === "Ally"
+              ? 1 + funded + p.assets.filter((a) => a.code === C(95)).length
+              : name === "Accessory"
+                ? 1 + p.assets.filter((a) => a.code === C(96)).length
+                : 1)
       )
         problems.push(`${p.code} uses ${n} ${name} slots`);
     for (const a of p.assets) {
@@ -165,6 +184,7 @@ export function tableProblems(s: GameState): string[] {
       (p) =>
         p.status === "active" &&
         p.location === e.location &&
+        !p.flags["stealth_"+e.id] &&
         // "Prey (X only)": the Black Chamber Operative engages only Trish
         // and Feline Hybrid only Miguel.
         (e.code !== C(9) || p.code === C(7)) &&
@@ -172,7 +192,7 @@ export function tableProblems(s: GameState): string[] {
         (e.code !== "60103" || p.code === "60101"),
     );
     // An aloof enemy (Pay Your Dues) does not engage of its own accord.
-    if (!e.engaged && !e.exhausted && !e.aloof && prey.length)
+    if (!e.engaged && !e.exhausted && !e.aloof && !massive(e.code) && prey.length)
       problems.push(
         `${card(e.code).name} is ready beside an investigator but unengaged`,
       );

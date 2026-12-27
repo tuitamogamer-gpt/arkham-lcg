@@ -1,14 +1,32 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { enemyDoom, locationDoom } from "../game/doom";
+import { parisDoom } from "../game/phantom";
+import { pathName } from "../game/whereDoomAwaits";
+import {
+  firstSide,
+  secondSide,
+  riseIsAct,
+  isHastur,
+  stories,
+} from "../game/carcosaShores";
+import { riseDoom, riseThreshold } from "../game/blackStarsRise";
+import { allyBlanked } from "../game/dunwichEncounters";
+import { EXPRESS } from "../game/dunwichTrain";
+import { atSpace, dimensionPrinting } from "../game/lostBoard";
+import { extents } from "../game/catacombBoard";
+import { oathEntry } from "../game/unspeakableOath";
 import {
   ArrowRight,
   BookOpen,
   Brain,
+  CloudRain,
   Coins,
   Eye,
   Fire,
   HandFist,
   Heart,
   LinkSimple,
+  LockSimple,
   List,
   MagnifyingGlass,
   MapTrifold,
@@ -23,19 +41,27 @@ import {
   CARD_ART,
   CARD_BACKS,
   chaosSymbolRule,
-  CONNECTIONS,
   LOCATION_ART,
   plain,
   thumbArt,
 } from "../game/data";
 import {
   availableConnections,
+  effectiveShroud,
+  entryClues,
+  movementBlocked,
+  movementTax,
+  engagedWith,
   canAct,
   groupClues,
+  eliteProgress,
+  testTokenModifier,
   health,
   party,
   partySize,
   quadMoveAvailable,
+  enemyFight,
+  enemyHealth,
   sanity,
   stats,
   totalDoom,
@@ -44,7 +70,11 @@ import type { GameState } from "../game/types";
 import { campusRoute } from "../game/turnGuide";
 import { usesKind } from "../game/cards";
 import {
-  SPREADING_FLAMES as SCENARIO,
+  scenarioFor,
+  agendaCode,
+  actCode,
+  ritualAwake,
+  mapPosition,
   agendaDoomLimit,
 } from "../game/scenario";
 import { CardFace, Modal, SkillStats, Token, HoverPreview } from "./Common";
@@ -74,6 +104,18 @@ export function TableCard({
   );
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
+  if ((!src || failed) && c.type_code === "location" && back) {
+    return (
+      <span
+        className="unexplored-print"
+        data-preview-code={code}
+        data-preview-face="back"
+      >
+        <MapTrifold size={22} weight="duotone" aria-hidden="true" />
+        <span>{c.back_name || c.name}</span>
+      </span>
+    );
+  }
   return src && !failed ? (
     <img
       onError={() => setFailed(true)}
@@ -82,7 +124,7 @@ export function TableCard({
       data-preview-face={back ? "back" : "front"}
       src={src}
       decoding="async"
-      alt={`${c.name}${faces ? (back ? " · unrevealed" : " · revealed") : back ? " · reverse face" : ""}`}
+      alt={`${back && c.type_code === "location" ? c.back_name || c.name : c.name}${faces ? (back ? " · unrevealed" : " · revealed") : back ? " · reverse face" : ""}`}
     />
   ) : (
     <span
@@ -131,6 +173,8 @@ export function TableToken({
   );
 }
 
+import { DEV, devourerAwake } from "../game/devourer";
+
 export function ScenarioTray({
   game: s,
   objective,
@@ -140,13 +184,23 @@ export function ScenarioTray({
   objective: string;
   inspect: (code: string) => void;
 }) {
-  const rule = SCENARIO.actClueCost[s.act];
+  const scenario = scenarioFor(s);
+  const rule = scenario.actClueCost[s.act];
+  const boss = s.dim && s.enemies.find((en) => isHastur(en.code));
   // Only investigators present at the library can contribute in Act III.
   const clues = groupClues(s);
   const eligible = rule?.at ? groupClues(s, rule.at) : clues;
-  const target = rule ? rule.perInvestigator * partySize(s) : null;
-  const doom = totalDoom(s);
-  const limit = agendaDoomLimit(s.agenda);
+  const target = rule
+    ? (rule.fixed ?? rule.perInvestigator * partySize(s))
+    : null;
+  const first = s.rise ? firstSide(s) : undefined;
+  const second = s.rise ? secondSide(s) : undefined;
+  const shared = totalDoom(s) - s.doom;
+  const doom = first ? riseDoom(s, first) + shared : parisDoom(s);
+  const otherAgenda = second && !riseIsAct(s, second) ? second : undefined;
+  const onEnemies = enemyDoom(s);
+  const onLocations = locationDoom(s);
+  const limit = agendaDoomLimit(s.agenda, s.scenarioId);
   return (
     <section
       className="story-track scenario-tray"
@@ -157,17 +211,20 @@ export function ScenarioTray({
       </div>
       <div className="story-pile">
         <div className="pile-heading">
-          <span>AGENDA {s.agenda} / 3</span>
+          <span>
+            AGENDA {s.agenda}
+            {first} / {scenario.agendas.length}
+          </span>
           <span>THE THREAT</span>
         </div>
-        <HoverPreview code={String(12105 + s.agenda)}>
+        <HoverPreview code={agendaCode(s)}>
           <button
             className="story-card agenda-card physical-card landscape-card"
             data-motion-target="agenda"
-            onClick={() => inspect(String(12105 + s.agenda))}
-            aria-label={`Inspect agenda: ${card(String(12105 + s.agenda)).name}`}
+            onClick={() => inspect(agendaCode(s))}
+            aria-label={`Inspect agenda: ${card(agendaCode(s)).name}`}
           >
-            <TableCard code={String(12105 + s.agenda)} />
+            <TableCard code={agendaCode(s)} />
           </button>
         </HoverPreview>
         <div
@@ -177,13 +234,19 @@ export function ScenarioTray({
             kind="doom"
             motionTarget="doom"
             value={doom}
-            label={`${doom} doom in play; ${s.doom} on the agenda`}
+            label={`${doom} doom in play; ${first ? riseDoom(s, first) : s.doom} on the agenda`}
           />
           <span className="story-progress-copy">
             <strong>
-              {doom} / {limit}
+              {limit
+                ? `${doom} / ${limit}`
+                : devourerAwake(s)
+                  ? "Final"
+                  : "1 damage"}
             </strong>{" "}
-            <small>doom</small>
+            <small>
+              {limit ? "doom" : devourerAwake(s) ? "agenda" : "per doom"}
+            </small>
           </span>
           <div className="doom-pips" aria-hidden="true">
             {Array.from({ length: limit }, (_, i) => (
@@ -191,62 +254,133 @@ export function ScenarioTray({
             ))}
           </div>
         </div>
-        {doom > s.doom && (
+        {s.lights?.agenda && (
           <p className="doom-source-note">
-            {s.doom} on agenda · {doom - s.doom} on player cards
+            Light of Aforgomon · direct damage and horror
+          </p>
+        )}
+        {first && !!shared && (
+          <p className="doom-source-note">
+            {riseDoom(s, first)} on this agenda · {shared} on other cards
+          </p>
+        )}
+        {doom < s.doom && (
+          <p className="doom-source-note">
+            {s.doom} on the agenda · subtract {shared} elsewhere
+          </p>
+        )}
+        {!first && doom > s.doom && (
+          <p className="doom-source-note">
+            {s.doom} on agenda · {doom - s.doom - onEnemies - onLocations} on
+            player cards
+            {onLocations ? ` · ${onLocations} on locations` : ""}
+            {onEnemies ? ` · ${onEnemies} on enemies` : ""}
           </p>
         )}
       </div>
       <div className="story-pile">
         <div className="pile-heading">
-          <span>ACT {s.act} / 4</span>
-          <span>YOUR OBJECTIVE</span>
+          <span>
+            {second
+              ? `${otherAgenda ? "AGENDA" : "ACT"} ${s.act}${second} / 3`
+              : devourerAwake(s) || ritualAwake(s)
+                ? "SPECIAL AGENDA"
+                : `ACT ${s.act} / ${scenario.acts.length}`}
+          </span>
+          <span>{otherAgenda ? "THE RITUAL" : "YOUR OBJECTIVE"}</span>
         </div>
-        <HoverPreview code={String(12108 + s.act)}>
+        <HoverPreview code={actCode(s)}>
           <button
             className="story-card act-card physical-card landscape-card"
             data-motion-target="act"
-            onClick={() => inspect(String(12108 + s.act))}
-            aria-label={`Inspect act: ${card(String(12108 + s.act)).name}`}
+            onClick={() => inspect(actCode(s))}
+            aria-label={`Inspect ${otherAgenda ? "agenda" : "act"}: ${card(actCode(s)).name}`}
             title={objective}
           >
-            <TableCard code={String(12108 + s.act)} />
+            <TableCard code={actCode(s)} />
           </button>
         </HoverPreview>
-        <div className="story-progress">
-          <TableToken
-            kind="clue"
-            value={clues}
-            label={`${clues} group clues`}
-          />
-          <span className="story-progress-copy">
-            <strong>
-              {eligible}
-              {target !== null ? ` / ${target}` : ""}
-            </strong>{" "}
-            <small>{rule?.at ? "at Orne Library" : "group clues"}</small>
-          </span>
-          {target !== null && (
-            <div
-              className="clue-meter"
-              role="meter"
-              aria-label={
-                rule.at
-                  ? "Group clues at Orne Library"
-                  : "Group clues toward the objective"
-              }
-              aria-valuenow={Math.min(eligible, target)}
-              aria-valuemin={0}
-              aria-valuemax={target}
-            >
-              <span
-                style={{
-                  width: `${Math.min(100, (eligible / target) * 100)}%`,
-                }}
-              />
-            </div>
-          )}
-        </div>
+        {boss && (
+          <button
+            type="button"
+            className="doom-source-note"
+            data-preview-code={boss.code}
+            onClick={() => inspect(boss.code)}
+          >
+            Hastur · {boss.damage}/{enemyHealth(s, boss)} damage · fight{" "}
+            {enemyFight(s, boss)} · {boss.exhausted ? "exhausted" : "ready"}
+            {s.dim?.secret ? " · secret known" : ""}
+          </button>
+        )}
+        {s.lights?.act && (
+          <p className="doom-source-note">
+            Light of Aforgomon · direct damage and horror
+          </p>
+        )}
+        {s.underAct && (
+          <p className="doom-source-note">
+            {eliteProgress(s)} / 6 Elite enemies resolved · {s.underAct.length}{" "}
+            leads
+          </p>
+        )}
+        {otherAgenda ? (
+          <div
+            className={`story-progress doom-progress ${riseDoom(s, otherAgenda) + shared >= riseThreshold(s, otherAgenda) - 1 ? "doom-alert" : ""}`}
+          >
+            <TableToken
+              kind="doom"
+              value={riseDoom(s, otherAgenda) + shared}
+              label={`${riseDoom(s, otherAgenda)} on this agenda and ${shared} shared doom`}
+            />
+            <span className="story-progress-copy">
+              <strong>
+                {riseDoom(s, otherAgenda) + shared} /{" "}
+                {riseThreshold(s, otherAgenda)}
+              </strong>{" "}
+              <small>doom</small>
+            </span>
+            <span className="story-progress-copy">
+              <strong>{clues}</strong> <small>group clues</small>
+            </span>
+          </div>
+        ) : (
+          <div className="story-progress">
+            <TableToken
+              kind="clue"
+              value={clues}
+              label={`${clues} group clues`}
+            />
+            <span className="story-progress-copy">
+              <strong>
+                {eligible}
+                {target !== null ? ` / ${target}` : ""}
+              </strong>{" "}
+              <small>
+                {rule?.at ? `at ${card(rule.at).name}` : "group clues"}
+              </small>
+            </span>
+            {target !== null && (
+              <div
+                className="clue-meter"
+                role="meter"
+                aria-label={
+                  rule.at
+                    ? `Group clues at ${card(rule.at).name}`
+                    : "Group clues toward the objective"
+                }
+                aria-valuenow={Math.min(eligible, target)}
+                aria-valuemin={0}
+                aria-valuemax={target}
+              >
+                <span
+                  style={{
+                    width: `${Math.min(100, (eligible / target) * 100)}%`,
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -278,25 +412,42 @@ export function LocationTable({
   const active = s.locations.filter((l) => l.active);
   const opening = active.length === 1;
   const list = !opening && (view ?? (narrow ? "list" : "map")) === "list";
+  const grid = !list && !opening && s.catacombs ? extents(s) : undefined;
   const free = quadMoveAvailable(s);
-  const cost = free ? "Free" : "1 action";
-  const routes = !locked ? near.filter((to) => !canAct(s, "move", to)) : [];
-  const positions = SCENARIO.map[s.act <= 2 ? "early" : "late"];
-  const pos = (code: string): [number, number] => {
-    if (active.length === 1) return [50, 50];
-    if (narrow && s.act === 2)
-      return SCENARIO.map.narrowEarly[code] || [50, 50];
-    if (narrow && s.act >= 3) return SCENARIO.map.narrowLate[code] || [50, 50];
-    return positions[code] || [50, 50];
+  const movePrice = (target: string) => {
+    const n = (free ? 0 : 1) + movementTax(s, target);
+    const clues = entryClues(s, target) + oathEntry(s, target);
+    const actions = n ? `${n} action${n === 1 ? "" : "s"}` : "";
+    return (
+      [actions, clues && `${clues} clue${clues === 1 ? "" : "s"}`]
+        .filter(Boolean)
+        .join(" + ") || "Free"
+    );
   };
+  const routes = !locked ? near.filter((to) => !canAct(s, "move", to)) : [];
+  const pos = (code: string): [number, number] =>
+    opening ? [50, 50] : mapPosition(s, code, narrow);
   return (
     <section
-      className={`location-board campus act-${s.act} ${opening ? "campus-room" : list ? "campus-list" : "campus-graph"}`}
+      className={`location-board campus ${s.scenarioId === "01104" ? "gathering" : ""} ${active.length > 5 || s.museum || s.scenarioId === DEV.scenario ? "many-locations" : ""} act-${s.act} ${opening ? "campus-room" : list ? "campus-list" : "campus-graph"}`}
       aria-label="Location map"
+      style={
+        grid
+          ? { overflow: "auto", minHeight: Math.max(560, grid.rows * 180 + 96) }
+          : undefined
+      }
     >
       <header className="campus-header">
         <MapPin size={16} weight="duotone" aria-hidden="true" />
-        <strong>Miskatonic University</strong>
+        <strong>
+          {s.scenarioId === "12133"
+            ? "Arkham"
+            : s.scenarioId === "12168"
+              ? "Arkham Sewers"
+              : scenarioFor(s).code === "12105"
+                ? "Miskatonic University"
+                : scenarioFor(s).name}
+        </strong>
         {!opening && (
           <>
             <span className="campus-count">
@@ -330,7 +481,10 @@ export function LocationTable({
           </>
         )}
       </header>
-      <div className="map-stage">
+      <div
+        className="map-stage"
+        style={grid ? { minWidth: grid.columns * 135 } : undefined}
+      >
         {!opening && !list && (
           <svg
             className="map-lines"
@@ -339,7 +493,7 @@ export function LocationTable({
             aria-hidden="true"
           >
             {active.flatMap((l) =>
-              (CONNECTIONS[l.code] || [])
+              availableConnections(s, l.code)
                 .filter(
                   (code) =>
                     code > l.code && active.some((x) => x.code === code),
@@ -373,8 +527,73 @@ export function LocationTable({
             list && !current && !near.includes(l.code)
               ? campusRoute(s, l.code)[0]
               : null;
-          const place = card(l.code);
-          const shroud = Math.max(0, (place.shroud || 0) - l.reduction);
+          const printed = card(l.code);
+          const tunnels = [
+            "Sewer Tunnels",
+            "Arkham Woods",
+            "Exhibit Hall",
+            "Patient Confinement",
+            "Asylum Halls",
+          ].includes(printed.name);
+          const place =
+            s.scenarioId === "02274"
+              ? { ...printed, name: pathName(s, l.code) }
+              : s.scenarioId === EXPRESS.scenario
+                ? {
+                    ...printed,
+                    name: `${s.locations.indexOf(l) + 1} · ${l.revealed || s.locations.indexOf(l) === 6 ? printed.name : "Train Car"}`,
+                  }
+                : s.catacombs
+                  ? {
+                      ...printed,
+                      name:
+                        (l.revealed || s.catacombs.seen.includes(l.code)
+                          ? printed.name
+                          : "Catacombs") +
+                        " · " +
+                        (Object.keys(s.catacombs.grid).indexOf(l.code) + 1),
+                    }
+                  : atSpace(s) &&
+                      active.some(
+                        (site) =>
+                          site.code !== l.code &&
+                          dimensionPrinting(site.code) === printed.code,
+                      )
+                    ? {
+                        ...printed,
+                        name:
+                          printed.name + " " + (l.code.split(".")[1] || "1"),
+                      }
+                    : s.scenarioId === "03043" &&
+                        !l.revealed &&
+                        printed.back_name
+                      ? {
+                          ...printed,
+                          name:
+                            printed.back_name +
+                            " " +
+                            (active
+                              .filter(
+                                (site) =>
+                                  card(site.code).back_name ===
+                                  printed.back_name,
+                              )
+                              .indexOf(l) +
+                              1),
+                        }
+                      : tunnels
+                        ? {
+                            ...printed,
+                            name: l.revealed
+                              ? printed.subname!
+                              : `${printed.name} ${active.filter((site) => card(site.code).name === printed.name).indexOf(l) + 1}`,
+                          }
+                        : printed;
+          const shroud =
+            effectiveShroud(l) + (l.code === "03175" ? s.player.horror : 0);
+          const cost = movePrice(l.code);
+          const blocked =
+            near.includes(l.code) && movementBlocked(s, l.code, free ? 0 : 1);
           const moveTitle = `Move to ${place.name} · ${cost}`;
           return (
             <div
@@ -398,13 +617,15 @@ export function LocationTable({
                 className="location-card physical-card"
                 data-guide-target={moveOnCard ? `move-${l.code}` : undefined}
                 onClick={() =>
-                  moveOnCard ? move(l.code) : l.revealed && inspect(l.code)
+                  moveOnCard
+                    ? move(l.code)
+                    : l.revealed && inspect(printed.code)
                 }
                 disabled={!moveOnCard && !l.revealed}
                 aria-label={`${moveOnCard ? "Move to" : l.revealed ? "Inspect" : "Unexplored"} ${place.name}`}
-                title={moveOnCard ? moveTitle : place.name}
+                title={moveOnCard ? moveTitle : blocked || place.name}
               >
-                <TableCard code={l.code} back={!l.revealed} />
+                <TableCard code={printed.code} back={!l.revealed} />
                 {moveOnCard && (
                   <span className="campus-move-tag">
                     Move <ArrowRight size={13} />
@@ -461,7 +682,11 @@ export function LocationTable({
                       className={`mini-investigator ${card(p.code).faction_code} ${p.turnEnded ? "spent" : ""}`}
                       title={`${card(p.code).name}${p.turnEnded ? " · turn complete" : ""}`}
                       aria-label={`${card(p.code).name} at ${card(l.code).name}`}
-                      style={{ backgroundImage: `url(${CARD_ART[p.code]})` }}
+                      style={
+                        CARD_ART[p.code]
+                          ? { backgroundImage: `url(${CARD_ART[p.code]})` }
+                          : undefined
+                      }
                     >
                       <small>
                         {card(p.code)
@@ -479,19 +704,27 @@ export function LocationTable({
                   {enemies.map((enemy) => (
                     <button
                       key={enemy.id}
-                      className={`enemy-miniature ${enemy.exhausted ? "exhausted" : ""} ${enemy.engaged ? "engaged" : ""}`}
+                      className={`enemy-miniature ${enemy.exhausted ? "exhausted" : ""} ${party(s).some((p) => p.status === "active" && engagedWith(enemy, p)) ? "engaged" : ""}`}
                       data-motion-target={`enemy-token-${enemy.id}`}
                       data-preview-code={enemy.code}
                       onClick={() => inspect(enemy.code)}
-                      aria-label={`Inspect ${card(enemy.code).name} at ${card(l.code).name}`}
+                      aria-label={`Inspect ${card(enemy.code).name} at ${card(l.code).name}${enemy.doom ? ` · ${enemy.doom} doom` : ""}`}
                     >
-                      <img src={thumbArt(CARD_ART[enemy.code])} alt="" />
+                      {CARD_ART[enemy.code] ? (
+                        <img src={thumbArt(CARD_ART[enemy.code])} alt="" />
+                      ) : (
+                        <Skull size={18} aria-hidden="true" />
+                      )}
                       <span>
-                        {enemy.exhausted
-                          ? "Z"
-                          : enemy.damage
-                            ? `−${enemy.damage}`
-                            : "!"}
+                        {enemy.doom ? (
+                          <Skull size={12} weight="fill" />
+                        ) : enemy.exhausted ? (
+                          "Z"
+                        ) : enemy.damage ? (
+                          `−${enemy.damage}`
+                        ) : (
+                          "!"
+                        )}
                       </span>
                     </button>
                   ))}
@@ -504,7 +737,7 @@ export function LocationTable({
                   {l.revealed && (
                     <button
                       className="location-inspect"
-                      onClick={() => inspect(l.code)}
+                      onClick={() => inspect(printed.code)}
                       title={`Read ${place.name}`}
                       aria-label={`Read ${place.name}`}
                     >
@@ -518,6 +751,163 @@ export function LocationTable({
                 )}
                 <div className="location-meta">
                   <span>{l.revealed ? `Shroud ${shroud}` : "Unexplored"}</span>
+                  {!!l.doom && (
+                    <span title="Counts toward the current agenda">
+                      <Skull size={13} weight="fill" /> {l.doom} doom
+                    </span>
+                  )}
+                  {!!l.spires && (
+                    <span data-preview-code="03091" tabIndex={0}>
+                      Spires ×{l.spires}
+                    </span>
+                  )}
+                  {s.dim?.spent.includes(l.code) && (
+                    <span data-preview-code={stories[l.code]} tabIndex={0}>
+                      Story resolved
+                    </span>
+                  )}
+                  {!!l.torments && (
+                    <span data-preview-code="03094" tabIndex={0}>
+                      Torment ×{l.torments}
+                    </span>
+                  )}
+                  {!!l.ooze && (
+                    <span data-preview-code="03101" tabIndex={0}>
+                      Ooze +{l.ooze}
+                    </span>
+                  )}
+                  {!!l.horror && (
+                    <span title="Horror on this location">
+                      <Skull size={13} weight="fill" /> {l.horror} horror
+                    </span>
+                  )}
+                  {l.pit && (
+                    <span title="Take 3 damage here at the end of this round">
+                      The Pit Below
+                    </span>
+                  )}
+                  {!!l.passengers && (
+                    <span
+                      title="Helpless Passenger · Parley to rescue"
+                      tabIndex={0}
+                      data-preview-code={EXPRESS.passenger}
+                    >
+                      Passenger ×{l.passengers}
+                    </span>
+                  )}
+                  {s.underLocations?.[l.code] && (
+                    <span
+                      title="A facedown encounter is beneath this location"
+                      aria-label="Facedown card"
+                    >
+                      <Stack size={13} />1
+                    </span>
+                  )}
+                  {l.lockedDoor && (
+                    <span
+                      title="Locked Door · cannot investigate"
+                      aria-label="Locked Door · cannot investigate"
+                      tabIndex={0}
+                      data-preview-code="01174"
+                    >
+                      <LockSimple size={12} weight="fill" /> Locked
+                    </span>
+                  )}
+                  {!!l.sordid && (
+                    <span
+                      title="Sordid and Silent · horror at round end"
+                      tabIndex={0}
+                      data-preview-code="02089"
+                    >
+                      Horror ×{l.sordid}
+                    </span>
+                  )}
+                  {!!l.barriers && (
+                    <span
+                      title="Arcane Barrier · test willpower 4 to enter or leave"
+                      tabIndex={0}
+                      data-preview-code="02102"
+                    >
+                      Barrier ×{l.barriers}
+                    </span>
+                  )}
+                  {l.jazz && (
+                    <span
+                      tabIndex={0}
+                      title="Parley with Jazz Mulligan"
+                      data-preview-code="02060"
+                    >
+                      Jazz
+                    </span>
+                  )}
+                  {s.king?.guests
+                    .filter((g) => g.at === l.code)
+                    .map((g) => (
+                      <span
+                        key={g.code}
+                        tabIndex={0}
+                        data-preview-code={g.code}
+                        title={card(g.code).name + " · " + g.clues + " clues"}
+                      >
+                        {card(g.code).name.split(" ")[0]} · {g.clues}
+                      </span>
+                    ))}
+                  {s.echoes?.passage === l.code && (
+                    <span data-preview-code="03141">Passageway · −1</span>
+                  )}
+                  {s.altar?.under[l.code] && (
+                    <span title="Clear the clues here to draw the hidden card">
+                      Hidden card
+                    </span>
+                  )}
+                  {l.code === "02214" && (
+                    <span title="Key to the Chamber">
+                      {s.altar?.unlocked ? "Key attached" : "Locked"}
+                    </span>
+                  )}
+                  {l.concoction && (
+                    <span
+                      tabIndex={0}
+                      title="Alchemical Concoction"
+                      data-preview-code="02059"
+                    >
+                      Concoction
+                    </span>
+                  )}
+                  {l.fog && (
+                    <span
+                      title="Obscuring Fog · +2 shroud"
+                      aria-label="Obscuring Fog · +2 shroud"
+                      tabIndex={0}
+                      data-preview-code="01168"
+                    >
+                      Fog +2
+                    </span>
+                  )}
+                  {l.arcaneLock && (
+                    <span
+                      title="Arcane Lock · +1 action to enter or leave"
+                      aria-label="Arcane Lock · +1 action to enter or leave"
+                      tabIndex={0}
+                      data-preview-code="12157"
+                    >
+                      <LockSimple size={12} weight="fill" />
+                      +1
+                    </span>
+                  )}
+                  {!!l.flashFloods && (
+                    <span
+                      title={`Flash Flood · +${4 * l.flashFloods} shroud this round`}
+                      aria-label={`Flash Flood · +${4 * l.flashFloods} shroud this round`}
+                      tabIndex={0}
+                      data-preview-code="12159"
+                    >
+                      <CloudRain size={12} weight="fill" />+{4 * l.flashFloods}
+                    </span>
+                  )}
+                  {!l.revealed && !!entryClues(s, l.code) && (
+                    <span>{entryClues(s, l.code)} group clues</span>
+                  )}
                   {(opening || list) && l.revealed && (
                     <span>
                       {l.clues} {l.clues === 1 ? "clue" : "clues"}
@@ -550,6 +940,8 @@ export function LocationTable({
                       <MapPin size={13} weight="fill" />
                       Here
                     </strong>
+                  ) : blocked ? (
+                    <span title={blocked}>Needs {cost}</span>
                   ) : waypoint ? (
                     <>Via {card(waypoint).name}</>
                   ) : (
@@ -566,7 +958,10 @@ export function LocationTable({
           <span>
             {routes.length ? (
               <>
-                <ArrowRight size={14} /> Move · {cost}
+                <ArrowRight size={14} /> Move ·{" "}
+                {new Set(routes.map(movePrice)).size === 1
+                  ? movePrice(routes[0])
+                  : "varies by location"}
               </>
             ) : (
               "Connected locations"
@@ -686,7 +1081,9 @@ export function SupplyTray({
           compact
         >
           <div className="modal-intro">
-            <div className="eyebrow">Spreading Flames · {s.difficulty}</div>
+            <div className="eyebrow">
+              {scenarioFor(s).name} · {s.difficulty}
+            </div>
             <h2>
               {view === "bag"
                 ? "The chaos bag"
@@ -710,31 +1107,34 @@ export function SupplyTray({
                 ))}
               </div>
               <div className="bag-reference">
-                <TableCard code="12105" back={hard} />
+                <TableCard code={scenarioFor(s).reference} back={hard} />
                 <div>
                   <h3>
                     {hard ? "Hard / Expert" : "Easy / Standard"} · what the
                     symbols mean
                   </h3>
                   <ul className="bag-reference-rules">
-                    {(["skull", "tablet", "elder_thing"] as const).map(
-                      (token) => (
+                    {(["skull", "cultist", "tablet", "elder_thing"] as const)
+                      .filter((token) => s.bag.includes(token))
+                      .map((token) => (
                         <li key={token}>
                           <Token token={token} size={26} />
                           <span>
                             {chaosSymbolRule(
                               hard
-                                ? card("12105").back_text
-                                : card("12105").text,
+                                ? card(scenarioFor(s).reference).back_text
+                                : card(scenarioFor(s).reference).text,
                               token,
                             )}
                             {token === "skull" && (
-                              <em> Now −{s.act + (hard ? 1 : 0)}.</em>
+                              <em>
+                                {" "}
+                                Now {testTokenModifier(s, token, s.player)}.
+                              </em>
                             )}
                           </span>
                         </li>
-                      ),
-                    )}
+                      ))}
                     <li>
                       <Token token="auto_fail" size={26} />
                       <span>
@@ -944,7 +1344,10 @@ export function InvestigatorMat({
                     />
                   )}
                 </div>
-                <span className="asset-name">{card(asset.code).name}</span>
+                <span className="asset-name">
+                  {card(asset.code).name}
+                  {allyBlanked(p, asset.code) && " · blank"}
+                </span>
                 {INVESTIGATION_ABILITIES[asset.code] && (
                   <button
                     className="asset-ability-trigger"
@@ -1022,6 +1425,13 @@ export function InvestigatorMat({
             </div>
           </section>
         )}
+        {["asset", "event", "skill"].map((type) =>
+          p.flags[`languor_${type}`] ? (
+            <small key={type} role="status">
+              Languor · You cannot play or commit {type} cards this round.
+            </small>
+          ) : null,
+        )}
         {p.threats.length > 0 && (
           <section className="personal-threats" aria-label="Threat area">
             <div className="table-zone-label">
@@ -1033,6 +1443,35 @@ export function InvestigatorMat({
                   <button onClick={() => inspect(code)}>
                     <Skull size={13} />
                     {card(code).name}
+                    {code === "01007" && (
+                      <small>
+                        {Number(p.flags.game_coverUp || 0)}/3 clues ·{" "}
+                        {p.flags.game_coverUp
+                          ? "1 mental trauma at game end"
+                          : "resolved"}
+                      </small>
+                    )}
+                    {code === "01009" && (
+                      <small>
+                        {Number(p.flags.game_bookHorror || 0)}/3 horror · elder
+                        signs fail
+                      </small>
+                    )}
+                    {code === "01011" && (
+                      <small>
+                        {Number(p.flags.game_hospitalPaid || 0)}/6 resources
+                        {Number(p.flags.game_hospitalPaid || 0) < 6
+                          ? " · −2 XP"
+                          : " · paid"}
+                      </small>
+                    )}
+                    {code === "01164" && (
+                      <small>
+                        {p.flags.frozenPaid
+                          ? "Extra action paid"
+                          : "+1 action for first move, fight or evade"}
+                      </small>
+                    )}
                     {/* In Harm's Way is discarded at 3 damage; the count is
                         public and decides whether another attack is worth it. */}
                     {code === "60253" && (

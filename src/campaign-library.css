@@ -73,3 +73,93 @@
     white-space: normal;
   }
 }
+.campaign-scenarios {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 28px;
+}
+.campaign-index {
+  grid-column: 1/-1;
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+.campaign-scenarios .campaign-adaptation {
+  grid-column: 1/-1;
+  max-width: 100%;
+  font-size: 0.93em;
+  margin: 4px 0 0;
+}
+.campaign-chapter-list {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.campaign-chapter-list h3 {
+  margin: 0 0 7px;
+  color: #dec08c;
+  font-size: 1.17rem;
+}
+@media (max-width: 760px) {
+  .campaign-scenarios,
+  .campaign-index {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.campaign-chapter-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #c29e6244;
+  border-radius: 5px;
+  background: #0c161999;
+  color: #efddbd;
+}
+.campaign-chapter-list button:hover,
+.campaign-chapter-list button:focus-visible {
+  border-color: #d2ae72;
+  background: #22403a;
+}
+.campaign-chapter-list button small {
+  color: #ccaf80;
+  min-width: 20px;
+}
+.campaign-chapter-list button svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.manual-chapters {
+  margin: 0.5rem 0 1rem;
+  color: #d7c599;
+}
+.manual-chapters summary {
+  cursor: pointer;
+  padding-block: 0.45rem;
+}
+.manual-chapters button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  font: inherit;
+  text-align: left;
+  color: #eee4c9;
+  background: #14241f;
+  border: 1px solid #7c704c66;
+  border-radius: 4px;
+}
+.manual-chapters button svg {
+  flex-shrink: 0;
+}
+.manual-chapters button:hover,
+.manual-chapters button:focus-visible {
+  background: #29463c;
+  border-color: #b6995f;
+}

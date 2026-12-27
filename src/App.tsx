@@ -27,7 +27,19 @@ import {
   UsersThree,
   X,
 } from "@phosphor-icons/react";
-import { createGame, gameSummary, reduceGame } from "./game/engine";
+import { outcomeLabel } from "./game/story";
+import {
+  CHAPTERS,
+  campaignChapters,
+  scenarioFor,
+  nextScenario,
+} from "./game/scenario";
+import {
+  continueCampaign,
+  createGame,
+  gameSummary,
+  reduceGame,
+} from "./game/engine";
 import { isUndoBarrier } from "./game/undo";
 import type { Tempo } from "./game/presentation";
 import {
@@ -36,6 +48,7 @@ import {
   listSaves,
   loadSave,
   decodeSave,
+  copyInvestigation,
 } from "./game/storage";
 import {
   createSaveDeletion,
@@ -45,6 +58,7 @@ import {
   type SaveSnapshot,
 } from "./game/saveSession";
 import { useInvestigationSave } from "./useInvestigationSave";
+import { campaignCarry, type CampaignDecks } from "./game/progression";
 import type { Action, Difficulty, GameState } from "./game/types";
 import { audio, readAudioPreference, readAudioVolume } from "./audio";
 import {
@@ -86,7 +100,7 @@ import { FieldGuide } from "./components/FieldGuide";
 import { Home } from "./components/Home";
 import { Game } from "./components/Game";
 import { EventController, EventJournal } from "./components/Events";
-import { card } from "./game/data";
+import { card, PLAYABLE_INVESTIGATORS } from "./game/data";
 import {
   readMotionPreference,
   type MotionPreference,
@@ -113,7 +127,9 @@ const resultLabel = (result: string | null) =>
           ? "Resigned"
           : result === "defeat"
             ? "Defeated"
-            : "In progress";
+            : result
+              ? outcomeLabel(result)
+              : "In progress";
 declare global {
   interface Window {
     render_game_to_text: () => string;
@@ -222,7 +238,7 @@ export default function App() {
     "12004",
   ]);
   const [difficulty, setDifficulty] = useState<Difficulty>("standard");
-  const [scenario, setScenario] = useState<number | null>(null);
+  const [newChapter, setNewChapter] = useState("12105");
   const [settings, setSettings] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -265,6 +281,8 @@ export default function App() {
         `${window.location.pathname}${window.location.search}`,
       );
     setGuideOpen(false);
+    if (p !== "expanded" && !localRulesEnabled)
+      setExpandedInvestigator(undefined);
     setPage(p);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -329,14 +347,18 @@ export default function App() {
                 : "campaign and expansion library",
               available: localRulesEnabled
                 ? "Content availability follows the connected rules engine"
-                : "Spreading Flames playable in browser; imported products available to browse",
+                : CHAPTERS.map((c) => c.name).join(" · "),
             }
           : game
             ? gameSummary(game)
             : {
                 status: "campaign selection",
                 available:
-                  "Spreading Flames · 1–3 investigators · Joe, Daniela, Trish, Dexter, Isabelle, Tommy, Carolyn, André, Marie, Miguel, Nathaniel, Harvey, Winifred, Jacqueline, Stella",
+                  CHAPTERS.map((c) => c.name).join(" · ") +
+                  " · 1–3 investigators · " +
+                  PLAYABLE_INVESTIGATORS.map((code) => card(code).name).join(
+                    ", ",
+                  ),
               }),
       });
     window.advanceTime = async () => {};
@@ -471,7 +493,7 @@ export default function App() {
     transition(async () => {
       const current = gameRef.current;
       if (!current) return;
-      const copy = { ...structuredClone(current), id: crypto.randomUUID() };
+      const copy = copyInvestigation(current);
       try {
         await createSaveSession({ game: copy, revision: null }).save(copy);
         const snapshot = loadSaveSnapshot(copy.id);
@@ -488,7 +510,7 @@ export default function App() {
         );
       }
     });
-  const start = (challenge?: DailyCase) =>
+  const start = (challenge?: DailyCase, decks?: Record<string, string[]>) =>
     transition(async () => {
       if (!(await preserveBeforeSwitch())) return;
       if (listSaves().length >= MAX_SLOTS) {
@@ -503,6 +525,8 @@ export default function App() {
         challenge?.difficulty ?? difficulty,
         challenge?.seed ?? (crypto.getRandomValues(new Uint32Array(1))[0] || 1),
         challenge ? [challenge.investigator] : selectedInvestigators,
+        decks,
+        { scenarioId: challenge ? undefined : newChapter },
       );
       if (challenge) next.dailyDate = challenge.date;
       // The shuffle seed is not an investigation identity across devices.
@@ -511,11 +535,10 @@ export default function App() {
       setSetup(false);
       navigate("game");
     });
-  /** Spreading Flames again with campaign decks (experience spent). */
   const startWith = (
-    party: string[],
-    decks: Record<string, string[]>,
-    level: typeof difficulty,
+    previous: GameState,
+    purchases: CampaignDecks,
+    mode?: "continue" | "replay",
   ) =>
     transition(async () => {
       if (!(await preserveBeforeSwitch())) return;
@@ -527,17 +550,26 @@ export default function App() {
       }
       undoStack.current = [];
       setUndoDepth(0);
-      const next = createGame(
-        level,
-        crypto.getRandomValues(new Uint32Array(1))[0] || 1,
-        party,
-        decks,
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+      const decks = Object.fromEntries(
+        Object.entries(purchases).map(([code, entry]) => [code, entry.deck]),
       );
+      const next =
+        mode === "continue"
+          ? continueCampaign(previous, decks, seed)
+          : createGame(previous.difficulty, seed, previous.partyOrder, decks, {
+              scenarioId: campaignChapters(previous)[0].code,
+            });
       next.id = crypto.randomUUID();
+      next.carry = campaignCarry(purchases, next.partyOrder);
       commitGame(next);
       navigate("game");
     });
-  const onStart = () => setSetup(true);
+  const newInvestigation = (scenarioId: string) => {
+    setNewChapter(scenarioId);
+    setSetup(true);
+  };
+  const onStart = () => newInvestigation("12105");
   // The last two entries name the tab in the phone's bottom bar, where the
   // full label would be cut off: one for ordinary phones, one for the
   // narrowest screens.
@@ -730,13 +762,7 @@ export default function App() {
         <ScenePlayback
           motion={motion}
           obscured={
-            setup ||
-            daily ||
-            !!inspect ||
-            settings ||
-            historyOpen ||
-            guideOpen ||
-            scenario !== null
+            setup || daily || !!inspect || settings || historyOpen || guideOpen
           }
         >
           <main
@@ -775,13 +801,17 @@ export default function App() {
                 onExpanded={() => navigate("expanded")}
                 onSaves={() => setSettings(true)}
                 savedCount={saves.length}
-                onScenario={(n) =>
-                  n === 0
-                    ? game
-                      ? navigate("game")
-                      : onStart()
-                    : setScenario(n)
-                }
+                onScenario={(n) => {
+                  const code = CHAPTERS[n].code;
+                  if (
+                    game &&
+                    (scenarioFor(game).code === code ||
+                      (game.status === "resolution" &&
+                        nextScenario(game)?.code === code))
+                  )
+                    navigate("game");
+                  else newInvestigation(code);
+                }}
               />
             )}{" "}
             {page === "archive" && (
@@ -805,6 +835,14 @@ export default function App() {
             {page === "investigators" && (
               <InvestigatorLibrary
                 inspect={setInspect}
+                onManualPlay={
+                  localRulesEnabled
+                    ? undefined
+                    : (code) => {
+                        setExpandedInvestigator(code);
+                        navigate("expanded");
+                      }
+                }
                 onExpandedPlay={
                   localRulesEnabled
                     ? (code) => {
@@ -833,6 +871,8 @@ export default function App() {
                     />
                   ) : (
                     <CampaignLibrary
+                      initialInvestigator={expandedInvestigator}
+                      onChapter={newInvestigation}
                       hasGame={!!game}
                       onPlay={() => (game ? navigate("game") : onStart())}
                       onCards={(code) => {
@@ -867,9 +907,15 @@ export default function App() {
                 onUndo={undo}
                 saved={saveStatus === "saved"}
                 saving={saveStatus === "saving"}
-                onPlayAgain={(decks) =>
-                  startWith(game.partyOrder, decks, game.difficulty)
-                }
+                onUpgrade={(upgrades) => {
+                  if (
+                    gameRef.current?.id !== game.id ||
+                    transitionPending.current
+                  )
+                    return;
+                  commitGame({ ...game, upgrades });
+                }}
+                onPlayAgain={(decks, mode) => startWith(game, decks, mode)}
               />
             )}
           </main>
@@ -929,6 +975,7 @@ export default function App() {
       )}
       {setup && (
         <CaseSetup
+          scenarioId={newChapter}
           {...{
             game,
             selectedInvestigators,
@@ -940,37 +987,9 @@ export default function App() {
             saveFailed,
           }}
           inspect={setInspect}
-          start={() => void start()}
+          start={(decks) => void start(undefined, decks)}
           onClose={() => setSetup(false)}
         />
-      )}
-      {scenario !== null && (
-        <Modal title="Sealed chapter" onClose={() => setScenario(null)}>
-          <div className="modal-intro">
-            <div className="eyebrow">
-              Scenario 0{scenario + 1} · Coming later
-            </div>
-            <h2>This case file is sealed.</h2>
-            <p>
-              This browser campaign currently includes Spreading Flames.
-              Completing it does not unlock this chapter.
-            </p>
-            <p>
-              This chapter is not playable yet. Export your campaign record to
-              keep your choices and experience. A transfer to later chapters is
-              not available yet.
-            </p>
-          </div>
-          <Button
-            onClick={() => {
-              setScenario(null);
-              game ? navigate("game") : onStart();
-            }}
-            arrow
-          >
-            Return to your investigation
-          </Button>
-        </Modal>
       )}
       {settings && (
         <Modal
@@ -1188,6 +1207,7 @@ export default function App() {
                         {v.party.map((c) => card(c).name).join(" · ")}
                       </strong>
                       <small>
+                        {scenarioFor(v).name} ·{" "}
                         {v.dailyDate && `Daily · ${v.dailyDate} · `}
                         {v.status === "resolution"
                           ? `Case closed · ${resultLabel(v.result)}`
@@ -1270,7 +1290,7 @@ export default function App() {
                   if (!decoded) throw new Error("invalid");
                   // A backup is a separate investigation, never an overwrite of
                   // later progress from this browser or another open tab.
-                  const imported = { ...decoded, id: crypto.randomUUID() };
+                  const imported = copyInvestigation(decoded);
                   await createSaveSession({
                     game: imported,
                     revision: null,
@@ -1301,9 +1321,9 @@ export default function App() {
           <div className="build-info">
             <span>BUILD 0.2.0</span>
             <p>
-              Spreading Flames · Joe, Daniela, Trish, Dexter, Isabelle, Tommy,
-              Carolyn, André, Marie, Miguel, Nathaniel, Harvey, Winifred,
-              Jacqueline and Stella
+              {new Set(CHAPTERS.map((c) => c.campaign)).size} campaigns ·{" "}
+              {CHAPTERS.length} scenarios · {PLAYABLE_INVESTIGATORS.length}{" "}
+              scripted investigators
               <br />
               Collection snapshot ·{" "}
               {new Date(`${catalog.asOf}T00:00:00Z`).toLocaleDateString(

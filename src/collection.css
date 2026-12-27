@@ -44,6 +44,45 @@
 .collection-result-count {
   scroll-margin-top: 100px;
 }
+.coverage-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  margin: 0 0 .7rem;
+  color: #c9cdbd;
+  line-height: 1.45;
+  font-size: .93rem;
+}
+.coverage-controls > span {
+  flex: 1 1 32rem;
+}
+.coverage-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: .55rem .85rem;
+  color: #efdcad;
+  background: #13241f;
+  border-radius: 4px;
+  border: 1px solid #ac925b99;
+}
+.coverage-controls button:hover,
+.coverage-controls button:focus-visible {
+  border-color: #dfc183;
+}
+.collection-card .coverage-status {
+  margin-top: -4px;
+  color: #c7c3af;
+  line-height: 1.4;
+}
+.collection-card .coverage-status[data-rules="scripted"] {
+  color: #9ed5b7;
+}
+.collection-card .coverage-status[data-rules="matching"] {
+  color: #dfc183;
+}
 .collection-page .archive-count {
   flex-wrap: wrap;
   gap: 10px 20px;

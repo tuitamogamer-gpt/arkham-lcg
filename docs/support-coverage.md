@@ -1,11 +1,12 @@
 # Recorded support coverage
 
-The generated [support map](../public/data/support-coverage.json) records source and proof hashes. It is an inventory; runtime readiness still comes from the connected rules server.
+The generated [support map](../public/data/support-coverage.json) records source and proof hashes. Its `core.browserCatalog` reflects the current browser import. The top-level `catalog` belongs to the earlier companion evidence. Companion runtime readiness still comes from the connected rules server.
 
 | Recorded scope                     | Current evidence                                                                          |
 | ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| Imported reference catalog         | 6,109 definitions and 116 products                                                        |
-| Independent Core TypeScript engine | Spreading Flames, five investigators, 107 reachable scripted definitions                  |
+| Browser catalog | 6,178 definitions and 117 products |
+| Historical companion catalog | 6,109 definitions and 116 products |
+| TypeScript browser engine | 22 scripted chapters, 31 investigators, 1,421 direct codes and 126 matching printings |
 | Native source declarations         | 160 official scenario builders, 1,177 assets, 519 events, 157 skills and 96 investigators |
 | Captured native registry           | 6,331 code/art aliases, 114 investigator codes and 169 scenario references                |
 | Focused extension behavior         | Actual private Linux aggregate: 232 examples, zero failures                               |
@@ -39,4 +40,4 @@ The [16 October Apiary and search continuation](import-apiary-search-2026-10-16.
 
 The [expanded 16 October continuation](import-expanded-scenarios-2026-10-16.md) adds eleven correction areas and **137 native regressions**, bringing the passing full aggregate to **476 examples**. It covers successful keyed search identity, before-doom interrupts, Act/Agenda placement receipts, Fortune or Fate cancellation/exile and eight encounter-card interactions across Drowned City, Core 2026, Hemlock Vale and Carnevale. The preceding 339-example Mac archive has been independently verified against its complete inventory and behavior proof. This expanded profile requires a newly built companion; the known Slitherer fallback after a canceled attack remains separately documented.
 
-Next independent Core content is Smoke and Mirrors, followed by Queen of Ash. Their native corrections do not expand the independent TypeScript engine. Connected API acceptance and whole-scenario playthroughs for the current correction profile remain separate work; existing experimental labels remain in place.
+[Browser import and verification](browser-import-2026-12-27.md) documents the four campaigns, the manual table and limitations. Run `npm run support:coverage -- --core-only` to update browser counts and hashes while preserving the earlier native evidence. Use `npm run inventory:browser` to reproduce the full CSV breakdown. Companion acceptance and whole-scenario playthroughs remain separate work.

@@ -1,11 +1,20 @@
 import type { Difficulty, GameState, VisibleEvent } from "./types";
-import { card, cards as nativeCards, STARTER_DECKS } from "./data";
+import { NATIVE_SCRIPT_CODES } from "./scriptSupport";
+import { atSpace, dimensionPrinting } from "./lostBoard";
+import { catacombPrinting, atPallid } from "./catacombBoard";
+import { card, STARTER_DECKS } from "./data";
+import { COLLECTOR } from "./collector";
+import { validPlanCard } from "./carcosaGuardian";
+import { P } from "./phantomBoard";
+import { DEV, WOODS } from "./devourer";
+import { MASK, MASKS_CULTISTS, MASKS_UNIQUE } from "./midnightMasks";
 import {
   researchNotes,
+  EXILE_CODES,
   validCampaignDeck,
   type CampaignDecks,
 } from "./progression";
-import { SPREADING_FLAMES } from "./scenario";
+import { SUSPECTS, scenarioFor } from "./scenario";
 import { recordDiscoveries } from "./knowledge";
 import { validDailyDate } from "./daily";
 // Legacy single-slot key from the first builds; migrated into a slot on load.
@@ -16,6 +25,7 @@ const SLOT_PREFIX = "arkham-chronicle:save:";
 const slotKey = (id: string) => `${SLOT_PREFIX}${id}`;
 export const MAX_SLOTS = 12;
 export interface SaveSummary {
+  scenarioId?: string;
   dailyDate?: string;
   id: string;
   updatedAt: string;
@@ -34,6 +44,7 @@ export interface SaveSnapshot {
   legacyRevision?: string;
 }
 export interface ResultRecord {
+  scenarioId?: string;
   dailyDate?: string;
   id: string;
   finishedAt: string;
@@ -45,6 +56,9 @@ export interface ResultRecord {
 }
 const integer = (n: unknown, min = 0, max = 100000): n is number =>
   typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
+// Bonus actions stack, including Guidance before a turn and Ace in the Hole
+// during that turn. Use the same bounded counter for active and waiting players.
+const actionCount = (n: unknown) => integer(n, 0, 99);
 const record = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === "object" && !Array.isArray(x);
 const identifier = (x: unknown): x is string =>
@@ -57,10 +71,10 @@ const flags = (x: unknown): boolean =>
   );
 const token = (x: unknown): x is string =>
   typeof x === "string" &&
-  /^(?:[+-]?\d|skull|tablet|elder_thing|auto_fail|elder_sign)$/.test(x);
+  /^(?:[+-]?\d|skull|tablet|cultist|elder_thing|auto_fail|elder_sign)$/.test(x);
 // A catalog definition is not a native engine script. Expanded games are saved
 // by the companion engine and cannot be imported into the Core reducer.
-const nativeCardCodes = new Set(nativeCards.map((c) => c.code));
+const nativeCardCodes = new Set(NATIVE_SCRIPT_CODES);
 const instances = (xs: unknown): boolean =>
   Array.isArray(xs) &&
   xs.every(
@@ -146,7 +160,139 @@ export function validSave(x: unknown): x is GameState {
       !Array.isArray(s.partyOrder)
     )
       return false;
+    if (s.carry !== undefined || s.upgrades !== undefined) {
+      const sameParty = (entries: object) =>
+        Object.keys(entries).length === s.partyOrder.length &&
+        s.partyOrder.every((code) => Object.hasOwn(entries, code));
+      const validResearch = (notes: string[]) =>
+        Array.isArray(notes) &&
+        notes.length <= 10 &&
+        researchNotes(notes).length === notes.length;
+      if (
+        s.carry !== undefined &&
+        (!record(s.carry) ||
+          !sameParty(s.carry) ||
+          !Object.values(s.carry).every(
+            (c) => c && integer(c.xp) && validResearch(c.notes),
+          ))
+      )
+        return false;
+      if (s.upgrades !== undefined) {
+        if (
+          s.status !== "resolution" ||
+          !record(s.upgrades) ||
+          !sameParty(s.upgrades)
+        )
+          return false;
+        for (const [code, entry] of Object.entries(s.upgrades)) {
+          if (
+            !entry ||
+            !Array.isArray(entry.deck) ||
+            entry.deck.length > 160 ||
+            !validCampaignDeck(code, entry.deck) ||
+            entry.lastGame !== s.id ||
+            !integer(entry.xp) ||
+            (entry.notes !== undefined && !validResearch(entry.notes)) ||
+            (entry.swapsUsed !== undefined &&
+              (!entry.deck.includes("02110") ||
+                !integer(entry.swapsUsed, 0, 4))) ||
+            (entry.exiled !== undefined &&
+              (!Array.isArray(entry.exiled) ||
+                entry.exiled.length > EXILE_CODES.length * 2 ||
+                entry.exiled.some((c) => !EXILE_CODES.includes(c)))) ||
+            (entry.dejaVu !== undefined &&
+              (!Array.isArray(entry.dejaVu) ||
+                entry.dejaVu.length >
+                  entry.deck.filter((c) => c === "60531").length ||
+                entry.dejaVu.some((n) => !integer(n, 0, 3))))
+          )
+            return false;
+        }
+      }
+    }
+    if (s.rewind !== undefined) {
+      const w = s.rewind;
+      if (
+        !record(w) ||
+        !w.before ||
+        w.before.rewind !== undefined ||
+        w.before.id !== s.id ||
+        w.before.scenarioId !== s.scenarioId ||
+        w.before.player?.code !== w.actor ||
+        !s.partyOrder.includes(w.actor) ||
+        w.before.partyOrder.join() !== s.partyOrder.join() ||
+        w.before.status !== "playing" ||
+        w.before.phase !== "investigation" ||
+        (w.offered !== undefined && typeof w.offered !== "boolean") ||
+        !validSave(w.before)
+      )
+        return false;
+    }
     const party = [p, ...s.companions];
+    const scenario = scenarioFor(s);
+    if (s.scenarioId !== undefined && scenario.code !== s.scenarioId)
+      return false;
+    const districts = scenario.code === "12133";
+    const masks = scenario.code === MASK.scenario;
+    const forest = scenario.code === DEV.scenario;
+    if (
+      forest &&
+      (s.locations.filter((l) => WOODS.includes(l.code)).length !== 4 ||
+        !s.locations.some(
+          (l) => l.code === DEV.start && l.active && l.revealed,
+        ) ||
+        !s.locations.some(
+          (l) =>
+            l.code === DEV.site && l.active === (s.act > 1 || s.agenda === 4),
+        ) ||
+        !integer(s.flags.game_ritualProgress ?? 0, 0, s.partyOrder.length * 2))
+    )
+      return false;
+    const locationCount = forest
+      ? 6
+      : districts
+        ? 9
+        : masks
+          ? s.campaign.houseBurned
+            ? 8
+            : 9
+          : scenario.locations.length;
+    if (masks) {
+      if (
+        !Array.isArray(s.cultistDeck) ||
+        new Set(s.cultistDeck).size !== s.cultistDeck.length ||
+        !s.cultistDeck.every(
+          (c) =>
+            MASKS_CULTISTS.includes(c) &&
+            !s.victory.includes(c) &&
+            !s.enemies.some((en) => en.code === c),
+        ) ||
+        s.locations.some((l) => l.code === MASK.house) ===
+          !!s.campaign.houseBurned ||
+        new Set(s.locations.map((l) => card(l.code).name)).size !==
+          locationCount
+      )
+        return false;
+    } else if (s.cultistDeck !== undefined) return false;
+    if (districts) {
+      if (
+        !record(s.underLocations) ||
+        !Array.isArray(s.underAct) ||
+        !Object.keys(s.underLocations).every((code) =>
+          s.locations.some((l) => l.code === code),
+        ) ||
+        !Object.values(s.underLocations).every(
+          (c) => c === "12138" || SUSPECTS.includes(c),
+        ) ||
+        !s.underAct.every((c) => SUSPECTS.includes(c)) ||
+        new Set(s.locations.map((l) => card(l.code).name)).size !==
+          locationCount
+      )
+        return false;
+      const hidden = [...Object.values(s.underLocations), ...s.underAct];
+      if (new Set(hidden).size !== hidden.length) return false;
+    } else if (s.underLocations !== undefined || s.underAct !== undefined)
+      return false;
     if (
       s.introduction !== undefined &&
       (!["campaign", "scenario", "complete"].includes(s.introduction) ||
@@ -165,8 +311,8 @@ export function validSave(x: unknown): x is GameState {
       (!record(s.discoveries) ||
         !codes(s.discoveries.cards) ||
         !codes(s.discoveries.storyBacks) ||
-        s.discoveries.cards.length > 196 ||
-        s.discoveries.storyBacks.length > 196 ||
+        s.discoveries.cards.length > NATIVE_SCRIPT_CODES.length ||
+        s.discoveries.storyBacks.length > NATIVE_SCRIPT_CODES.length ||
         !s.discoveries.storyBacks.every((c) =>
           ["act", "agenda"].includes(card(c).type_code),
         ))
@@ -177,6 +323,26 @@ export function validSave(x: unknown): x is GameState {
       (!integer(s.resolutionDepth, 0, 100) ||
         s.queue.filter((e) => e.kind === "endResolution").length !==
           s.resolutionDepth)
+    )
+      return false;
+    if (
+      s.quick !== undefined &&
+      (!Array.isArray(s.quick) ||
+        s.quick.length > 20 ||
+        !s.quick.every(
+          (q) =>
+            s.partyOrder.includes(q.actor) &&
+            s.partyOrder.includes(q.turn) &&
+            phases.includes(q.phase) &&
+            effects(q.queue) &&
+            integer(q.depth, 0, 100) &&
+            q.queue.filter((e) => e.kind === "endResolution").length ===
+              q.depth &&
+            integer(q.actions) &&
+            integer(q.taken) &&
+            integer(q.spent) &&
+            [q.started, q.ended, q.used].every((b) => typeof b === "boolean"),
+        ))
     )
       return false;
     if (s.window !== undefined) {
@@ -229,6 +395,19 @@ export function validSave(x: unknown): x is GameState {
       (s.limbo !== undefined &&
         (!instances(s.limbo) ||
           !s.limbo.every((c) => s.partyOrder.includes(c.owner)) ||
+          !s.limbo.every(
+            (c) =>
+              c.played === undefined ||
+              (c.played === true && card(c.code).type_code === "event"),
+          ) ||
+          !s.limbo.every(
+            (c) =>
+              c.bottomOf === undefined ||
+              (c.locked === true &&
+                c.bottomOf !== c.owner &&
+                s.partyOrder.includes(c.bottomOf) &&
+                card(c.code)?.type_code === "skill"),
+          ) ||
           new Set(s.limbo.map((c) => c.id)).size !== s.limbo.length ||
           s.limbo.some((c) =>
             party.some((p) =>
@@ -272,6 +451,33 @@ export function validSave(x: unknown): x is GameState {
         !STARTER_DECKS[member.code] ||
         (member.deckList !== undefined &&
           !validCampaignDeck(member.code, member.deckList)) ||
+        (member.exiled !== undefined &&
+          (!instances(member.exiled) ||
+            !member.exiled.every((c) => EXILE_CODES.includes(c.code)))) ||
+        (member.removed !== undefined && !instances(member.removed)) ||
+        (member.planned !== undefined &&
+          (!instances(member.planned) ||
+            member.planned.length > 3 ||
+            member.planned.some((c) => !validPlanCard(c.code)) ||
+            new Set(member.planned.map((c) => card(c.code).name)).size !==
+              member.planned.length)) ||
+        (member.beneath !== undefined &&
+          (member.code !== "03003" ||
+            !instances(member.beneath) ||
+            member.beneath.length > 5 ||
+            member.beneath.some(
+              (c) => card(c.code).type_code !== "event" || c.code === "03012",
+            ))) ||
+        (member.role !== undefined &&
+          (member.code !== "03006" ||
+            ![
+              "guardian",
+              "seeker",
+              "rogue",
+              "mystic",
+              "survivor",
+              "neutral",
+            ].includes(member.role))) ||
         !["active", "defeated", "resigned"].includes(member.status) ||
         !flags(member.flags) ||
         (member.doom !== undefined && !integer(member.doom)) ||
@@ -285,18 +491,23 @@ export function validSave(x: unknown): x is GameState {
           member.physicalTrauma,
           member.mentalTrauma,
         ].every((n) => integer(n)) ||
-        !integer(member.actions, 0, 6) ||
+        !actionCount(member.actions) ||
         ![member.turnStarted, member.turnEnded, member.mulliganDone].every(
           (b) => typeof b === "boolean",
         )
       )
         return false;
       if (
-        !SPREADING_FLAMES.locations.includes(member.location) ||
+        !s.locations.some((l) => l.code === member.location) ||
         ![member.hand, member.deck, member.discard, member.assets].every(
           instances,
         ) ||
-        !codes(member.threats)
+        !codes(member.threats) ||
+        (member.chords !== undefined &&
+          (!Array.isArray(member.chords) ||
+            !member.chords.every((n) => integer(n, 1)))) ||
+        (member.chords?.length || 0) !==
+          member.threats.filter((c) => c === P.chords).length
       )
         return false;
       if (
@@ -308,10 +519,35 @@ export function validSave(x: unknown): x is GameState {
             typeof a.exhausted === "boolean" &&
             (a.doom === undefined || integer(a.doom)) &&
             (a.mirrored === undefined || typeof a.mirrored === "boolean") &&
+            (a.borrowedFrom === undefined ||
+              (s.partyOrder.includes(a.borrowedFrom) &&
+                card(a.code)?.traits?.includes("Ally"))) &&
+            (a.temporaryAlly === undefined ||
+              (typeof a.temporaryAlly === "boolean" &&
+                card(a.code)?.traits?.includes("Ally"))) &&
+            (a.chosenSkills === undefined ||
+              (a.code === "02310" &&
+                Array.isArray(a.chosenSkills) &&
+                a.chosenSkills.length === 2 &&
+                new Set(a.chosenSkills).size === 2 &&
+                a.chosenSkills.every((k) =>
+                  ["combat", "intellect", "agility", "willpower"].includes(k),
+                ))) &&
             (a.sealed === undefined ||
               (typeof a.sealed === "string" && a.sealed.length <= 20)) &&
             // An attachment names the asset or enemy it is attached to.
             (a.attachedTo === undefined || identifier(a.attachedTo)),
+        )
+      )
+        return false;
+      // Collector is never shuffled or played from hand. A portable save
+      // carries its permission in the legal deck list, not local history.
+      const collector = member.deckList?.includes(COLLECTOR);
+      if (
+        member.assets.filter((a) => a.code === COLLECTOR).length !==
+          (collector && member.status === "active" ? 1 : 0) ||
+        [...member.hand, ...member.deck, ...member.discard].some(
+          (c) => c.code === COLLECTOR,
         )
       )
         return false;
@@ -334,16 +570,30 @@ export function validSave(x: unknown): x is GameState {
       !integer(s.seed, 1, 4294967295) ||
       !validDailyDate(s.dailyDate) ||
       !integer(s.nextId, 1) ||
-      !integer(s.act, 1, 4) ||
-      !integer(s.agenda, 1, 4) ||
+      !integer(s.act, 1, scenario.acts.length) ||
+      !integer(
+        s.agenda,
+        1,
+        scenario.agendas.length + Number(s.status === "resolution"),
+      ) ||
       !integer(s.doom) ||
-      !integer(p.actions, 0, 6) ||
+      (s.lights !== undefined &&
+        (!record(s.lights) ||
+          (s.lights.act !== undefined && s.lights.act !== s.act) ||
+          (s.lights.agenda !== undefined && s.lights.agenda !== s.agenda))) ||
+      !actionCount(p.actions) ||
       !integer(p.actionsTaken)
     )
       return false;
     if (
       ![p.resources, p.clues, p.damage, p.horror].every((n) => integer(n)) ||
-      !SPREADING_FLAMES.locations.includes(p.location)
+      !scenario.locations.includes(
+        atSpace(s)
+          ? dimensionPrinting(p.location)
+          : atPallid(s)
+            ? catacombPrinting(p.location)
+            : p.location,
+      )
     )
       return false;
     if (
@@ -374,9 +624,43 @@ export function validSave(x: unknown): x is GameState {
         (e) =>
           integer(e.damage) &&
           card(e.code).type_code === "enemy" &&
-          SPREADING_FLAMES.locations.includes(e.location) &&
+          (e.code === "03332"
+            ? s.scenarioId === "03316" &&
+              e.location === "03324" &&
+              !e.engaged &&
+              !e.engagedWith
+            : s.locations.some((l) => l.code === e.location)) &&
           typeof e.exhausted === "boolean" &&
           typeof e.engaged === "boolean" &&
+          (e.aloof === undefined || typeof e.aloof === "boolean") &&
+          (e.hidingSpot === undefined ||
+            (e.hidingSpot === true && e.aloof === true)) &&
+          (e.alteredBeasts === undefined ||
+            (integer(e.alteredBeasts, 1, 2) &&
+              card(e.code).traits?.includes("Abomination"))) &&
+          (e.blanked === undefined ||
+            (typeof e.blanked === "boolean" &&
+              (!e.blanked || !card(e.code).traits?.includes("Elite")))) &&
+          (e.doom === undefined || integer(e.doom)) &&
+          (e.towering === undefined ||
+            (e.code === "02255" && integer(e.towering, 1, 4))) &&
+          (e.clues === undefined ||
+            (scenario.campaign === "The Path to Carcosa" &&
+              card(e.code).traits?.includes("Cultist") &&
+              integer(e.clues)) ||
+            (s.scenarioId === "03200" &&
+              e.code === "03221b" &&
+              integer(e.clues, 0, 3 * s.partyOrder.length)) ||
+            (s.scenarioId === "02236" &&
+              card(e.code).traits?.includes("Abomination") &&
+              integer(e.clues)) ||
+            (["12179", "12179b"].includes(e.code) &&
+              integer(e.clues) &&
+              e.clues <= 5)) &&
+          (e.code !== "12099" ||
+            (!!e.owner &&
+              (e.aloof === true || e.blanked === true) &&
+              (e.doom || 0) <= 1)) &&
           (!e.engagedWith || s.partyOrder.includes(e.engagedWith)) &&
           (!e.owner || s.partyOrder.includes(e.owner)),
       )
@@ -384,13 +668,64 @@ export function validSave(x: unknown): x is GameState {
       return false;
     if (
       !Array.isArray(s.locations) ||
-      s.locations.length !== 6 ||
-      new Set(s.locations.map((l) => l.code)).size !== 6 ||
+      // Chapter-only board state also selects rule and resolution handlers.
+      // Keep campaign records across chapters, never an old board.
+      (s.museum !== undefined && s.scenarioId !== "02118") ||
+      (s.altar !== undefined && s.scenarioId !== "02195") ||
+      (s.unseen !== undefined && s.scenarioId !== "02236") ||
+      (s.king !== undefined && s.scenarioId !== "03061") ||
+      (s.echoes !== undefined && s.scenarioId !== "03120") ||
+      (s.dim !== undefined && s.scenarioId !== "03316") ||
+      (s.rise !== undefined && s.scenarioId !== "03274") ||
+      (s.oath !== undefined && s.scenarioId !== "03159") ||
+      (s.catacombs !== undefined && !atPallid(s)) ||
+      (scenario.validBoard
+        ? !scenario.validBoard(s)
+        : s.locations.length !== locationCount) ||
+      new Set(s.locations.map((l) => l.code)).size !== s.locations.length ||
       !s.locations.every(
         (l) =>
+          scenario.locations.includes(
+            atSpace(s)
+              ? dimensionPrinting(l.code)
+              : atPallid(s)
+                ? catacombPrinting(l.code)
+                : l.code,
+          ) &&
+          (l.pit === undefined ||
+            (atPallid(s) && l.active && l.pit === true)) &&
+          (l.horror === undefined ||
+            (s.scenarioId === "03043" && integer(l.horror, 1, 2))) &&
+          (l.abbeyShroud === undefined ||
+            (s.scenarioId === "03274" &&
+              l.code === "03291" &&
+              [0, 2].includes(l.abbeyShroud))) &&
+          (l.ooze === undefined || integer(l.ooze, 1, 2)) &&
+          (l.torments === undefined || integer(l.torments, 1, 2)) &&
+          (l.spires === undefined || integer(l.spires, 1, 2)) &&
+          (l.doom === undefined ||
+            atSpace(s) ||
+            (l.revealed &&
+              integer(l.doom, 1) &&
+              ((s.scenarioId === "02195" && l.code === "02205") ||
+                (s.scenarioId === "03061" && l.code === "03075"))) ||
+            (!!l.spires && integer(l.doom)) ||
+            (s.scenarioId === "02274" &&
+              l.code === "02287" &&
+              Number.isSafeInteger(l.doom) &&
+              l.doom >= 0)) &&
           card(l.code)?.type_code === "location" &&
           integer(l.clues) &&
           integer(l.reduction) &&
+          (l.arcaneInsight === undefined || integer(l.arcaneInsight)) &&
+          (l.rossDiscount === undefined || integer(l.rossDiscount)) &&
+          (l.arcaneLock === undefined || typeof l.arcaneLock === "boolean") &&
+          (l.fog === undefined || typeof l.fog === "boolean") &&
+          (l.lockedDoor === undefined || typeof l.lockedDoor === "boolean") &&
+          (l.sordid === undefined || integer(l.sordid, 1, 2)) &&
+          (l.barriers === undefined || integer(l.barriers, 1, 2)) &&
+          (l.flashFloods === undefined ||
+            (integer(l.flashFloods) && l.flashFloods <= 2)) &&
           typeof l.active === "boolean" &&
           typeof l.revealed === "boolean" &&
           typeof l.fire === "boolean" &&
@@ -437,9 +772,96 @@ export function validSave(x: unknown): x is GameState {
       return false;
     if (
       !record(s.campaign) ||
+      (s.campaign.dunwich !== undefined &&
+        (!record(s.campaign.dunwich) ||
+          scenario.campaign !== "The Dunwich Legacy" ||
+          !Object.values(s.campaign.dunwich).every(
+            (v) =>
+              typeof v === "string" ||
+              typeof v === "boolean" ||
+              (typeof v === "number" && Number.isSafeInteger(v)) ||
+              (Array.isArray(v) && v.every((c) => typeof c === "string")),
+          ))) ||
+      (s.campaign.carcosa !== undefined &&
+        (!record(s.campaign.carcosa) ||
+          scenario.campaign !== "The Path to Carcosa" ||
+          !["conviction", "doubt", "stranger"].every((k) =>
+            integer(s.campaign.carcosa?.[k], 0, 9999),
+          ) ||
+          !Object.values(s.campaign.carcosa).every(
+            (v) =>
+              typeof v === "boolean" ||
+              typeof v === "string" ||
+              (typeof v === "number" && Number.isSafeInteger(v)) ||
+              (Array.isArray(v) && v.every((c) => typeof c === "string")),
+          ))) ||
+      (scenario.campaign === "The Path to Carcosa" && !s.campaign.carcosa) ||
+      (s.campaign.storyCards !== undefined &&
+        (!record(s.campaign.storyCards) ||
+          !["The Dunwich Legacy", "The Path to Carcosa"].includes(
+            scenario.campaign,
+          ) ||
+          !Object.entries(s.campaign.storyCards).every(
+            ([id, codes]) =>
+              s.partyOrder.includes(id) &&
+              Array.isArray(codes) &&
+              new Set(codes).size === codes.length &&
+              codes.every(
+                (c) =>
+                  typeof c === "string" &&
+                  c.startsWith(scenario.code.slice(0, 2)) &&
+                  !!card(c)?.encounter_code &&
+                  (card(c).type_code === "asset" ||
+                    card(c).subtype_code === "weakness") &&
+                  nativeCardCodes.has(c),
+              ),
+          ))) ||
       !(s.campaign.result === null || typeof s.campaign.result === "string") ||
       (s.campaign.armitageBearer !== undefined &&
         !s.partyOrder.includes(s.campaign.armitageBearer)) ||
+      (s.campaign.litaBearer !== undefined &&
+        !s.partyOrder.includes(s.campaign.litaBearer)) ||
+      (s.campaign.marked !== undefined &&
+        (!Array.isArray(s.campaign.marked) ||
+          !s.campaign.marked.every((c) => s.partyOrder.includes(c)) ||
+          new Set(s.campaign.marked).size !== s.campaign.marked.length)) ||
+      (s.campaign.killed !== undefined &&
+        (!Array.isArray(s.campaign.killed) ||
+          !s.campaign.killed.every(
+            (c) =>
+              typeof c === "string" &&
+              !!STARTER_DECKS[c] &&
+              (s.partyOrder.includes(c) ||
+                s.campaign.notes?.some(
+                  (n) => n === card(c).name + " was killed by Charon’s Obol.",
+                ) ||
+                ["The Dunwich Legacy", "The Path to Carcosa"].includes(
+                  scenario.campaign,
+                )),
+          ) ||
+          new Set(s.campaign.killed).size !== s.campaign.killed.length)) ||
+      ![
+        s.campaign.campusSaved,
+        s.campaign.pursuerDefeated,
+        s.campaign.servantDefeated,
+        s.campaign.stirredUpTrouble,
+        s.campaign.houseBurned,
+        s.campaign.ghoulPriestAlive,
+        s.campaign.pastMidnight,
+      ].every((flag) => flag === undefined || typeof flag === "boolean") ||
+      ![s.campaign.cultistsCaught, s.campaign.cultistsEscaped].every(
+        (list) =>
+          list === undefined ||
+          (Array.isArray(list) &&
+            list.every((code) => MASKS_UNIQUE.includes(code)) &&
+            new Set(list).size === list.length),
+      ) ||
+      s.campaign.cultistsCaught?.some((code) =>
+        s.campaign.cultistsEscaped?.includes(code),
+      ) ||
+      (s.campaign.leads !== undefined &&
+        (!Array.isArray(s.campaign.leads) ||
+          !s.campaign.leads.every((c) => SUSPECTS.includes(c)))) ||
       !Array.isArray(s.campaign.notes) ||
       !s.campaign.notes.every((n) => typeof n === "string") ||
       ![
@@ -449,6 +871,19 @@ export function validSave(x: unknown): x is GameState {
       ].every((n) => integer(n))
     )
       return false;
+    // Set-aside rewards are physical cards. A singleton like the stranger
+    // can only have one bearer, while each lost train passenger may receive
+    // a separate copy of Across Space and Time.
+    if (s.campaign.storyCards) {
+      const assigned = Object.values(s.campaign.storyCards).flat();
+      if (
+        assigned.some(
+          (c) =>
+            assigned.filter((code) => code === c).length > card(c).quantity,
+        )
+      )
+        return false;
+    }
     if (
       s.decision !== null &&
       (!record(s.decision) ||
@@ -500,6 +935,10 @@ export function validSave(x: unknown): x is GameState {
         ...p.deck,
         ...p.discard,
         ...p.assets,
+        ...(p.exiled || []),
+        ...(p.removed || []),
+        ...(p.beneath || []),
+        ...(p.planned || []),
       ]),
       ...s.enemies,
       ...(s.limbo || []),
@@ -512,6 +951,17 @@ export function validSave(x: unknown): x is GameState {
     return false;
   }
 }
+/** A separate save owns every checkpoint that can replace the active game.
+ * Piece IDs and the game seed stay unchanged. */
+export function copyInvestigation(game: GameState): GameState {
+  const copy = structuredClone(game);
+  copy.id = crypto.randomUUID();
+  if (copy.rewind) copy.rewind.before.id = copy.id;
+  for (const entry of Object.values(copy.upgrades ?? {}))
+    entry.lastGame = copy.id;
+  return copy;
+}
+
 export function decodeSave(value: unknown): GameState | null {
   try {
     const x = structuredClone(value);
@@ -700,6 +1150,7 @@ function writeIndex(index: { active: string | null; slots: SaveSummary[] }) {
 }
 export function summarize(s: GameState): SaveSummary {
   return {
+    scenarioId: s.scenarioId,
     ...(s.dailyDate && { dailyDate: s.dailyDate }),
     id: s.id,
     updatedAt: new Date().toISOString(),
@@ -865,6 +1316,7 @@ export function recordResult(s: GameState) {
   const entries = readRecord();
   if (entries.some((v) => v.id === s.id)) return;
   entries.push({
+    scenarioId: s.scenarioId,
     ...(s.dailyDate && { dailyDate: s.dailyDate }),
     id: s.id,
     finishedAt: new Date().toISOString(),
@@ -913,6 +1365,21 @@ export function readCampaignDecks(): StoredCampaignDecks {
         out[code] = {
           deck: entry.deck,
           xp: entry.xp,
+          ...(entry.deck.includes("02110") && Number.isInteger(entry.swapsUsed)
+            ? { swapsUsed: Math.min(4, Math.max(0, entry.swapsUsed!)) }
+            : {}),
+          ...(Array.isArray(entry.exiled)
+            ? {
+                exiled: entry.exiled
+                  .filter((c) => EXILE_CODES.includes(c))
+                  .slice(0, EXILE_CODES.length * 2),
+                dejaVu: Array.isArray(entry.dejaVu)
+                  ? entry.dejaVu
+                      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 3)
+                      .slice(0, entry.deck.filter((c) => c === "60531").length)
+                  : [],
+              }
+            : {}),
           lastGame:
             typeof entry.lastGame === "string" ? entry.lastGame : undefined,
           notes: Array.isArray(entry.notes)

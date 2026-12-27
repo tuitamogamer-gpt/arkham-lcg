@@ -12,10 +12,24 @@ import {
 import {
   card,
   CARD_ART,
+  CORE_INVESTIGATORS,
+  ORIGINAL_INVESTIGATORS,
+  DUNWICH_INVESTIGATORS,
   PLAYABLE_INVESTIGATORS,
   STARTER_DECKS,
 } from "../game/data";
-import { exportSave } from "../game/storage";
+import { exportSave, readRecord } from "../game/storage";
+import {
+  COLLECTOR,
+  collectorDecks,
+  collectorUnlocked,
+  type CollectorPicks,
+} from "../game/collector";
+import { CARCOSA_INVESTIGATORS } from "../game/carcosaDecks";
+import { DeckSwaps } from "./DeckSwaps";
+import { CollectorSetup } from "./CollectorSetup";
+import { randomWeaknessDecks } from "../game/progression";
+import { scenarioFor, chapterNumeral } from "../game/scenario";
 import type { Difficulty, GameState } from "../game/types";
 import type { Tempo } from "../game/presentation";
 import { Button, Modal, SkillStats } from "./Common";
@@ -23,11 +37,25 @@ import { ClassTeamPicker } from "./ClassTeamPicker";
 import { ChaosBagPreview } from "./ChaosBagPreview";
 import { InvestigatorLibrary } from "./InvestigatorLibrary";
 
-function PartyDecks({ investigators }: { investigators: string[] }) {
+function PartyDecks({
+  investigators,
+  picks,
+  custom,
+}: {
+  investigators: string[];
+  picks: CollectorPicks;
+  custom: Record<string, string[]>;
+}) {
   const sources = investigators.map((code) =>
     card(code).pack_code === "core_2026"
       ? "Included in the 2026 core set"
-      : "Investigator deck · sold separately",
+      : card(code).pack_code === "ptc"
+        ? "Carcosa · browser starter list"
+        : card(code).pack_code === "dwl"
+          ? "Dunwich · browser starter list"
+          : card(code).pack_code === "core"
+            ? "Original Core · browser starter list"
+            : "Investigator deck · sold separately",
   );
   const sharedSource = sources.every((source) => source === sources[0]);
   return (
@@ -44,7 +72,10 @@ function PartyDecks({ investigators }: { investigators: string[] }) {
       </summary>
       {investigators.map((code, index) => {
         const investigator = card(code);
-        const deck = STARTER_DECKS[code].map(card);
+        const extra = picks[code] ? [...picks[code], COLLECTOR] : [];
+        const deck = [...(custom[code] || STARTER_DECKS[code]), ...extra].map(
+          card,
+        );
         const count = (type: string) =>
           deck.filter((c) =>
             c.subtype_code ? type === "weakness" : c.type_code === type,
@@ -52,7 +83,9 @@ function PartyDecks({ investigators }: { investigators: string[] }) {
         return (
           <div key={code}>
             <strong>{investigator.name}</strong>
-            <span>{deck.length} cards</span>
+            <span>
+              {deck.length} cards{extra.length ? " · Collector" : ""}
+            </span>
             <p>
               {count("asset")} assets · {count("event")} events ·{" "}
               {count("skill")} skills · {count("weakness")} weaknesses
@@ -66,6 +99,7 @@ function PartyDecks({ investigators }: { investigators: string[] }) {
 }
 
 export function CaseSetup({
+  scenarioId,
   game,
   selectedInvestigators,
   setSelectedInvestigators,
@@ -78,6 +112,7 @@ export function CaseSetup({
   start,
   onClose,
 }: {
+  scenarioId?: string;
   game: GameState | null;
   selectedInvestigators: string[];
   setSelectedInvestigators: Dispatch<SetStateAction<string[]>>;
@@ -87,7 +122,7 @@ export function CaseSetup({
   setTempo: (t: Tempo) => void;
   saveFailed: boolean;
   inspect: (code: string) => void;
-  start: () => void;
+  start: (decks?: Record<string, string[]>) => void;
   onClose: () => void;
 }) {
   const partyPanel = useRef<HTMLDivElement>(null);
@@ -97,7 +132,25 @@ export function CaseSetup({
     panel?.scrollIntoView({ block: "start", behavior: "instant" });
   };
   const [showBag, setShowBag] = useState(false);
+  const [randomWeakness, setRandomWeakness] = useState(false);
+  const [reward] = useState(() => collectorUnlocked(readRecord()));
+  const [picks, setPicks] = useState<CollectorPicks>({});
+  const [modified, setModified] = useState<Record<string, string[]>>({});
+  const custom = Object.fromEntries(
+    selectedInvestigators
+      .filter((id) => modified[id] && !picks[id])
+      .map((id) => [id, modified[id]]),
+  );
+  function setupDecks() {
+    const base = randomWeakness
+      ? randomWeaknessDecks(selectedInvestigators, Math.random, custom)
+      : custom;
+    return collectorDecks(selectedInvestigators, picks, base);
+  }
   const beginner = () => {
+    setRandomWeakness(false);
+    setPicks({});
+    setModified({});
     setSelectedInvestigators(["12004"]);
     setDifficulty("easy");
     setTempo("smart");
@@ -117,9 +170,10 @@ export function CaseSetup({
       <div className="setup-modal">
         <header className="briefing-header">
           <div className="case-caption">
-            Brethren of Ash <i /> Chapter I
+            {scenarioFor({ scenarioId }).campaign} <i /> Chapter{" "}
+            {chapterNumeral({ scenarioId })}
           </div>
-          <h2>Spreading Flames</h2>
+          <h2>{scenarioFor({ scenarioId }).name}</h2>
         </header>
         <div className="briefing-body">
           <div className="setup-content" tabIndex={-1} ref={partyPanel}>
@@ -189,7 +243,19 @@ export function CaseSetup({
                       aria-label={`Read ${c.name} investigator card`}
                     >
                       <span className="member-photo">
-                        <img alt="" src={CARD_ART[code]} />
+                        {CARD_ART[code] ? (
+                          <img alt="" src={CARD_ART[code]} />
+                        ) : (
+                          <span
+                            className="investigator-initials"
+                            aria-hidden="true"
+                          >
+                            {c.name
+                              .split(" ")
+                              .map((x) => x[0])
+                              .join("")}
+                          </span>
+                        )}
                       </span>
                       <span>
                         <small>
@@ -245,7 +311,55 @@ export function CaseSetup({
                 </select>
               </label>
             )}
-            <PartyDecks investigators={selectedInvestigators} />
+            <PartyDecks
+              investigators={selectedInvestigators}
+              picks={picks}
+              custom={custom}
+            />
+            {selectedInvestigators.map((id) =>
+              picks[id] ? (
+                <p key={id}>
+                  Collector uses {card(id).name}’s starting list. Turn it off to
+                  edit the level 0 cards.
+                </p>
+              ) : (
+                <DeckSwaps
+                  key={id}
+                  id={id}
+                  inspect={inspect}
+                  deck={custom[id] || STARTER_DECKS[id]}
+                  onList={(next) => setModified((d) => ({ ...d, [id]: next }))}
+                  onSwap={(_out, _add, next) =>
+                    setModified((d) => ({ ...d, [id]: next }))
+                  }
+                />
+              ),
+            )}
+            {reward && (
+              <CollectorSetup
+                investigators={selectedInvestigators}
+                picks={picks}
+                onChange={setPicks}
+                inspect={inspect}
+              />
+            )}
+            {selectedInvestigators.some(
+              (code) =>
+                CORE_INVESTIGATORS.includes(code) ||
+                ORIGINAL_INVESTIGATORS.includes(code) ||
+                DUNWICH_INVESTIGATORS.includes(code) ||
+                CARCOSA_INVESTIGATORS.includes(code),
+            ) && (
+              <label className="core-weakness-option">
+                <input
+                  type="checkbox"
+                  checked={randomWeakness}
+                  onChange={(event) => setRandomWeakness(event.target.checked)}
+                />
+                Random basic weakness for each Core, Dunwich or Carcosa
+                investigator
+              </label>
+            )}
             <div className="difficulty-label" id="difficulty-label">
               Difficulty
             </div>
@@ -337,14 +451,17 @@ export function CaseSetup({
             investigator{selectedInvestigators.length === 1 ? "" : "s"} ·{" "}
             {difficulty} · {tempo} <span> · Local autosave</span>
           </span>
-          <Button onClick={start} arrow>
-            Enter Miskatonic University
+          <Button onClick={() => start(setupDecks())} arrow>
+            {scenarioFor({ scenarioId }).code === "12105"
+              ? "Enter Miskatonic University"
+              : `Begin ${scenarioFor({ scenarioId }).name}`}
           </Button>
         </footer>
       </div>
       {showBag && (
         <Modal title="Chaos bag preview" wide onClose={() => setShowBag(false)}>
           <ChaosBagPreview
+            scenarioId={scenarioId}
             difficulty={difficulty}
             investigators={selectedInvestigators}
           />

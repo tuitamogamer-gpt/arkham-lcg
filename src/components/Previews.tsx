@@ -55,7 +55,7 @@ function previewFor(el: HTMLElement, game: GameState | null): Preview | null {
       ? native[`${code}b`]
       : CARD_ART[code];
   return {
-    title: title || (reverse && !unexplored ? c.back_name || c.name : c.name),
+    title: title || (reverse ? c.back_name || c.name : c.name),
     label: unexplored
       ? "Unexplored location"
       : `${c.type_code} · ${reverse ? "reverse side" : c.faction_code}`,

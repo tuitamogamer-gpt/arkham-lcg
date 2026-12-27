@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Eye,
+  DownloadSimple,
 } from "@phosphor-icons/react";
 import { cards as coreCards, plain } from "../game/data";
 import {
@@ -21,6 +22,12 @@ import type { GameState } from "../game/types";
 import { useCatalog } from "./useCatalog";
 
 import { matchesSearch } from "../game/search";
+import {
+  coverageIndex,
+  coverageCSV,
+  coverageCount,
+  statusLabel,
+} from "../game/coverage";
 
 const PAGE_SIZE = 48;
 export function Archive({
@@ -41,15 +48,17 @@ export function Archive({
   const [category, setCategory] = useState("all");
   const [view, setView] = useState<"cards" | "products">("cards");
   const [includeStories, setIncludeStories] = useState(false);
+  const [support, setSupport] = useState("all");
   const [sort, setSort] = useState("name");
   const [page, setPage] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLSpanElement>(null);
   useEffect(
     () => setPage(0),
-    [query, type, faction, productCode, includeStories, sort],
+    [query, type, faction, productCode, includeStories, sort, support],
   );
   const pool = cards.length ? cards : coreCards;
+  const rules = useMemo(() => coverageIndex(pool), [pool]);
   const available = useMemo(() => {
     const known = new Set(availableCards(game).map((c) => c.code));
     return pool.filter(
@@ -94,6 +103,7 @@ export function Archive({
               c.faction_code === faction ||
               c.faction2_code === faction ||
               c.faction3_code === faction) &&
+            (support === "all" || rules.get(c.code)?.status === support) &&
             (!productCards || productCards.has(c.code)) &&
             matchesSearch(text, search),
         )
@@ -111,7 +121,7 @@ export function Archive({
             );
           return byName;
         }),
-    [searchable, type, faction, productCards, search, sort],
+    [searchable, type, faction, productCards, search, sort, support, rules],
   );
   // A scenario pack holds nothing but story cards, so its first view is
   // empty by design. Say so and offer the one switch that fills it, instead
@@ -123,6 +133,7 @@ export function Archive({
     !search &&
     type === "all" &&
     faction === "all" &&
+    support === "all" &&
     !list.length;
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages - 1);
@@ -141,6 +152,7 @@ export function Archive({
         type !== "all" ||
         faction !== "all" ||
         productCode !== "all" ||
+        support !== "all" ||
         sort !== "name" ||
         includeStories
       : !!productQuery || category !== "all";
@@ -156,6 +168,7 @@ export function Archive({
     setFaction("all");
     setProductCode("all");
     setSort("name");
+    setSupport("all");
     setIncludeStories(false);
   }
   function changePage(next: number) {
@@ -310,6 +323,18 @@ export function Archive({
               ))}
             </select>
             <select
+              aria-label="Filter by browser rules"
+              value={support}
+              onChange={(e) => setSupport(e.target.value)}
+            >
+              <option value="all">All rule types</option>
+              {Object.entries(statusLabel).map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select
               aria-label="Sort cards"
               value={sort}
               onChange={(e) => setSort(e.target.value)}
@@ -376,6 +401,41 @@ export function Archive({
                 : "Unseen story cards stay sealed"}
             </span>
           </div>
+          <div className="coverage-controls">
+            <span>
+              {support === "scripted"
+                ? "These codes are registered for scripted decks or scenarios. Deckbuilding limits still apply."
+                : support === "matching"
+                  ? "These printings have the same rules as the indicated script. Deck imports preview the replacement code."
+                  : support === "manual"
+                    ? "Resolve these cards yourself on the manual table. The random weakness placeholder draws a real weakness."
+                    : "Filter by browser rules to find scripted cards, matching printings or cards for manual play."}
+            </span>
+            <button
+              type="button"
+              disabled={!list.length || loading}
+              onClick={() => {
+                const link = document.createElement("a");
+                const url = URL.createObjectURL(
+                  new Blob([coverageCSV(list, rules)], {
+                    type: "text/csv;charset=utf-8",
+                  }),
+                );
+                link.href = url;
+                link.download =
+                  "arkham-" +
+                  (product?.code || "collection") +
+                  "-" +
+                  support +
+                  ".csv";
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+              }}
+            >
+              <DownloadSimple size={16} aria-hidden="true" />
+              Export results · CSV
+            </button>
+          </div>
           {product && (
             <div className="collection-product-context">
               <span>
@@ -412,6 +472,14 @@ export function Archive({
                   <span>{productForCard(c)?.name || c.pack_code}</span>
                   <small>
                     {c.xp ? `${c.xp} XP · ` : ""}#{c.code}
+                  </small>
+                  <small
+                    className="coverage-status"
+                    data-rules={rules.get(c.code)?.status}
+                  >
+                    {statusLabel[rules.get(c.code)!.status]}
+                    {rules.get(c.code)?.status === "matching" &&
+                      " · #" + rules.get(c.code)?.script}
                   </small>
                 </div>
               ))}
@@ -484,6 +552,12 @@ export function Archive({
                     <dt>Card definitions</dt>
                     <dd>{p.cardCodes.length}</dd>
                   </div>
+                  {cards.length > 0 && (
+                    <div>
+                      <dt>Scripted codes</dt>
+                      <dd>{coverageCount(rules, p.cardCodes).scripted}</dd>
+                    </div>
+                  )}
                   {p.investigatorCodes.length > 0 && (
                     <div>
                       <dt>Investigator versions</dt>

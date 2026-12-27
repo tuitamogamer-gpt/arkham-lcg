@@ -616,6 +616,36 @@
 .night-dossier.survivor {
   --class-ink: #8a3730;
 }
+.night-dossier.neutral {
+  --class-ink: #666863;
+}
+.portrait-monogram {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 50% 36%, transparent, #061017d9 95%),
+    repeating-linear-gradient(135deg, #ffe6b508 0 1px, transparent 1px 5px),
+    var(--class-ink, #546067);
+}
+.portrait-monogram > span {
+  display: grid;
+  place-items: center;
+  width: 42%;
+  aspect-ratio: 1;
+  translate: 0 -32%;
+  border: 1px solid #edd19b9c;
+  outline: 1px solid #edd19b52;
+  outline-offset: 4px;
+  border-radius: 50%;
+  background: #09111945;
+  box-shadow: inset 0 0 16px #06101760;
+  color: #f9e4b8;
+  font: 500 16cqi/1 var(--font-reading);
+  text-shadow: 0 2px 4px #09111999;
+}
 .portrait-rail .night-dossier img,
 .daily-photo img {
   position: absolute;

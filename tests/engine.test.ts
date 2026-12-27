@@ -74,18 +74,21 @@ test("196 complete 2026 definitions, the scripted investigator decks, and exact 
   assert.equal(cards.filter((c) => c.pack_code === "mar").length, 33);
   // Miguel de la Cruz's pack: 19 starter cards and 13 scripted upgrade cards.
   assert.equal(cards.filter((c) => c.pack_code === "mig").length, 32);
-  assert.equal(cards.filter((c) => c.pack_code === "nat").length, 19);
-  assert.equal(cards.filter((c) => c.pack_code === "har").length, 19);
-  assert.equal(cards.filter((c) => c.pack_code === "win").length, 19);
-  assert.equal(cards.filter((c) => c.pack_code === "jac").length, 19);
-  assert.equal(cards.filter((c) => c.pack_code === "ste").length, 19);
-  assert.equal(cards.length, 454);
+  assert.equal(cards.filter((c) => c.pack_code === "nat").length, 32);
+  assert.equal(cards.filter((c) => c.pack_code === "har").length, 33);
+  assert.equal(cards.filter((c) => c.pack_code === "win").length, 32);
+  assert.equal(cards.filter((c) => c.pack_code === "jac").length, 32);
+  assert.equal(cards.filter((c) => c.pack_code === "ste").length, 31);
+  assert.equal(cards.filter(c=>c.pack_code==="core").length,184);
+  assert.equal(cards.filter(c=>c.code.startsWith("02")).length,333);
+  assert.equal(cards.filter(c=>c.code.startsWith("03")).length,383);
+  assert.equal(cards.length, 1422);
   assert.ok(cards.every((c) => c.name && c.type_code));
   assert.equal(JOE_DECK.length, 33);
   assert.equal(JOE_DECK.filter((c) => card(c).subtype_code).length, 2);
   assert.equal(card(C(20)).name, "Machete");
   assert.match(card(C(20)).text!, /exhaust Machete/);
-  assert.equal(cards.filter((c) => c.type_code === "investigator").length, 15);
+  assert.equal(cards.filter((c) => c.type_code === "investigator").length, 31);
 });
 test("deterministic setup, correct opening economy, no opening weaknesses, first mythos skipped", () => {
   const a = createGame("standard", 51),

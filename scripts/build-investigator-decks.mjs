@@ -24,7 +24,7 @@ export const SCRIPTED_DECK_INVESTIGATORS = [
 ];
 
 /** Investigators whose pack's upgrade cards are scripted too. */
-export const SCRIPTED_UPGRADES = ["60151", "60251", "60351", "60451", "60551"];
+export const SCRIPTED_UPGRADES = [...SCRIPTED_DECK_INVESTIGATORS];
 
 export function investigatorDeckCards(
   manifest,

@@ -829,6 +829,10 @@ export function validateDeck(
   let collector = included
     .filter(({ card }) => card.name === "Collector")
     .reduce((n, x) => n + x.quantity, 0);
+  // Reserve Collector for an otherwise illegal higher-level card first.
+  // An eligible level-zero card can use a leftover Collector slot instead
+  // of an investigator's limited off-class allowance, regardless of list order.
+  const limitedRelics=limits.map(()=>0);
   let barkhamOffClass = 0;
   if (
     investigator.code === "barkham-013" &&
@@ -898,7 +902,7 @@ export function validateDeck(
       if (
         !playerTypes.has(card.type_code) ||
         card.xp === undefined ||
-        card.encounter_code
+        (card.encounter_code && !keyword(card, "Reward"))
       )
         error(
           "card-type",
@@ -921,10 +925,14 @@ export function validateDeck(
           card.code,
         );
       let legal = unlimited.some((r) => matchesRule(card, r, options));
+      const eligibleCollector=!legal && (card.xp || 0)<=3 && card.type_code==="asset" &&
+        factions(card).some(f=>classes.includes(f)) && traits(card).some(t=>t==="relic"||t==="charm");
       limits.forEach((r, index) => {
         if (matchesRule(card, r, options)) {
-          if (!legal || !otherLimit)
+          if (!legal || !otherLimit) {
             limitCounts[index] += quantity - retainedQuantity;
+            if(eligibleCollector && otherLimit) limitedRelics[index]+=quantity-retainedQuantity;
+          }
           legal = true;
         }
       });
@@ -954,6 +962,7 @@ export function validateDeck(
         collector > 0 &&
         (card.xp || 0) <= 3 &&
         card.type_code === "asset" &&
+        factions(card).some((f) => classes.includes(f)) &&
         traits(card).some((t) => ["relic", "charm"].includes(t))
       ) {
         collector -= quantity;
@@ -1056,6 +1065,8 @@ export function validateDeck(
         count.cardCode,
       );
   limits.forEach((rule, index) => {
+    const use=Math.min(Math.max(0,collector),limitedRelics[index],Math.max(0,limitCounts[index]-rule.limit!));
+    collector-=use;limitCounts[index]-=use;
     if (limitCounts[index] > rule.limit!)
       error(
         "option-limit",

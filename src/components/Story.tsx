@@ -1,24 +1,29 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight, Check, MapPin, Key } from "@phosphor-icons/react";
 import {
-  INTRODUCTION,
+  chapterIntroduction,
   PURSUER_RESOLUTION,
   scenarioResolution,
 } from "../game/story";
 import type { GameState } from "../game/types";
+import { card } from "../game/data";
+import { scenarioFor, chapterObjective } from "../game/scenario";
 import { Button } from "./Common";
 import { AmbientScene } from "./AmbientScene";
 
 export function Introduction({
+  game,
   page,
   onContinue,
   replay = false,
 }: {
+  game:GameState;
   page: "campaign" | "scenario";
   onContinue: () => void;
   replay?: boolean;
 }) {
-  const passage = INTRODUCTION[page === "campaign" ? 0 : 1];
+  const passage = chapterIntroduction(game,page);
+  const scenario = scenarioFor(game);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const node = heading.current;
@@ -50,8 +55,8 @@ export function Introduction({
           <p className="story-start-note">
             <Key size={21} aria-hidden="true" />
             <span>
-              Prepare your opening hand, then search Your Friend’s Room for
-              clues.
+              {scenario.code==="12105" ? "Prepare your opening hand, then search Your Friend’s Room for clues." :
+                chapterObjective(game)}
             </span>
           </p>
         )}
@@ -74,7 +79,7 @@ export function Introduction({
       <div className="story-folio">
         <MapPin size={17} aria-hidden="true" />
         <span>
-          {page === "campaign" ? "Arkham, 1926" : "Miskatonic University"}
+          {page === "campaign" ? "Arkham, 1926" : scenario.code === "12105" ? "Miskatonic University" : card(scenario.start).name}
         </span>
         <i aria-hidden="true" />
         <span aria-label={page === "campaign" ? "Page 1 of 2" : "Page 2 of 2"}>
@@ -110,14 +115,14 @@ export function ResolutionPassage({ game }: { game: GameState }) {
         {result.reason}
       </p>
       <div className="resolution-consequences">
-        <span>
+        {result.trauma ? <><span>
           Victory experience + {result.bonusXp} bonus XP per investigator,
           before personal penalties.
         </span>
         <span>
           Each investigator suffers 1 {result.trauma} trauma from this outcome.
           Prior trauma is retained.
-        </span>
+        </span></> : <span>Experience and any trauma are recorded for each investigator below.</span>}
       </div>
     </section>
   );

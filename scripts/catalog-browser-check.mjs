@@ -163,8 +163,8 @@ await page
 await page
   .getByLabel("Filter investigators by deck availability")
   .selectOption("playable");
-// The five core investigators and ten with their own released decks.
-assert.equal(await page.locator(".investigator-choice").count(), 15);
+// Fifteen published lists plus five original Core, five Dunwich and six Carcosa lists.
+assert.equal(await page.locator(".investigator-choice").count(), 31);
 await page
   .getByRole("button", { name: "Select Daniela Reyes", exact: true })
   .click();

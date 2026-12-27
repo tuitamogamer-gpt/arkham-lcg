@@ -1,19 +1,40 @@
+import {
+  CARCOSA_INVESTIGATORS,
+  CARCOSA_LISTS,
+  classLegal,
+} from "./carcosaDecks";
 import scans from "../../public/data/art-manifest.json";
 import raw from "../../public/data/core-2026.json";
 import deckCards from "../../public/data/investigator-decks.json";
+import scenarioCards from "../../public/data/scenario-cards.json";
+import dunwichCards from "../../public/data/dunwich.json";
+import carcosaCards from "../../public/data/carcosa.json";
+import originalCore from "../../public/data/original-core.json";
+import revisedUpgrades from "../../public/data/revised-upgrades.json";
 import { reverseCardPrinting } from "../../scripts/card-artwork.mjs";
 import type { Card, Difficulty } from "./types";
-import { SPREADING_FLAMES } from "./scenario";
-// The scripted pool: the 2026 core set, then the separately sold investigator
-// decks that have a script (scripts/build-investigator-decks.mjs).
-export const cards = [...(raw as Card[]), ...(deckCards as Card[])];
+import { CHAPTERS } from "./scenario";
+import { dimensionPrinting } from "./lostBoard";
+import { catacombPrinting } from "./catacombBoard";
+// Only the local scripted extracts belong to this array. The archive is loaded separately.
+export const cards = [
+  ...(raw as Card[]),
+  ...(deckCards as Card[]),
+  ...(scenarioCards as Card[]),
+  ...(originalCore as Card[]),
+  ...(dunwichCards as Card[]),
+  ...(carcosaCards as Card[]),
+  ...(revisedUpgrades as Card[]),
+];
 // Null-prototype maps: a code such as "__proto__" or "constructor" from an
 // imported file must look up nothing, never an Object.prototype member.
 export const cardMap: Record<string, Card> = Object.assign(
   Object.create(null),
   Object.fromEntries(cards.map((c) => [c.code, c])),
 );
-export const card = (code: string) => cardMap[code];
+export const printedCode = (code: string) =>
+  catacombPrinting(dimensionPrinting(code));
+export const card = (code: string) => cardMap[printedCode(code)];
 // Keep the scripted scenario's pool fixed. The collection is loaded on demand
 // and registered only for read-only inspection, never for game setup or saves.
 export function registerCatalogCards(imported: Card[]) {
@@ -168,9 +189,106 @@ export const STELLA_DECK = [
     c,
   ]),
 ];
+// These are local starting lists for the original Core classes. Each uses
+// ten different cards per class plus ten neutral cards, then both signatures
+// and one basic weakness. The catalog's fifteen published lists stay intact.
+export const originalCode = (n: number) => String(n + 1000).padStart(5, "0");
+export const ORIGINAL_INVESTIGATORS = [1, 2, 3, 4, 5].map(originalCode);
+export const ORIGINAL_BASIC_WEAKNESSES = [
+  96, 97, 98, 99, 100, 101, 102, 103,
+].map(originalCode);
+function originalDeck(
+  id: number,
+  first: number,
+  second: number,
+  skills: number[],
+  weakness: number,
+) {
+  return [
+    4 + id * 2,
+    5 + id * 2,
+    weakness,
+    ...[first, second].flatMap((from) =>
+      Array.from({ length: 10 }, (_, i) => from + i),
+    ),
+    ...[86, 87, 88, ...skills].flatMap((c) => [c, c]),
+  ].map(originalCode);
+}
+export const dunwichCode = (n: number) => String(n + 2000).padStart(5, "0");
+export const DUNWICH_INVESTIGATORS = [1, 2, 3, 4, 5].map(dunwichCode);
+export const DUNWICH_WEAKNESSES = [37, 38, 39].map(dunwichCode);
+// Local 30-card lists. Ten primary-class cards, five off-class cards, five
+// cards from the investigator's expansion and five pairs of neutrals.
+function dunwichDeck(
+  id: number,
+  first: number,
+  other: number[],
+  newCards: number[],
+  skills: number[],
+  weakness: number,
+) {
+  return [
+    dunwichCode(4 + 2 * id),
+    dunwichCode(5 + 2 * id),
+    weakness < 96 ? dunwichCode(weakness) : originalCode(weakness),
+    ...Array.from({ length: 10 }, (_, i) => originalCode(first + i)),
+    ...other.map(originalCode),
+    ...newCards.map(dunwichCode),
+    ...[87, 88, 93, ...skills].flatMap((n) => [
+      originalCode(n),
+      originalCode(n),
+    ]),
+  ];
+}
 export const STARTER_DECKS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
+    ...CARCOSA_LISTS,
+    "02001": dunwichDeck(
+      1,
+      16,
+      [30, 33, 37, 39, 59],
+      [16, 16, 17, 17, 18],
+      [89, 91],
+      38,
+    ),
+    "02002": dunwichDeck(
+      2,
+      30,
+      [16, 20, 23, 60, 65],
+      [20, 20, 21, 21, 22],
+      [89, 90],
+      39,
+    ),
+    "02003": dunwichDeck(
+      3,
+      44,
+      [20, 23, 30, 37, 39],
+      [24, 24, 25, 25, 26],
+      [90, 92],
+      37,
+    ),
+    "02004": dunwichDeck(
+      4,
+      58,
+      [20, 30, 39, 72, 80],
+      [28, 28, 29, 29, 30],
+      [89, 90],
+      96,
+    ),
+    "02005": dunwichDeck(
+      5,
+      72,
+      [22, 30, 33, 39, 65],
+      [32, 32, 33, 33, 34],
+      [90, 91],
+      97,
+    ),
+    "01001": originalDeck(1, 16, 30, [91, 93], 96),
+    "01002": originalDeck(2, 30, 58, [90, 93], 97),
+    "01003": originalDeck(3, 44, 16, [92, 93], 101),
+    "01004": originalDeck(4, 58, 72, [89, 93], 98),
+    "01005": originalDeck(5, 72, 44, [92, 93], 100),
     "12004": JOE_DECK,
     "12001": DANIELA_DECK,
     "12007": TRISH_DECK,
@@ -188,35 +306,111 @@ export const STARTER_DECKS: Record<string, string[]> = Object.assign(
     "60501": STELLA_DECK,
   },
 );
-/** Upgrade cards of each released deck that the engine scripts, one entry
- * per physical copy. Experience buys them between games. */
+// Pin the upgrade ranges to the reviewed cards. The snapshot records the
+// number of physical copies, including singletons such as The Black Fan.
+function packUpgrades(first: number, last: number) {
+  return Array.from({ length: last - first + 1 }, (_, i) =>
+    String(first + i),
+  ).flatMap((id) => Array<string>(card(id).quantity).fill(id));
+}
+/** Upgrade cards of each released deck, one entry per physical copy. */
 export const UPGRADE_CARDS: Record<string, string[]> = Object.assign(
   Object.create(null),
   {
-    // Tommy Muldoon's 13 upgrade cards, two copies each.
-    "60151": Array.from({ length: 13 }, (_, i) => String(60170 + i)).flatMap(
-      (c) => [c, c],
-    ),
-    // Carolyn Fern's 13 upgrade cards, two copies each.
-    "60251": Array.from({ length: 13 }, (_, i) => String(60270 + i)).flatMap(
-      (c) => [c, c],
-    ),
-    // André Patel's 13 upgrade cards: one copy of each Exceptional relic
-    // (The Black Fan, The Red Clock), two of the others.
-    "60351": Array.from({ length: 13 }, (_, i) => String(60372 + i)).flatMap(
-      (c) => (["60379", "60384"].includes(c) ? [c] : [c, c]),
-    ),
-    // Marie Lambeau's 14 upgrade cards: one copy of Dread Curse of Azathoth
-    // (Exceptional) and Arcane Experience (Limit 1 per deck), two of the rest.
-    "60451": Array.from({ length: 14 }, (_, i) => String(60470 + i)).flatMap(
-      (c) => (["60474", "60478"].includes(c) ? [c] : [c, c]),
-    ),
-    // Miguel de la Cruz's 13 upgrade cards, two copies each.
-    "60551": Array.from({ length: 13 }, (_, i) => String(60570 + i)).flatMap(
-      (c) => [c, c],
-    ),
+    "60101": packUpgrades(60120, 60132),
+    "60201": packUpgrades(60220, 60233),
+    "60301": packUpgrades(60320, 60332),
+    "60401": packUpgrades(60420, 60432),
+    "60501": packUpgrades(60520, 60531),
+    "60151": packUpgrades(60170, 60182),
+    "60251": packUpgrades(60270, 60282),
+    "60351": packUpgrades(60372, 60384),
+    "60451": packUpgrades(60470, 60483),
+    "60551": packUpgrades(60570, 60582),
   },
 );
+// The five Core starter lists share one card pool. Their printed primary,
+// secondary and neutral level limits determine which upgrades each can buy.
+export const CORE_BASIC_WEAKNESSES = cards
+  .filter(
+    (c) => c.pack_code === "core_2026" && c.subtype_code === "basicweakness",
+  )
+  .map((c) => c.code);
+export const CORE_INVESTIGATORS = investigators
+  .filter((c) => c.pack_code === "core_2026")
+  .map((c) => c.code);
+for (const investigator of [...CORE_INVESTIGATORS, ...ORIGINAL_INVESTIGATORS]) {
+  const options = card(investigator).deck_options as {
+    faction: string[];
+    level: { min: number; max: number };
+  }[];
+  UPGRADE_CARDS[investigator] = cards
+    .filter(
+      (c) =>
+        (c.pack_code === card(investigator).pack_code ||
+          (ORIGINAL_INVESTIGATORS.includes(investigator) &&
+            c.pack_code === "rcore")) &&
+        !c.encounter_code &&
+        c.xp &&
+        c.xp > 0 &&
+        options.some(
+          ({ faction, level }) =>
+            faction.includes(c.faction_code) &&
+            c.xp! >= level.min &&
+            c.xp! <= level.max,
+        ),
+    )
+    .flatMap((c) => Array<string>(c.quantity).fill(c.code));
+}
+// Keep XP purchases separate from the level-zero cards used at setup.
+const dunwichPlayers = cards.filter(
+  (c) => c.code.startsWith("02") && !c.encounter_code,
+);
+export const DUNWICH_XP = dunwichPlayers
+  .filter((c) => (c.xp || 0) > 0)
+  .map((c) => c.code);
+export const DUNWICH_ZERO = dunwichPlayers
+  .filter((c) => c.xp === 0)
+  .map((c) => c.code);
+export const DUNWICH_POOL = [
+  ...cards
+    .filter((c) => c.pack_code === "core" && c.xp === 0 && !c.encounter_code)
+    .map((c) => c.code),
+  ...DUNWICH_ZERO,
+];
+for (const id of DUNWICH_INVESTIGATORS)
+  UPGRADE_CARDS[id] = cards
+    .filter(
+      (c) =>
+        (c.pack_code === "core" ||
+          c.pack_code === "rcore" ||
+          DUNWICH_XP.includes(c.code)) &&
+        !c.encounter_code &&
+        (c.xp || 0) > 0 &&
+        ["neutral", card(id).faction_code].includes(c.faction_code) &&
+        !(id === "02002" && c.traits?.includes("Fortune.")),
+    )
+    .flatMap((c) =>
+      Array<string>(Math.min(c.quantity, c.deck_limit || 2)).fill(c.code),
+    );
+const classicPlayers = cards.filter(
+  (c) =>
+    !c.encounter_code &&
+    !c.subtype_code &&
+    (c.pack_code === "core" ||
+      c.pack_code === "rcore" ||
+      c.code.startsWith("02") ||
+      c.code.startsWith("03")),
+);
+export const CARCOSA_POOL = classicPlayers
+  .filter((c) => c.xp === 0)
+  .map((c) => c.code);
+for (const id of CARCOSA_INVESTIGATORS)
+  UPGRADE_CARDS[id] = classicPlayers
+    .filter((c) => (c.xp || 0) > 0 && classLegal(id, c))
+    .flatMap((c) =>
+      Array<string>(Math.min(c.quantity, c.deck_limit || 2)).fill(c.code),
+    );
 export const PLAYABLE_INVESTIGATORS = [
   "12004",
   "12001",
@@ -233,6 +427,9 @@ export const PLAYABLE_INVESTIGATORS = [
   "60301",
   "60401",
   "60501",
+  ...ORIGINAL_INVESTIGATORS,
+  ...DUNWICH_INVESTIGATORS,
+  ...CARCOSA_INVESTIGATORS,
 ];
 export const BAGS: Record<Difficulty, string[]> = {
   easy: [
@@ -311,8 +508,10 @@ export const BAGS: Record<Difficulty, string[]> = {
     "elder_sign",
   ],
 };
-export const CONNECTIONS: Record<string, string[]> =
-  SPREADING_FLAMES.connections;
+export const CONNECTIONS: Record<string, string[]> = Object.assign(
+  Object.create(null),
+  ...CHAPTERS.map((sc) => sc.connections),
+);
 export const MAP_POS: Record<string, [number, number]> = {
   "12113": [10, 50],
   "12117": [29, 50],
@@ -395,4 +594,9 @@ export const LOCATION_ART: Record<
   "12118": { revealed: "12118b", unrevealed: "12118" },
   "12119": { revealed: "12119b", unrevealed: "12119" },
   "12120": { revealed: "12120b", unrevealed: "12120" },
+  ...Object.fromEntries(
+    (raw as Card[])
+      .filter((c) => c.type_code === "location" && Number(c.code) >= 12145)
+      .map((c) => [c.code, { revealed: c.code, unrevealed: c.code + "b" }]),
+  ),
 };

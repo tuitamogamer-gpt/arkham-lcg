@@ -1,3 +1,4 @@
+import { withoutRemoteArt } from "./browser-offline-art.mjs";
 import { clickAndAcknowledge } from "./browser-pacing.mjs";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -9,6 +10,7 @@ const page = await browser.newPage({
   viewport: { width: 1440, height: 1040 },
   deviceScaleFactor: 1,
 });
+await withoutRemoteArt(page, baseUrl);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
@@ -202,13 +204,14 @@ await clickAndAcknowledge(
   page,
 );
 await clickAndAcknowledge(
-  page.getByRole("button", { name: /Sealed chapter II\b/ }),
+  page.getByRole("button", { name: /Smoke and Mirrors/ }),
   page,
 );
-assert.match(
-  await page.getByRole("dialog").innerText(),
-  /not|planned for a later build/,
+assert.equal(
+  await page.getByRole("dialog").locator(".briefing-header h2").textContent(),
+  "Smoke and Mirrors",
 );
+assert.equal(await page.locator(".setup-modal .choose-solo").count(), 31);
 await clickAndAcknowledge(
   page.getByRole("button", { name: "Close dialog" }),
   page,
@@ -219,6 +222,7 @@ const mobile = await browser.newPage({
   isMobile: true,
   hasTouch: true,
 });
+await withoutRemoteArt(mobile, baseUrl);
 mobile.on("pageerror", (e) => errors.push(e.message));
 await mobile.goto(baseUrl);
 await mobile.evaluate(() => document.fonts.ready);
@@ -275,7 +279,7 @@ await writeFile(
         "card inspection",
         "filters",
         "save export",
-        "future chapter disclosure",
+        "second chapter opens with the full party selector",
         "mobile viewport",
       ],
     },

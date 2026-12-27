@@ -1,8 +1,10 @@
 import { BAGS, card, chaosSymbolRule, plain } from "../game/data";
+import { scenarioFor } from "../game/scenario";
 import type { Difficulty } from "../game/types";
 import { Token } from "./Common";
 
 const SYMBOLS = [
+  { token: "cultist", name: "Cultist" },
   { token: "skull", name: "Skull" },
   { token: "tablet", name: "Tablet" },
   { token: "elder_thing", name: "Elder Thing" },
@@ -10,15 +12,23 @@ const SYMBOLS = [
 ] as const;
 
 export function ChaosBagPreview({
+  scenarioId = "12105",
   difficulty,
   investigators,
 }: {
+  scenarioId?: string;
   difficulty: Difficulty;
   investigators: string[];
 }) {
-  const bag = BAGS[difficulty];
+  const reference = card(scenarioFor({ scenarioId }).reference);
+  // Fresh starts use the symbols on the reference front. Difficulty changes
+  // the numbers and which side explains the symbols, not which ones appear.
+  const bag = [...BAGS[difficulty], "cultist"].filter(
+    (token) =>
+      !["tablet", "cultist", "elder_thing", "skull"].includes(token) ||
+      reference.text?.includes(`[${token}]`),
+  );
   const hard = difficulty === "hard" || difficulty === "expert";
-  const reference = card("12105");
   const rules = (hard ? reference.back_text : reference.text) || "";
   const numbers = bag.filter((token) => /^[+-]?\d+$/.test(token));
   const count = (token: string) =>
@@ -85,38 +95,40 @@ export function ChaosBagPreview({
         <div className="chaos-bag-section-heading">
           <h4>What the symbols mean</h4>
           <span>
-            Spreading Flames · {hard ? "Hard / Expert" : "Easy / Standard"}
+            {reference.name} · {hard ? "Hard / Expert" : "Easy / Standard"}
           </span>
         </div>
         <ul className="chaos-symbol-list">
-          {SYMBOLS.map(({ token, name }) => (
-            <li
-              key={token}
-              className={`chaos-symbol-entry chaos-symbol-${token}`}
-            >
-              <div
-                className="chaos-symbol-face"
-                role="img"
-                aria-label={`${name}: ${count(token)} tokens`}
+          {SYMBOLS.filter(({ token }) => bag.includes(token)).map(
+            ({ token, name }) => (
+              <li
+                key={token}
+                className={`chaos-symbol-entry chaos-symbol-${token}`}
               >
-                <Token token={token} size={48} />
-                <span>×{count(token)}</span>
-              </div>
-              <div className="chaos-symbol-copy">
-                <h5>{name}</h5>
-                <p>
-                  {token === "auto_fail"
-                    ? "Automatically fail this skill test, regardless of your skill value."
-                    : symbolRule(token)}
-                </p>
-                {token === "skull" && (
-                  <span className="chaos-symbol-hint">
-                    At the start of this scenario: {hard ? "−2" : "−1"}.
-                  </span>
-                )}
-              </div>
-            </li>
-          ))}
+                <div
+                  className="chaos-symbol-face"
+                  role="img"
+                  aria-label={`${name}: ${count(token)} tokens`}
+                >
+                  <Token token={token} size={48} />
+                  <span>×{count(token)}</span>
+                </div>
+                <div className="chaos-symbol-copy">
+                  <h5>{name}</h5>
+                  <p>
+                    {token === "auto_fail"
+                      ? "Automatically fail this skill test, regardless of your skill value."
+                      : symbolRule(token)}
+                  </p>
+                  {token === "skull" && scenarioId === "12105" && (
+                    <span className="chaos-symbol-hint">
+                      At the start of this scenario: {hard ? "−2" : "−1"}.
+                    </span>
+                  )}
+                </div>
+              </li>
+            ),
+          )}
           <li className="chaos-symbol-entry chaos-symbol-elder_sign">
             <div
               className="chaos-symbol-face"

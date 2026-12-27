@@ -16,6 +16,7 @@ import {
   UsersThree,
 } from "@phosphor-icons/react";
 import { card, CARD_ART, PLAYABLE_INVESTIGATORS, thumbArt } from "../game/data";
+import { chapterNumeral, scenarioFor, SPREADING_FLAMES } from "../game/scenario";
 import type { GameState } from "../game/types";
 import { AmbientScene } from "./AmbientScene";
 
@@ -34,6 +35,8 @@ export function CampaignCover({
   onDaily: () => void;
   onResume: () => void;
 }) {
+  const chapter = scenarioFor(game ?? {});
+  const originalCover = chapter === SPREADING_FLAMES;
   const label =
     game?.status === "resolution"
       ? "Open campaign record"
@@ -43,13 +46,33 @@ export function CampaignCover({
   return (
     <section className="campaign-cover" aria-labelledby="case-title">
       <AmbientScene scene="midnight" />
-      <div className="cover-copy">
+      <div
+        className="cover-copy"
+        style={originalCover ? undefined : { containerType: "inline-size" }}
+      >
         <div className="case-caption">
           <span />
-          Brethren of Ash <i /> Chapter I
+          {chapter.campaign} <i /> Chapter {chapterNumeral(game ?? {})}
         </div>
-        <h1 id="case-title">
-          Spreading <span>Flames</span>
+        <h1
+          id="case-title"
+          style={
+            originalCover
+              ? undefined
+              : {
+                  fontSize: chapter.name.length > 20 ? "9cqi" : "12cqi",
+                  textWrap: "balance",
+                  overflowWrap: "anywhere",
+                }
+          }
+        >
+          {originalCover ? (
+            <>
+              Spreading <span>Flames</span>
+            </>
+          ) : (
+            chapter.name
+          )}
         </h1>
         <p>
           {context ??
@@ -115,6 +138,38 @@ const classSymbols: Record<string, typeof Fire> = {
   mystic: Sparkle,
   survivor: Fire,
 };
+
+function InvestigatorPortrait({ code, sharp, eager }: {
+  code: string;
+  sharp: boolean;
+  eager: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const art = CARD_ART[code];
+  if (!art || failed) {
+    const parts = card(code).name.replace(/["“”]/g, "").split(/\s+/);
+    const initials = parts[0][0] + (parts.length > 1 ? parts.at(-1)![0] : "");
+    return (
+      <span className="portrait-monogram" aria-hidden="true">
+        <span>{initials}</span>
+      </span>
+    );
+  }
+  const thumb = thumbArt(art);
+  return (
+    <img
+      src={sharp ? art : thumb}
+      onError={(event) => {
+        if (thumb && event.currentTarget.getAttribute("src") !== thumb)
+          event.currentTarget.src = thumb;
+        else setFailed(true);
+      }}
+      alt=""
+      fetchPriority={eager ? "auto" : "low"}
+      decoding="async"
+    />
+  );
+}
 
 export function InvestigatorRail({
   onFiles,
@@ -225,22 +280,7 @@ export function InvestigatorRail({
                 });
               }}
             >
-              <img
-                src={
-                  i < loadedThrough ? CARD_ART[code] : thumbArt(CARD_ART[code])
-                }
-                onError={(event) => {
-                  const thumb = thumbArt(CARD_ART[code]);
-                  if (
-                    thumb &&
-                    event.currentTarget.getAttribute("src") !== thumb
-                  )
-                    event.currentTarget.src = thumb;
-                }}
-                alt=""
-                fetchPriority={i < 5 ? "auto" : "low"}
-                decoding="async"
-              />
+              <InvestigatorPortrait code={code} sharp={i < loadedThrough} eager={i < 5} />
               <span className="portrait-badge">
                 <Icon weight="regular" />
               </span>

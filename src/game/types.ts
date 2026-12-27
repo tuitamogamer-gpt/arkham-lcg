@@ -20,6 +20,7 @@ export interface Card {
   health?: number;
   health_per_investigator?: boolean;
   clues_per_investigator?: boolean;
+  clues_fixed?: boolean;
   sanity?: number;
   skill_willpower?: number;
   skill_intellect?: number;
@@ -61,6 +62,10 @@ export interface Instance {
   code: string;
 }
 export interface Asset extends Instance {
+  /** Ownership survives Flare and A Chance Encounter changing control. */
+  borrowedFrom?: string;
+  /** A Chance Encounter discards its Ally at the end of the round. */
+  temporaryAlly?: boolean;
   exhausted: boolean;
   uses: number;
   damage: number;
@@ -72,6 +77,7 @@ export interface Asset extends Instance {
   mirrored?: boolean;
   /** A chaos token sealed on the card (Premonition). */
   sealed?: string;
+  chosenSkills?: Skill[];
   /**
    * An event that stays in play attached to another card: the id of the asset
    * (Custom Grip, Iron Sights) or enemy (Restrained) it is attached to. It is
@@ -80,6 +86,8 @@ export interface Asset extends Instance {
   attachedTo?: string;
 }
 export interface Enemy extends Instance {
+  /** Resources on Hunting Horror's Shadow-spawned attachment. */
+  shadow?: number;
   location: string;
   damage: number;
   exhausted: boolean;
@@ -87,11 +95,44 @@ export interface Enemy extends Instance {
   engagedWith?: string;
   skipReady?: boolean;
   owner?: string;
-  /** Pay Your Dues: aloof until the end of the round. */
+  /** Printed Aloof, or the temporary effect of Pay Your Dues. */
   aloof?: boolean;
+  /** Granted by Hiding Spot, for as long as this enemy remains there. */
+  hidingSpot?: boolean;
+  /** Mind Wipe suppresses printed enemy text until this phase ends. */
+  blanked?: boolean;
+  /** Altered Beast attachments remain until the enemy leaves play. */
+  alteredBeasts?: number;
+  /** Towering Beasts attached to this physical Brood. */
+  towering?: number;
+  /** Cleared when the agenda advances or this enemy leaves play. */
+  doom?: number;
+  /** Tokens spent on Elokoss while her Faint Embers side is face up. */
+  clues?: number;
 }
 export interface Location {
+  pit?: boolean;
+  abbeyShroud?: number;
+  archiveReduction?: number;
+  /** Turn-limited shroud reduction and location-specific Item discount. */
+  arcaneInsight?: number;
+  rossDiscount?: number;
+  /** Encounter attachments and modifier from the Carcosa sets. */
+  torments?: number;
+  spires?: number;
+  ooze?: number;
+  /** Horror counters on locations during Curtain Call. */
+  horror?: number;
+  /** Doom placed on a Tear Through Space or Endless Bridge. */
+  doom?: number;
+  /** Helpless Passengers in the train car who have yet to be rescued. */
+  passengers?: number;
+  /** Set-aside cards waiting at locations in Extracurricular Activity. */
+  jazz?: boolean;
+  concoction?: boolean;
   code: string;
+  barriers?: number;
+  sordid?: number;
   revealed: boolean;
   active: boolean;
   clues: number;
@@ -99,6 +140,12 @@ export interface Location {
   /** Copies of Fire! attached beyond the first. Act 1 attaches a set-aside
    * copy to Your Friend's Room even when the room is already burning. */
   extraFire?: number;
+  /** Encounter attachments stay out of the discard pile while in play. */
+  arcaneLock?: boolean;
+  /** Night of the Zealot treacheries, limited to one copy per location. */
+  fog?: boolean;
+  lockedDoor?: boolean;
+  flashFloods?: number;
   reduction: number;
   /** Player events attached to this location (Miguel de la Cruz's Traps and
    * Hidden Shelter). Each stays its owner's card. */
@@ -139,7 +186,14 @@ export interface Decision {
   choices: Choice[];
 }
 export interface Test {
+  /** Printed cost of the cards discarded for an elder thing at Miskatonic. */
+  activityPenalty?: number;
   kind: string;
+  /** Pending move and locations of any other Arcane Barriers to resolve. */
+  barrierMove?: { target: string; remaining: string[] };
+  /** Random location choice paused for Cold Spring Glen. */
+  glenChoice?: Effect;
+  unseenTablet?: boolean;
   skill: Skill;
   difficulty: number;
   base: number;
@@ -148,7 +202,10 @@ export interface Test {
   target?: string;
   source?: string;
   committed: string[];
+  minhWild?: string[];
   addedSkill?: Skill;
+  /** The physical event whose success can return it at the end of the turn. */
+  eventId?: string;
   stage: "commit" | "revealed";
   tokens: string[];
   modifier: number;
@@ -159,7 +216,15 @@ export interface Test {
   extraClues?: number;
   /** Contingency has been offered for this reveal. */
   contingencyAsked?: boolean;
+  /** The Clover Club's optional token changes have been offered. */
+  houseHandled?: boolean;
   commitClosed?: boolean;
+  dwSign?: boolean;
+  rexDraw?: boolean;
+  rexRedrawn?: boolean;
+  axeBoosts?: number;
+  /** Blood Pact can put doom on its own card only once per test. */
+  bloodPact?: boolean;
   /** Card-specific variant of a test, such as a weapon's follow-up attack. */
   variant?: string;
   /** Winifred Habbamock's draw was used on this test. */
@@ -167,6 +232,7 @@ export interface Test {
   /** Jacqueline Fine and Dark Prophecy: offered, and the tokens kept. */
   jacAsked?: boolean;
   prophecyAsked?: boolean;
+  statueAsked?: boolean;
   kept?: string[];
   /** Tokens set aside by those effects (out of the bag for this test). */
   drawn?: string[];
@@ -180,13 +246,20 @@ export interface Test {
   defiance?: string;
   /** Stella Clark's elder sign: she chose to fail automatically. */
   autoFail?: boolean;
+  /** Automatic success still permits commitments, with no token draw. */
+  autoSuccess?: boolean;
   stellaSign?: boolean;
   /** Granny Orne: the test fails by this much less (+1) or more (-1). */
   marginShift?: number;
+  /** Retests start with the printed difficulty before Quick Learner. */
+  originalDifficulty?: number;
+  /** Scrape By changes a failure to a success by exactly zero. */
+  scrapedBy?: boolean;
   /** Prescient: the owner and the named kind of token. */
   prescient?: { owner: string; kind: string }[];
   /** Becky was exhausted for this attack: it ignores aloof and retaliate. */
   ignoreRetaliate?: boolean;
+  extraAmmo?: number;
   /** The printed and paid bonus the test started with, for "attempt that
    * skill test again". */
   initial?: number;
@@ -211,10 +284,15 @@ export interface TimingGroup {
   effects: Effect[];
 }
 export interface Investigator {
+  chords?: number[];
   code: string;
   /** The campaign deck this investigator brought, when it is not the
    * starter deck (experience spent on upgrade cards). */
   deckList?: string[];
+  /** Physical cards removed for the rest of this game, by instance. */
+  exiled?: Instance[];
+  /** Removed for this scenario only, with no change to the campaign deck. */
+  removed?: Instance[];
   location: string;
   resources: number;
   clues: number;
@@ -232,6 +310,10 @@ export interface Investigator {
   turnEnded: boolean;
   turnStarted: boolean;
   mulliganDone: boolean;
+  beneath?: Instance[];
+  /** Stick to the Plan events set aside before drawing the opening hand. */
+  planned?: Instance[];
+  role?: string;
   status: "active" | "defeated" | "resigned";
   flags: Record<string, boolean | number>;
   xp: number;
@@ -268,6 +350,86 @@ export interface VisibleEvent {
   };
 }
 export interface GameState {
+  /** A completed chapter owns its purchases. The next chapter inherits only
+   * unspent experience and research for the investigators who continue. */
+  upgrades?: import("./progression").CampaignDecks;
+  carry?: Record<string, { xp: number; notes: string[] }>;
+  catacombs?: {
+    grid: Record<string, [number, number]>;
+    deck: string[];
+    seen: string[];
+    route?: "gate" | "passage";
+  };
+  /** One in-flight Time Warp checkpoint. A checkpoint never has a parent. */
+  rewind?: { before: GameState; actor: string; offered?: boolean };
+  oath?: {
+    monsters: string[];
+    beneath: string[];
+    version: 1 | 2;
+    plans: string[];
+  };
+  rise?: {
+    mode: "vortex" | "flood";
+    a: number;
+    c: number;
+    tide: number;
+    ritual: number;
+    guide?: boolean;
+    key?: boolean;
+  };
+  dim?: {
+    version: 1 | 2 | 3;
+    spent: string[];
+    secret?: string;
+    paid?: boolean;
+    tried?: string[];
+    killing?: string;
+  };
+  echoes?: { passage?: string };
+  king?: {
+    guests: { code: string; at: string; clues: number }[];
+    crowd: number;
+    actClues: number;
+  };
+  /** Suspended resolutions during immediate actions from Quick Thinking. */
+  quick?: {
+    actor: string;
+    turn: string;
+    phase: GameState["phase"];
+    queue: Effect[];
+    depth: number;
+    actions: number;
+    taken: number;
+    started: boolean;
+    ended: boolean;
+    spent: number;
+    used: boolean;
+  }[];
+  altar?: {
+    under: Record<string, string>;
+    potential: string[];
+    sacrificed: string[];
+    kidnapped: number;
+    chamberFrom?: string;
+    unlocked?: boolean;
+  };
+  museum?: {
+    exhibits: string[];
+    broken?: boolean;
+    void?: boolean;
+    shadow?: number;
+    guide?: string;
+  };
+  /** Light of Aforgomon is discarded when its attached card advances. */
+  lights?: { act?: number; agenda?: number };
+  unseen?: { setAside: number; total: number };
+  /** Absent on original Spreading Flames saves. */
+  scenarioId?: string;
+  /** Encounter identities here stay concealed until the act is used. */
+  underLocations?: Record<string, string>;
+  underAct?: string[];
+  /** The Midnight Masks uses a separate, face-down unique Cultist deck. */
+  cultistDeck?: string[];
   dailyDate?: string;
   version: 3;
   id: string;
@@ -298,9 +460,14 @@ export interface GameState {
   // Optional for compatibility with saves made before the July-rules audit.
   limbo?: (Instance & {
     owner: string;
+    /** Distinguish events being played from events committed for icons. */
+    played?: boolean;
     returnToDeck?: boolean;
     /** Committed by an effect (Daredevil); it cannot be taken back. */
     locked?: boolean;
+    /** Copycat is controlled by the committer. The borrowed skill goes
+     * under this investigator's deck when the test finishes. */
+    bottomOf?: string;
   })[];
   peril?: string;
   testInProgress?: boolean;
@@ -318,7 +485,24 @@ export interface GameState {
   // Public discoveries persist even when the bounded event history rolls over.
   discoveries?: { cards: string[]; storyBacks: string[] };
   campaign: {
+    /** Chapter records and story awards carried through The Dunwich Legacy. */
+    dunwich?: Record<string, boolean | number | string | string[]>;
+    carcosa?: Record<string, boolean | number | string | string[]>;
+    storyCards?: Record<string, string[]>;
     armitageBearer?: string;
+    litaBearer?: string;
+    houseBurned?: boolean;
+    ghoulPriestAlive?: boolean;
+    cultistsCaught?: string[];
+    cultistsEscaped?: string[];
+    pastMidnight?: boolean;
+    marked?: string[];
+    campusSaved?: boolean;
+    pursuerDefeated?: boolean;
+    servantDefeated?: boolean;
+    stirredUpTrouble?: boolean;
+    killed?: string[];
+    leads?: string[];
     notes: string[];
     xp: number;
     physicalTrauma: number;
@@ -333,11 +517,17 @@ export type Action =
   | { type: "fast"; id: string }
   | { type: "continue"; eventId: number }
   | { type: "switchInvestigator"; code: string }
-  | { type: "mulligan"; ids: string[] }
+  | {
+      type: "mulligan";
+      ids: string[];
+      planned?: string[];
+      beneath?: string[];
+      role?: string;
+    }
   | { type: "act"; kind: string; target?: string; source?: string }
   | { type: "play"; id: string }
   | { type: "commit"; id: string }
-  | { type: "boost"; id: string }
+  | { type: "boost"; id: string; fromAsset?: boolean }
   | { type: "reveal" }
   | { type: "resolve" }
   | { type: "choose"; id: string }

@@ -1,0 +1,60 @@
+.collector-setup {
+  margin-block: 12px;
+  border-block: 1px solid #83998e55;
+  color: #d7dbd5;
+}
+.collector-setup summary,
+.collector-setup section > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collector-setup summary {
+  padding-block: 10px;
+  color: var(--brass);
+  font-size: 16px;
+  cursor: pointer;
+}
+.collector-setup summary::-webkit-details-marker {
+  display: none;
+}
+.collector-setup summary svg {
+  margin-left: auto;
+}
+.collector-setup[open] summary svg {
+  transform: rotate(180deg);
+}
+.collector-setup p,
+.collector-setup small {
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 0 0 10px;
+}
+.collector-setup section {
+  margin-block: 12px;
+}
+.collector-setup section > div {
+  margin-block: 5px;
+}
+.collector-setup select,
+.collector-setup button {
+  background: #0c1b20;
+  color: #d4dedd;
+  border: 1px solid #83998e55;
+  border-radius: 3px;
+  font-size: 15px;
+  min-height: 34px;
+  padding: 5px;
+}
+.collector-setup select {
+  flex: 1;
+  min-width: 0;
+}
+.collector-setup button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+}
+.collector-setup small {
+  color: #a9c0b8;
+}

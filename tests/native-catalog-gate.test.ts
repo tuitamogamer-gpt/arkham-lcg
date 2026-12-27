@@ -17,7 +17,7 @@ test("registering the catalog cannot make an unscripted native event silently sp
     type: "mulligan",
     ids: [],
   });
-  game.player.hand = [{ id: "catalog-event", code: "01088" }];
+  game.player.hand = [{ id: "catalog-event", code: "04193" }];
   assert.match(canPlay(game, "catalog-event")!, /companion rules engine/);
   const next = reduceGame(game, { type: "play", id: "catalog-event" });
   assert.equal(next.player.resources, game.player.resources);

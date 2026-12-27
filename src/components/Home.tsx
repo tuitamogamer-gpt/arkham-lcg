@@ -9,6 +9,8 @@ import {
 import type { GameState } from "../game/types";
 import { card, CARD_ART, thumbArt } from "../game/data";
 import { party } from "../game/engine";
+import { scenarioFor } from "../game/scenario";
+import { outcomeLabel } from "../game/story";
 import { readRecord } from "../game/storage";
 import { Button } from "./Common";
 import { CampaignCover, InvestigatorRail } from "./CampaignCover";
@@ -82,7 +84,7 @@ function CurrentInvestigation({
                 : "In progress"}
           </span>
         </div>
-        <h2 id="home-session-title">Spreading Flames</h2>
+        <h2 id="home-session-title">{scenarioFor(game).name}</h2>
         <p className="home-session-context">{resumeContext(game)}</p>
         <dl className="home-session-progress">
           <div>
@@ -114,13 +116,13 @@ function CurrentInvestigation({
         <ul className="home-session-party" aria-label="Your investigator party">
           {party(game).map((member) => (
             <li key={member.code}>
-              <img
+              {CARD_ART[member.code] ? <img
                 src={thumbArt(CARD_ART[member.code])}
                 alt=""
                 width={36}
                 height={44}
                 loading="lazy"
-              />
+              /> : <span className="investigator-initials" aria-hidden="true">{card(member.code).name.split(" ").map(x=>x[0]).join("")}</span>}
               <span>
                 <strong>{card(member.code).name}</strong>
                 <small>
@@ -163,7 +165,9 @@ function CurrentInvestigation({
 function Record() {
   const record = readRecord();
   if (!record.length) return null;
-  const won = record.filter((r) => ["saved", "pursuer"].includes(r.result));
+  const scenarios = new Set(record.map(r => scenarioFor(r).code));
+  const campaigns = new Set(record.map(r => scenarioFor(r).campaign));
+  const people = new Set(record.flatMap(r => r.party));
   const best = Math.max(...record.map((r) => r.xp));
   return (
     <section className="night-record" aria-label="Your record">
@@ -178,14 +182,13 @@ function Record() {
       </div>
       <div className="record-stats">
         <span>
-          <b>{won.length}</b> pursuer defeated
+          <b>{campaigns.size}</b> campaigns played
         </span>
         <span>
-          <b>{won.filter((r) => r.result === "saved").length}</b> Miskatonic
-          saved
+          <b>{scenarios.size}</b> different scenarios
         </span>
         <span>
-          <b>{record.length - won.length}</b> lost
+          <b>{people.size}</b> investigators used
         </span>
         <span>
           <b>{best}</b> best experience
@@ -200,14 +203,14 @@ function Record() {
               <strong>{r.party.map((c) => card(c).name).join(" · ")}</strong>
               <span>
                 {r.dailyDate && `Daily case ${r.dailyDate} · `}
-                {r.difficulty} · {r.rounds} rounds ·{" "}
+                {scenarioFor(r).name} · {r.difficulty} · {r.rounds} rounds ·{" "}
                 {r.result === "saved"
                   ? "Miskatonic saved"
                   : r.result === "pursuer"
                     ? "pursuer defeated"
                     : r.result === "overrun"
                       ? "campus overrun"
-                      : r.result}{" "}
+                      : outcomeLabel(r.result)}{" "}
                 · {r.xp} XP · {new Date(r.finishedAt).toLocaleDateString()}
               </span>
             </li>
@@ -277,7 +280,7 @@ export function Home({
             <span className="eyebrow">CAMPAIGN CHAPTERS</span>
             <h2>Brethren of Ash</h2>
           </div>
-          <span>CHAPTER I AVAILABLE</span>
+          <span>ALL THREE CHAPTERS</span>
         </div>
         <div className="night-chapters">
           {[
@@ -288,16 +291,16 @@ export function Home({
               ready: true,
             },
             {
-              name: "Sealed chapter II",
-              place: "Undiscovered",
-              copy: "This chapter is unavailable.",
-              ready: false,
+              name: "Smoke and Mirrors",
+              place: "Arkham",
+              copy: "Track down the suspects across nine districts.",
+              ready: true,
             },
             {
-              name: "Sealed chapter III",
-              place: "Undiscovered",
-              copy: "This chapter is not playable yet.",
-              ready: false,
+              name: "Queen of Ash",
+              place: "Arkham Sewers",
+              copy: "Follow the tunnels and stop the ritual.",
+              ready: true,
             },
           ].map((c, i) => (
             <button
@@ -338,8 +341,7 @@ export function Home({
               <span className="eyebrow">BEYOND THE CORE SET</span>
               <h2 id="home-expansions-title">Expansions &amp; campaigns</h2>
               <p>
-                Explore imported campaigns, scenarios and their cards. Spreading
-                Flames is ready to play in your browser.
+                Start a campaign, try a single scenario or browse the imported cards.
               </p>
             </div>
             <Button secondary onClick={onExpanded} arrow>

@@ -1,0 +1,486 @@
+.ot {
+  --ot-cream: #f4ead4;
+  --ot-sand: #d9b77c;
+  --ot-edge: #56675a;
+  --ot-surface: #192b28;
+  --ot-ink: #0c1b1a;
+  color: var(--ot-cream);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ot-root.page-content {
+  max-width: 1220px;
+  margin-inline: auto;
+}
+.ot h1 {
+  margin: 0.32em 0 0.16em;
+  font-size: clamp(2rem, 4.5vw, 3.35rem);
+  line-height: 1.06;
+}
+.ot h2,
+.ot h3 {
+  margin: 8px 0;
+  line-height: 1.17;
+}
+.ot h3 {
+  font-size: 1.3rem;
+}
+.ot p {
+  margin: 9px 0 14px;
+  color: #c1cec4;
+}
+.ot small,
+.ot-tile > span {
+  font-size: 0.8rem;
+  color: #c3caba;
+}
+.ot svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.ot :where(section, div, nav, aside, label, article, button) {
+  min-width: 0;
+}
+.ot button {
+  cursor: pointer;
+}
+.ot button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.ot :where(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid #eec17b;
+  outline-offset: 2px;
+}
+.ot :where(input:not([type="checkbox"], [type="file"]), select, textarea) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--ot-edge);
+  border-radius: 5px;
+  background: var(--ot-ink);
+  color: var(--ot-cream);
+  font: inherit;
+  padding: 10px;
+}
+.ot input[type="checkbox"] {
+  accent-color: var(--ot-sand);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.ot textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+.ot label {
+  display: grid;
+  gap: 5px;
+  margin-block: 12px 8px;
+  color: #e0d7bf;
+}
+.ot summary {
+  cursor: pointer;
+  color: var(--ot-sand);
+  padding-block: 10px;
+}
+.ot details {
+  margin-block: 10px;
+}
+.ot .ot-warning,
+.ot [role="alert"] {
+  color: #f4c5a5;
+  background: #442422;
+  padding: 12px;
+  border-left: 3px solid #d48161;
+}
+.ot-row,
+.ot-chips,
+.ot-tabs,
+.ot-tokens {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ot-row {
+  justify-content: space-between;
+}
+.ot-toolbar,
+.ot-tools,
+.ot-tokens {
+  justify-content: flex-start;
+  margin-block: 12px;
+}
+.ot-action,
+.ot-person,
+.ot-tabs button,
+.ot-counter button,
+.ot-deck-list button,
+.ot [role="alert"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 8px 12px;
+  min-height: 38px;
+  color: var(--ot-cream);
+  background: #203833;
+  border: 1px solid var(--ot-edge);
+  border-radius: 5px;
+}
+.ot .gold,
+.ot-tabs button[aria-pressed="true"] {
+  background: var(--ot-sand);
+  border-color: var(--ot-sand);
+  color: #2a2113;
+}
+.ot button:not(:disabled):hover {
+  border-color: var(--ot-sand);
+  background: #304b40;
+  color: white;
+}
+.ot-label {
+  color: var(--ot-sand);
+  letter-spacing: 0.125em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.ot-setup,
+.ot-editor,
+.ot-story,
+.ot-layout,
+.ot-filters,
+.ot-tiles,
+.ot-stats,
+.ot-counters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ot-layout {
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.ot-panel,
+.ot-story section,
+.ot-control {
+  background: var(--ot-surface);
+  border: 1px solid var(--ot-edge);
+  border-radius: 8px;
+  padding: 18px;
+}
+.ot-setup .ot-panel {
+  padding: clamp(16px, 2.3vw, 28px);
+}
+.ot-setup .ot-panel h2 {
+  font-size: 1.7rem;
+}
+.ot-chips {
+  margin: 8px 0;
+}
+.ot-chips > *,
+.ot-tokens > * {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ot-cream);
+  padding: 5px 12px;
+  background: #273f38;
+  border: 1px solid #56695d;
+  border-radius: 18px;
+}
+.ot-chips span {
+  background: #4a3922;
+  border-color: #b9995d;
+}
+.ot-sets,
+.ot-search-results,
+.ot-deck-list,
+.ot-log {
+  overflow-y: auto;
+  max-height: 340px;
+  margin-block: 12px;
+  scrollbar-width: thin;
+}
+.ot-sets label,
+.ot-label + .ot-inline,
+.ot label.ot-inline {
+  display: flex;
+  align-items: center;
+}
+.ot-seat-edit {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ot-edge);
+}
+.ot-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.ot-filters label {
+  margin: 0;
+}
+.ot-search-results button,
+.ot-deck-list > div {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: inherit;
+  background: transparent;
+  color: var(--ot-cream);
+  text-align: left;
+  padding: 7px 9px;
+  border: 0;
+  border-bottom: 1px solid #526b5b8c;
+}
+.ot-search-results small {
+  display: block;
+}
+.ot-deck-list button,
+.ot-counter button {
+  min-height: 32px;
+  padding: 6px;
+  width: 32px;
+  flex-shrink: 0;
+}
+.ot-control {
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  border-color: #84734f;
+}
+.ot-control p {
+  margin-bottom: 0;
+}
+.ot-person {
+  width: 100%;
+  justify-content: space-between;
+  font:
+    600 1.3rem Georgia,
+    serif;
+}
+.ot-stats {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  text-align: center;
+  text-transform: capitalize;
+  font-size: 0.75rem;
+}
+.ot-stats strong {
+  display: block;
+  font:
+    600 1.25rem Georgia,
+    serif;
+  color: var(--ot-sand);
+}
+.ot-counters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 6px 12px;
+}
+.ot-counter {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  background: #0b1b1a7a;
+  border-radius: 6px;
+  padding: 4px;
+}
+.ot-counter > span {
+  flex: 1;
+  text-transform: capitalize;
+  margin-left: 5px;
+  font-size: 0.87rem;
+}
+.ot-counter b {
+  width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ot-counter.damage b,
+.ot-counter.doom b {
+  color: #ff9d85;
+}
+.ot-counter.horror b {
+  color: #96ccff;
+}
+.ot-counter.clues b {
+  color: #91e3b9;
+}
+.ot-tabs {
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.ot-story section {
+  border-top: 3px solid #ab735c;
+  background: #2b2422;
+}
+.ot-story section + section {
+  border-top-color: #689788;
+  background: var(--ot-surface);
+}
+.ot-story b {
+  font-size: 0.85rem;
+}
+.ot-story p,
+.ot-folio,
+.ot-reference {
+  white-space: pre-line;
+}
+.ot-section {
+  margin: 20px 0;
+  border-top: 1px solid #88745460;
+  padding-top: 8px;
+}
+.ot-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.ot-tile {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 98px;
+  padding: 12px;
+  background: #1a2b2a;
+  color: var(--ot-cream);
+  border: 1px solid var(--ot-edge);
+  border-left: 3px solid #97815d;
+  border-radius: 6px;
+  font: inherit;
+}
+.ot-tile b {
+  font:
+    600 1.12rem/1.2 Georgia,
+    serif;
+}
+.ot-tile small {
+  text-transform: capitalize;
+}
+.ot-tile strong,
+.ot .ot-added {
+  color: #a2e7c3;
+}
+.ot-enemy,
+.ot-treachery {
+  background: #342626;
+  border-left-color: #c47766;
+}
+.ot-location {
+  background: #212b32;
+  border-left-color: #6d99bf;
+}
+.ot-here {
+  background: #1b3c32;
+  border-color: #91dda6;
+}
+.ot-spent {
+  border-style: dashed;
+  opacity: 0.75;
+}
+.ot-folio {
+  padding: 22px;
+  background: #e7d8b9;
+  color: #251e15;
+  font:
+    1.05rem/1.55 Georgia,
+    serif;
+  border-radius: 5px;
+  box-shadow: inset 0 0 20px #87572925;
+}
+.ot.ot-editor .ot-folio h2,
+.ot-folio .ot-label,
+.ot-folio p,
+.ot-folio h3,
+.ot-folio small {
+  color: #4c351e;
+}
+.ot-folio .ot-attributes {
+  padding-block: 10px;
+  border-block: 1px solid #80623d69;
+  font-weight: 600;
+}
+.ot-log {
+  padding-left: 22px;
+}
+.ot-log li {
+  margin-bottom: 6px;
+}
+@media (max-width: 900px) {
+  .ot-layout {
+    grid-template-columns: 1fr;
+  }
+  .ot-party .ot-stats {
+    max-width: 400px;
+  }
+  .ot-party .ot-counters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ot-party details {
+    margin: 0;
+  }
+  .ot-editor {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .ot-editor {
+    padding-top: 20px;
+  }
+  .ot-editor .ot-counters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ot-setup,
+  .ot-story {
+    grid-template-columns: 1fr;
+  }
+  .ot-panel,
+  .ot-control,
+  .ot-story section,
+  .ot-folio {
+    padding: 12px;
+  }
+  .ot-party .ot-counters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .ot-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ot-tile {
+    padding: 9px;
+  }
+  .ot-action,
+  .ot-tabs button {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .ot-counter {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .ot-counter > span {
+    flex-basis: 100%;
+    text-align: center;
+    margin: 0;
+  }
+  .ot select,
+  .ot input,
+  .ot textarea {
+    font-size: 16px;
+  }
+  .ot .button {
+    max-width: 100%;
+    white-space: normal;
+  }
+}

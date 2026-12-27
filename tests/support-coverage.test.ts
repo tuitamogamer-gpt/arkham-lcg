@@ -1,4 +1,5 @@
 import test from "node:test";
+import { CHAPTERS } from "../src/game/scenario";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -319,10 +320,18 @@ test("published coverage stays bound to the actual Core pool and separates nativ
   assert.deepEqual(coverage.core.investigatorCodes, [
     ...NATIVE_INVESTIGATOR_CODES,
   ]);
-  assert.deepEqual(coverage.core.scenarios, [
-    { id: "12105", name: "Spreading Flames" },
-  ]);
+  assert.deepEqual(coverage.core.scenarios, CHAPTERS.map(({code,name})=>({id:code,name})));
+  // The historical companion audit and the local game snapshot are distinct.
   assert.equal(coverage.catalog.cardDefinitions, 6109);
+  const current = coverage.core.browserCatalog;
+  assert.equal(current.cardDefinitions,6178);
+  assert.equal(current.products,117);
+  assert.equal(current.scripted,NATIVE_SCRIPT_CODES.length);
+  assert.equal(current.matching,Object.keys(current.equivalentPrintings).length);
+  assert.equal(current.equivalentPrintings["01520"],"01020");
+  assert.equal(current.manual+current.matching+current.scripted,current.cardDefinitions);
+  assert.equal(current.scenarioReferences,154);
+  assert.equal(current.investigatorPrintings,121);
   assert.equal(coverage.native.playModeCount, 161);
   assert.equal(
     coverage.native.scenarios.find((s) => s.id === "08501b")

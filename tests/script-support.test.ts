@@ -9,7 +9,7 @@ import {
   nativeScriptCode,
   nativeSupport,
 } from "../src/game/scriptSupport";
-import { card, STARTER_DECKS } from "../src/game/data";
+import { card, STARTER_DECKS, UPGRADE_CARDS } from "../src/game/data";
 import type { Card } from "../src/game/types";
 
 const read = (name: string) =>
@@ -22,14 +22,14 @@ const imported: Card[] = manifest.cardFiles.flatMap((path: string) =>
 );
 const byCode = new Map(imported.map((c) => [c.code, c]));
 
-test("native coverage includes the reachable starter/scenario pool, not all imported Core content", () => {
-  // 107 from the core set and its first scenario, 19 each in Tommy Muldoon's
-  // and Carolyn Fern's decks, 21 in André Patel's, 19 each in Marie
-  // Lambeau's, Miguel de la Cruz's, Nathaniel Cho's, Harvey Walters's and
-  // Winifred Habbamock's, Jacqueline Fine's and Stella Clark's.
-  assert.equal(NATIVE_SUPPORT_COUNT, 365);
-  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, 365);
-  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 15);
+test("browser coverage includes the reachable starting lists, scenario decks and rewards", () => {
+  assert.equal(new Set(NATIVE_SCRIPT_CODES).size, NATIVE_SUPPORT_COUNT);
+  assert.equal(NATIVE_INVESTIGATOR_CODES.length, 31);
+  assert.equal(
+    NATIVE_SCRIPT_CODES.filter((c) => card(c).pack_code === "core_2026").length,
+    196,
+  );
+  assert.equal(NATIVE_SCRIPT_CODES.includes("01000"), false);
   for (const code of NATIVE_SCRIPT_CODES) {
     assert.equal(nativeScriptCode(card(code)), code);
     assert.equal(nativeScriptCode(byCode.get(code)!), code);
@@ -42,17 +42,38 @@ test("native coverage includes the reachable starter/scenario pool, not all impo
     assert.ok(isNativeInvestigator(card(investigator)));
     assert.ok(deck.every((code) => nativeScriptCode(card(code)) === code));
   }
-  assert.equal(nativeScriptCode(card("12133")), null);
-  assert.equal(nativeScriptCode(card("12168")), null);
-  assert.equal(nativeScriptCode(card("12028")), null);
-  assert.equal(isNativeInvestigator(byCode.get("01001")!), false);
+  assert.equal(nativeScriptCode(card("12133")), "12133");
+  assert.equal(nativeScriptCode(card("12168")), "12168");
+  assert.equal(nativeScriptCode(card("12028")), "12028");
+  assert.equal(isNativeInvestigator(byCode.get("01001")!), true);
+});
+
+test("all ten published investigator decks have their exact upgrade quantities", () => {
+  const packs = manifest.starterDecks.filter(
+    (s: { upgrades: unknown[] }) => s.upgrades.length,
+  );
+  assert.equal(packs.length, 10);
+  for (const starter of packs) {
+    const copies = starter.upgrades.flatMap(
+      (slot: { quantity: number; code: string }) =>
+        Array(slot.quantity).fill(slot.code),
+    );
+    assert.deepEqual(
+      UPGRADE_CARDS[starter.investigatorCode],
+      copies,
+      starter.name,
+    );
+  }
 });
 
 test("identical Emergency Cache printings resolve to the scripted behavior without losing identity", () => {
   for (const code of ["01088", "01588", "12089"]) {
     const printing = byCode.get(code)!;
     const before = JSON.stringify(printing);
-    assert.equal(nativeScriptCode(printing), "12089");
+    assert.equal(
+      nativeScriptCode(printing),
+      code === "01088" ? "01088" : "12089",
+    );
     assert.equal(nativeSupport(printing).supported, true);
     assert.equal(JSON.stringify(printing), before);
     assert.equal(printing.code, code);
@@ -62,9 +83,9 @@ test("identical Emergency Cache printings resolve to the scripted behavior witho
 test("duplicate_of cannot alias the older Machete rules to the changed 2026 script", () => {
   assert.equal(byCode.get("12020")!.duplicate_of, "01020");
   assert.equal(nativeScriptCode(byCode.get("12020")!), "12020");
-  assert.equal(nativeScriptCode(byCode.get("01020")!), null);
-  assert.equal(nativeScriptCode(byCode.get("01520")!), null);
-  assert.equal(nativeSupport(byCode.get("01020")!).supported, false);
+  assert.equal(nativeScriptCode(byCode.get("01020")!), "01020");
+  assert.equal(nativeScriptCode(byCode.get("01520")!), "01020");
+  assert.equal(nativeSupport(byCode.get("01020")!).supported, true);
 });
 
 test("rule equality permits printing metadata and whitespace changes but rejects mechanical changes", () => {
@@ -99,6 +120,29 @@ test("rule equality permits printing metadata and whitespace changes but rejects
     nativeScriptCode({ ...reprint, hypotheticalMechanic: true } as Card),
     null,
   );
+});
+
+test("Revised Core has three direct upgrades and 113 verified matches", () => {
+  const revised = imported.filter((c) => c.pack_code === "rcore");
+  assert.equal(revised.length, 116);
+  assert.deepEqual(
+    revised
+      .filter((c) => nativeScriptCode(c) === c.code)
+      .map((c) => c.code)
+      .sort(),
+    ["01686", "01689", "01692"],
+  );
+  for (const c of revised) {
+    assert.ok(nativeScriptCode(c), c.code);
+    if (c.type_code !== "investigator") continue;
+    assert.equal(nativeScriptCode(c), "0100" + c.code.slice(-1));
+    assert.equal(
+      nativeScriptCode({ ...c, back_text: "Changed deckbuilding." }),
+      null,
+    );
+    assert.equal(nativeScriptCode({ ...c, duplicate_of: "01009" }), null);
+    assert.ok(isNativeInvestigator(c));
+  }
 });
 
 test("a known code with amended rules and an imported unsupported card both fail closed", () => {

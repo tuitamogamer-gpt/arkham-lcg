@@ -30,6 +30,7 @@ import { isPlayerCard } from "../game/knowledge";
 import { Button, Modal, SkillIcon, SkillStats } from "./Common";
 import { useCatalog } from "./useCatalog";
 import "../catalog.css";
+import { nativeScriptCode } from "../game/scriptSupport";
 import { matchesSearch } from "../game/search";
 
 interface InvestigatorLibraryProps {
@@ -40,6 +41,7 @@ interface InvestigatorLibraryProps {
   maxSelected?: number;
   onStart?: (code?: string) => void;
   onExpandedPlay?: (code: string) => void;
+  onManualPlay?: (code: string) => void;
   compact?: boolean;
 }
 
@@ -57,6 +59,8 @@ const playableOrder = new Map(
 const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);
 const playable = (code: string) => playableOrder.has(code);
+const matchingInvestigator = (c: Card) =>
+  c.pack_code === "rcore" ? nativeScriptCode(c) : null;
 const separatelySoldStarter = (code: string) => {
   const deck = starterDeckForInvestigator(code);
   return (
@@ -123,12 +127,18 @@ function InvestigatorArt({ investigator }: { investigator: Card }) {
   );
 }
 
-/** The suggested lists printed in the core rulebook, not a separate product. */
+/** Lists supplied by the browser game, including the five suggested core lists. */
 const coreStarter = (investigator: Card) =>
-  investigator.pack_code === "core_2026"
+  ["core_2026", "core", "dwl", "ptc"].includes(investigator.pack_code || "")
     ? STARTER_DECKS[investigator.code]
     : undefined;
 function deckSummary(investigator: Card) {
+  if (matchingInvestigator(investigator))
+    return "Revised Core · matching starter list";
+  if (investigator.pack_code === "ptc") return "Carcosa · browser starter list";
+  if (investigator.pack_code === "dwl") return "Dunwich · browser starter list";
+  if (investigator.pack_code === "core")
+    return "Original Core · browser starter list";
   if (coreStarter(investigator)) return "Core set · suggested starter deck";
   if (starterDeckForInvestigator(investigator.code))
     return "Starter deck · sold separately";
@@ -144,6 +154,7 @@ export function InvestigatorLibrary({
   maxSelected = 3,
   onStart,
   onExpandedPlay,
+  onManualPlay,
   compact = false,
 }: InvestigatorLibraryProps) {
   const { cards, loading, error, retry } = useCatalog();
@@ -194,7 +205,7 @@ export function InvestigatorLibrary({
         sources.some((source) => source.code === product)) &&
       (availability === "all" ||
         (availability === "playable"
-          ? playable(c.code)
+          ? playable(c.code) || (!compact && matchingInvestigator(c))
           : separatelySoldStarter(c.code))) &&
       matchesSearch(
         `${c.name} ${c.subname || ""} ${c.traits || ""} ${c.code} ${sources.map((source) => source.name).join(" ")}`,
@@ -217,6 +228,7 @@ export function InvestigatorLibrary({
         onClose={compact ? undefined : () => setOpenCode(null)}
         onStart={onStart}
         onExpandedPlay={onExpandedPlay}
+        onManualPlay={onManualPlay}
       />
     </div>
   );
@@ -232,10 +244,7 @@ export function InvestigatorLibrary({
           <div className="page-heading">
             <div>
               <h1>The investigator files</h1>
-              <p>
-                Find an investigator, trace their set, and open their official
-                deck.
-              </p>
+              <p>Find an investigator, their source set and available decks.</p>
             </div>
             <span className="edition-tag">
               THE COMPLETE CATALOG{" "}
@@ -329,13 +338,14 @@ export function InvestigatorLibrary({
         {list.map((investigator) => {
           const selected = selectedInvestigators.includes(investigator.code);
           const canPlay = playable(investigator.code);
+          const paired = !compact && matchingInvestigator(investigator);
           const solo = selected && selectedInvestigators.length === 1;
           const source = productForCard(investigator);
           const atLimit =
             !selected && selectedInvestigators.length >= maxSelected;
           return (
             <article
-              data-playable={canPlay}
+              data-playable={canPlay || !!paired}
               className={`library-file ${investigator.faction_code} ${openCode === investigator.code ? "open" : ""}`}
               key={investigator.code}
             >
@@ -410,9 +420,9 @@ export function InvestigatorLibrary({
                         {source?.name || "Source set unavailable"}
                       </span>
                       <span
-                        className={`library-status ${canPlay ? "playable" : ""}`}
+                        className={`library-status ${canPlay || paired ? "playable" : ""}`}
                       >
-                        {canPlay ? (
+                        {canPlay || paired ? (
                           <CheckCircle size={12} aria-hidden="true" />
                         ) : (
                           <Books size={12} aria-hidden="true" />
@@ -421,7 +431,13 @@ export function InvestigatorLibrary({
                         selectedInvestigators[0] === investigator.code
                           ? "Lead investigator · "
                           : ""}
-                        {canPlay ? "Playable" : "Catalog only"}
+                        {canPlay
+                          ? "Scripted"
+                          : paired
+                            ? "Matching Core rules"
+                            : onManualPlay
+                              ? "Manual play"
+                              : "In collection"}
                       </span>
                     </>
                   )}
@@ -485,12 +501,12 @@ export function InvestigatorLibrary({
       )}
       {!compact && (
         <p className="library-scope-note">
-          Public investigator printings are available to browse. The built-in
-          table supports the five 2026 core investigators, Tommy Muldoon,
-          Carolyn Fern, André Patel, Marie Lambeau, Miguel de la Cruz, Nathaniel
-          Cho, Harvey Walters, Winifred Habbamock, Jacqueline Fine and Stella
-          Clark in Spreading Flames. Other investigators are available for
-          browsing and deck reference.
+          The scripted game supports {PLAYABLE_INVESTIGATORS.length}{" "}
+          investigators. Original Core, Dunwich and Carcosa investigators use
+          starting lists built for this app.
+          {onManualPlay
+            ? "You can set up other investigators on the manual table and resolve their rules yourself."
+            : "You can also browse other investigators and their deckbuilding rules."}
         </p>
       )}
     </section>
@@ -503,14 +519,17 @@ function InvestigatorDeck({
   onClose,
   onStart,
   onExpandedPlay,
+  onManualPlay,
 }: {
   investigator: Card;
   inspect: (code: string) => void;
   onClose?: () => void;
   onStart?: (code?: string) => void;
   onExpandedPlay?: (code: string) => void;
+  onManualPlay?: (code: string) => void;
 }) {
-  const coreDeck = coreStarter(investigator);
+  const paired = matchingInvestigator(investigator);
+  const coreDeck = paired ? STARTER_DECKS[paired] : coreStarter(investigator);
   const starter = starterDeckForInvestigator(investigator.code);
   const product = productForCard(investigator);
   const sources = productsForCard(investigator);
@@ -571,7 +590,9 @@ function InvestigatorDeck({
           <div className="library-product-kind">
             <Package size={16} />
             {coreDeck
-              ? "Included in the 2026 core set"
+              ? investigator.pack_code === "core_2026"
+                ? "Included in the 2026 core set"
+                : deckSummary(investigator)
               : starter
                 ? "Preconstructed starter deck · sold separately"
                 : kindLabel(product?.kind || "")}
@@ -584,7 +605,9 @@ function InvestigatorDeck({
           </h3>
           <p>
             {coreDeck
-              ? `A ${cardCount}-card suggested deck from the core rulebook. Assemble it from the cards in the box; it is included with the core set.`
+              ? investigator.pack_code !== "core_2026"
+                ? `A ${cardCount}-card starting deck assembled for this app using the investigator’s deckbuilding rules.`
+                : `A ${cardCount}-card suggested deck from the core rulebook. Assemble it from the cards in the box.`
               : starter
                 ? `A ready-to-play ${cardCount}-card deck sold as its own investigator pack. The pack also includes upgrade cards for later in a campaign.`
                 : "This investigator is part of this product. Build a deck using the restrictions on their investigator card; an official preconstructed deck is not included in this catalog."}
@@ -602,12 +625,18 @@ function InvestigatorDeck({
           <span className="library-play-status">
             {playable(investigator.code) ? (
               <>
-                <CheckCircle size={15} /> Scripted for play in Spreading Flames
+                <CheckCircle size={15} /> Playable in browser campaigns
+              </>
+            ) : paired ? (
+              <>
+                <CheckCircle size={15} /> Matches Core investigator #{paired}
               </>
             ) : (
               <>
-                <Books size={15} /> Available in the collection · not playable
-                in the browser game
+                <Books size={15} />{" "}
+                {onManualPlay
+                  ? "Manual table · resolve abilities yourself"
+                  : "Available in the collection"}
               </>
             )}
           </span>
@@ -624,6 +653,16 @@ function InvestigatorDeck({
             {onStart && playable(investigator.code) && (
               <Button onClick={() => onStart(investigator.code)}>
                 Choose party & play
+              </Button>
+            )}
+            {onStart && paired && (
+              <Button onClick={() => onStart(paired)}>
+                Play with Core #{paired}
+              </Button>
+            )}
+            {onManualPlay && (
+              <Button secondary onClick={() => onManualPlay(investigator.code)}>
+                Set up manual play
               </Button>
             )}
             {onExpandedPlay && (

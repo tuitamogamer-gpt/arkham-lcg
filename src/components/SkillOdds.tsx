@@ -1,5 +1,5 @@
 import { CaretDown, Check, Drop, X } from "@phosphor-icons/react";
-import { party, successChance, testValue } from "../game/engine";
+import { party, successChance, testValue, replacesDrawWithSign } from "../game/engine";
 import type { GameState } from "../game/types";
 import { SkillIcon, Token } from "./Common";
 import "./skill-odds.css";
@@ -7,12 +7,22 @@ import "./skill-odds.css";
 const tokenName = (token: string) => token.replaceAll("_", " ");
 
 export function drawMode(s: GameState) {
+  if (s.test?.autoSuccess)
+    return {
+      label: "Continue without a draw",
+      note: "Automatic success · No token draw",
+    };
+  if (replacesDrawWithSign(s))
+    return {
+      label: "Resolve the Elder Sign",
+      note: "Seal of the Elder Sign · No token draw",
+    };
   if (s.test?.early)
     return {
       label: "Use revealed token",
       note: `Already revealed · ${s.test.tokens.map(tokenName).join(", ")}`,
     };
-  if (s.player.flags.willToSurvive)
+  if (s.player.flags.willToSurvive || s.player.flags.surviveTurn)
     return {
       label: "Test without a draw",
       note: "Will to Survive · No token draw",

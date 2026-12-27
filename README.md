@@ -1,19 +1,19 @@
 # Arkham Chronicle
 
-A cinematic, local-first Arkham Horror: The Card Game prototype, built with React, TypeScript and Vite. The collection uses a **21 November 2026** reference snapshot of verified published Arkham content, including the original, revised and 2026 cores, expansion cycles, investigator decks, standalone and parallel scenarios, Return To, novella and promo content, and Barkham. The published app runs directly in the browser with no companion installation. Imported expansions are browsable; their native gameplay integration is retained as an optional developer build. The original Core game follows **Spreading Flames** from the **March 2026 Core Set / Chapter Two** campaign **Brethren of Ash**.
+Arkham Chronicle is a local-first Arkham Horror: The Card Game prototype built with React, TypeScript and Vite. This checkout uses the **21 November 2026** snapshot of 6,178 definitions in 117 products. The browser runs **22 scripted scenarios across four campaigns** with 31 investigators and also provides a manual table for the complete collection. See the [browser import report](docs/browser-import-2026-12-27.md) for rule coverage, campaign adaptations and known limits.
 
 ## Run
 
-Play the deployed build at **https://arkham-lcg.vercel.app**.
+Run this checkout locally to try these changes. The [hosted build](https://arkham-lcg.vercel.app) may be older.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open http://localhost:5187. For a production build, run `npm run build`; serve the output with `npm run preview`.
+Open the local URL printed by Vite. Run `npm run build` and `npm run preview` to test the production bundle.
 
-The published app needs no Mac companion, local server or account. **Expansions & campaigns** offers browser play and a searchable product library with direct links to the card archive. Imported content is not automatically playable: **Spreading Flames** is the browser scenario, with its existing saves, offline support and 15 investigator decks.
+The browser needs no account or companion. Open **Expansions & campaigns** to choose a chapter or **Open manual table**. Use **Card archive** to filter by browser rules and export a CSV of the visible results. The separate developer integration has its own support and save formats.
 
 The native integration and scenario corrections remain available for development. Explicitly enable its UI with `VITE_ENABLE_LOCAL_RULES=true npm run dev` (or the same variable for `npm run build`), then run `npm run rules:server` separately. This is not enabled in the default or production build. Existing native saves remain under ignored `output/rules-server/`; they are not converted or deleted. See [developer installation and limitations](docs/rules-server.md). The macOS packaging workflow is manual-only and no longer runs for routine pushes or deployments.
 
@@ -28,9 +28,9 @@ The native integration and scenario corrections remain available for development
 
 ## Playable now
 
-- **Spreading Flames** with **1–3 investigators controlled by one person**: Joe Diamond (12004), Daniela Reyes (12001), Trish Scarborough (12007), Dexter Drake (12010) and Isabelle Barnes (12013), each using their exact official **33-card starter deck**, and **Tommy Muldoon** (60151) with his released 33-card investigator deck: Becky, Loose Cannon, Overconfident and two copies of each of its fifteen level 0 cards, **Carolyn Fern** (60251), **André Patel** (60351), **Marie Lambeau** (60451) and **Miguel de la Cruz** (60551) with their released decks, and **Nathaniel Cho** (60101), **Harvey Walters** (60201), **Winifred Habbamock** (60301), **Jacqueline Fine** (60401) and **Stella Clark** (60501) with their released starter decks — every investigator with a starter deck in the catalog. What their cards do at the table: [Tommy Muldoon](docs/tommy-muldoon-2026-11-25.md), [Carolyn Fern](docs/carolyn-fern-2026-11-25.md), [André Patel](docs/andre-patel-2026-11-25.md), [Marie Lambeau](docs/marie-lambeau-2026-11-25.md), [Miguel de la Cruz](docs/miguel-de-la-cruz-2026-11-26.md), [Nathaniel Cho](docs/nathaniel-cho-2026-11-26.md), [Harvey Walters](docs/harvey-walters-2026-11-26.md), [Winifred Habbamock](docs/winifred-habbamock-2026-11-26.md), [Jacqueline Fine](docs/jacqueline-fine-2026-11-26.md), [Stella Clark](docs/stella-clark-2026-11-26.md).
+- **Brethren of Ash**, **Night of the Zealot**, **The Dunwich Legacy** and **The Path to Carcosa** for one to three investigators controlled by one player. The browser uses 15 published starting lists plus 16 app-made lists. You can adjust level 0 cards or import a starting list and buy upgrades between chapters. Read the investigator notes for [Tommy Muldoon](docs/tommy-muldoon-2026-11-25.md), [Carolyn Fern](docs/carolyn-fern-2026-11-25.md), [André Patel](docs/andre-patel-2026-11-25.md), [Marie Lambeau](docs/marie-lambeau-2026-11-25.md), [Miguel de la Cruz](docs/miguel-de-la-cruz-2026-11-26.md), [Nathaniel Cho](docs/nathaniel-cho-2026-11-26.md), [Harvey Walters](docs/harvey-walters-2026-11-26.md), [Winifred Habbamock](docs/winifred-habbamock-2026-11-26.md), [Jacqueline Fine](docs/jacqueline-fine-2026-11-26.md), [Stella Clark](docs/stella-clark-2026-11-26.md).
 - Choose the party and lead investigator, mulligan each hand, then select a ready investigator to take a complete turn. Each seat keeps its own actions, hand, resources, assets, clues, injuries, weaknesses and once-per-round abilities.
-- **Play a whole class**: at setup, one choice seats up to three playable investigators who use that class's cards, all controlled by you: the class's own investigators first, then an investigator whose Deckbuilding Options take that class up to level 2 while seats remain. Guardian is Daniela Reyes, Tommy Muldoon and Nathaniel Cho, Seeker is Joe Diamond, Carolyn Fern and Harvey Walters, Rogue is Trish Scarborough, André Patel and Winifred Habbamock, Mystic is Dexter Drake, Marie Lambeau and Jacqueline Fine, Survivor is Isabelle Barnes, Miguel de la Cruz and Stella Clark. The lead and the party can still be changed by hand.
+- **Play a whole class** suggests up to three investigators. Change the party or lead before starting.
 - Shared rounds, one encounter per investigator, party-scaled clues and boss health, group clue contributions, nearby skill assistance, owned enemy engagements and friendly fire. Defeated or resigned investigators leave while the others continue.
 - One-time opening mulligan; three-action turns; resources, draw, movement, investigation, combat, evasion and parley.
 - Skill-card commitment; optional resource boosts; seeded chaos bag draws without replacement within a test; skull, tablet, elder thing, elder sign and auto-fail effects; all four difficulties.
@@ -54,7 +54,7 @@ The native integration and scenario corrections remain available for development
 - Dark Miskatonic setting, aged campaign files, investigator seats, brass typography, original card scans and a physical card table optimized for desktop. Sticky controls and status, compact headers, and keyboard **1–3** selection keep the party manageable.
 - Collection of **6,178 normalized card definitions across 117 products**, with original printings, reprints, variants and hidden faces retained. Search by card, trait, text, class, type or product; browse product categories and repackaged expansion membership. Story cards stay sealed by default; an explicit collection spoiler switch opens them for reference without unlocking your saved investigation.
 - The card archive includes name/XP/card-number sorting, direct paging above and below results, separate card/product searches, a return-to-products link, readable mobile filters and a filter reset that also reseals spoilers.
-- Investigator and deck selection identifies the source product, distinguishes **10 separately sold ready-to-play Investigator Decks** from the **five suggested 2026 Core starter lists**, and shows every supplied card and upgrade. Investigators from expansion boxes show their printed deckbuilding requirements; no deck recipes are invented.
+- Investigator selection shows the source product, ten separately sold Investigator Decks, five suggested 2026 Core lists and the additional lists built for the browser. The manual table provides editable example decks and shows the printed requirements for review.
 
 - Keyboard navigation includes a skip-to-content link, page focus, current-page announcements and descriptive browser titles. Optional-page failures keep the navigation available, and Settings indicates a waiting app update. Slow companion reads share a single request sequence so polling cannot indefinitely delay the table; superseded reads cannot replace newer choices or another seat.
 
@@ -67,10 +67,11 @@ The native integration and scenario corrections remain available for development
 
 ## Scope and next milestones
 
-The full collection is imported for browsing and deck reference. The native
-TypeScript table remains a **playable Spreading Flames implementation** with
-15 fixed decks and one-to-three investigator control. The optional companion
-mode enables broader scripted play using the separately installed
+The browser includes 1,421 directly scripted definitions and 126 verified matching printings. The remaining 4,631 records require manual handling, including the random weakness placeholder. The [browser import report](docs/browser-import-2026-12-27.md) covers the exact scope.
+
+### Optional companion
+
+The developer integration enables additional scripted play using the separately installed
 [Arkham Horror engine](https://github.com/halogenandtoast/ArkhamHorror/releases/tag/v20260904.1)
 through Chronicle's original physical table and explicit decision controls.
 Official starter imports, campaign and standalone selection, deck
@@ -102,12 +103,12 @@ The [ARM64 Mac build/export pipeline](docs/macos-runtime-release.md) verifies
 the actual candidate; its hosted build runs the full native test driver and
 exports a checksum-bound archive with ad-hoc installation signatures.
 Developer ID signing, notarization and Mac gameplay acceptance remain separate.
-The native game remains usable
+The browser game remains usable
 without the companion.
 
-The engine scripts these five fixed starter decks. Fast windows offer legal abilities from that pool, including another investigator's Wrench during a test. Windows with no available abilities need no additional pass. Event checkpoints control presentation and do not introduce extra rules windows or undo effects. Intermediate windows, ordered effects, commitments and nested resolution boundaries survive saves. All 196 card definitions have local original artwork (233 faces including reverses and the hidden Elokoss face). Downloads use the arkham.build image mirror with ArkhamDB fallback. Broken images recover to a bounded text frame. Game attributes and rules text use the original Arkham symbol font.
+The browser checks eligible abilities and saves intermediate windows, results and choices. Local artwork covers the 196 definitions in the 2026 Core Set (233 faces including reverses and the hidden Elokoss face). Other sets can display text in place of missing artwork, particularly offline. Game attributes and rules text use the original Arkham symbol font.
 
-The [September rules audit](docs/rules-audit.md) records the Grimoire v1.1 baseline and errata reconciliation. The [30 September follow-up](docs/review-2026-09-30.md) documents corrections to multiplayer skill rewards, slots, spell timing, starter-card costs, player-card doom, undo and saves. The TypeScript suite now has **936 passing tests**, including a rules test for each card of Tommy Muldoon's, Carolyn Fern's, André Patel's, Marie Lambeau's and Miguel de la Cruz's, Nathaniel Cho's, Harvey Walters's, Winifred Habbamock's, Jacqueline Fine's and Stella Clark's decks, random legal play across all fifteen investigators under table invariants (card conservation, defeat, engagement, slots, attachments), class teams, catalog/deck validation and companion protocol regressions. Later Core scenarios and campaign upgrades use the companion; the independent TypeScript engine still covers Spreading Flames. Tests cover specified interactions; they do not certify every possible combination of cards or custom decks.
+The [September rules audit](docs/rules-audit.md) records the Grimoire v1.1 baseline and errata reconciliation. The [30 September follow-up](docs/review-2026-09-30.md) documents corrections to multiplayer skill rewards, slots, spell timing, starter-card costs, player-card doom, undo and saves. The [December browser report](docs/browser-import-2026-12-27.md) describes the expanded regression suite and how to repeat the checks. Test results apply to the interactions exercised.
 
 ## Data sources
 
@@ -125,7 +126,7 @@ The [expanded 16 October import](docs/import-expanded-scenarios-2026-10-16.md) a
 
 The [25 October continuation](docs/import-vault-frieze-2026-10-25.md) imports the printed costs on Ancient Vault O/N and Eroded Frieze's leave-play replacement into the optional native rules profile. The reference catalog and browser scenario selection remain unchanged.
 
-The [21 November import and audit](docs/import-catalog-2026-11-21.md) adds the complete **Traces to Nowhere** scenario pack and 111 source commits of corrections, deliberately refreshes the browser game's Core text (act 2 no longer prints "Somcetimes"), and fixes nine rules defects and several interface defects found by reading the engine against the printed cards and the Grimoire and by bot play under table invariants. Among them: a teammate's Guts, Perception, Overpower or Manual Dexterity now rewards the investigator performing the test, as the 2026 cards print. Traces to Nowhere is browsable, not playable.
+The [21 November import and audit](docs/import-catalog-2026-11-21.md) adds the complete **Traces to Nowhere** scenario pack and 111 source commits of corrections, deliberately refreshes the browser game's Core text (act 2 no longer prints "Somcetimes"), and fixes nine rules defects and several interface defects found by reading the engine against the printed cards and the Grimoire and by bot play under table invariants. Among them: a teammate's Guts, Perception, Overpower or Manual Dexterity now rewards the investigator performing the test, as the 2026 cards print. Traces to Nowhere is available for manual play in this checkout.
 
 ArkhamDB provides a public JSON API with no credential needed for public card endpoints:
 
@@ -156,13 +157,13 @@ Official references:
 - `src/game/knowledge.ts`: shared discovery policy for the archive, card inspection and story reverses; persisted independently of the bounded journal.
 - `src/game/motion.ts` and `src/components/Motion.tsx`: presentation cues from resolved public state and cancellable table animations, independent of the rules queue.
 - `src/game/milestones.ts` and `src/components/Milestones.tsx`: significant public act/agenda/end transitions, with finite video accents and a lazy Remotion player. Decoration failures leave the table usable.
-- `src/game/data.ts`: the scripted card pool (the Core snapshot and `public/data/investigator-decks.json`), eight exact starter lists, chaos bags and map connections.
-- `scripts/build-investigator-decks.mjs`: copies the definitions of each scripted investigator deck from the imported catalog into `public/data/investigator-decks.json` with its provenance. Like the Core snapshot it changes only when run on purpose.
+- `src/game/data.ts` combines the browser card pools, starting lists, chaos bags and connections. `src/game/scenario.ts` registers 22 chapters.
+- `scripts/build-investigator-decks.mjs` and `scripts/build-scenario-cards.mjs` extract the needed records from the local catalog. See the [regeneration steps](docs/browser-import-2026-12-27.md).
 - `src/game/classTeam.ts`: the class teams offered at setup, read from the investigator cards.
 - `src/game/storage.ts`: guarded local storage, portable version 3 saves, migration of version 1 and 2 saves, per-investigation save slots with an index, and the record of closed cases.
 - `src/game/saveSession.ts` and `src/useInvestigationSave.ts`: observed save versions, shared Web Locks, serialized writes, conflict recovery and protection of unsaved changes.
 - `src/game/decks.ts`: printed deckbuilding filters, explicit choices, signatures, weaknesses, copy/XP restrictions, physical setup lists and ordinary upgrades. Unknown rules block validation.
-- `src/game/scriptSupport.ts`: conservative native behavior fingerprints; equivalent printings retain their source identity. Alias dispatch is not yet enabled at the native table.
+- `src/game/scriptSupport.ts` checks printing equivalence. `src/game/startingDeck.ts` lists any verified substitutions on import. `src/game/openTable.ts` handles manual play separately.
 - `src/game/rulesServer.ts`, `src/components/ExpandedPlay.tsx`, `src/components/CompanionTable.tsx`: original companion adapter, exact starter/JSON imports, live availability, physical game table and typed player decisions.
 - `scripts/rules-server.mjs`: loopback launcher/proxy for a pinned, independently downloaded engine, private local guest and persistent database. No engine binaries or upstream engine source are committed.
 - `src/audio.ts` and `src/milestoneAudio.ts`: synthesized ambience/effects and optional local Fish Audio milestone voices, with shared volume, mute and cancellation; never gate a rules action.
@@ -170,7 +171,7 @@ Official references:
 - `scripts/optimize-art.mjs`: generates the served WebP faces (full size and thumbnails) from the originals kept in `art-source/`; run `npm run art` after caching new scans.
 - `.github/workflows/ci.yml`: TypeScript, the test suite, the production build and a real Chromium smoke test on every push and pull request.
 - `src/components/`: game table, campaign home, archive, investigator files and shared dialogs.
-- `tests/invariants.ts` and `tests/soak.ts`: what must always hold at a settled table (each investigator owns exactly the starter deck, the scenario holds exactly 29 encounter cards, nothing survives its own defeat, engagement and slots are consistent), and the bots that play thousands of games against it. The same invariants run on every step of the random play in `tests/fuzz.test.ts`.
+- `tests/invariants.ts` and `tests/soak.ts` check ownership, defeat, engagement, attachments and slots during Spreading Flames. `scripts/chapter-soak.mjs` exercises all registered chapters and validates saves and transitions.
 - `tests/`: rules regressions, save validation and explicit checkpoint tests. Legacy rules fixtures acknowledge checkpoints and pass Fast opportunities through `tests/helpers.ts`; timing and pacing tests exercise the reducer directly.
 - `scripts/browser-check.mjs` and `scripts/party-browser-check.mjs`: real Chromium interaction checks and desktop/mobile captures.
 - `scripts/quality-browser-check.mjs`: save-index recovery, cancelled/failed deletion, quota recovery/export, closed-case record retry, keyboard navigation, mobile home layout and optional-page loading failure.

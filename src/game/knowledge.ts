@@ -1,4 +1,7 @@
-import { card, cards } from "./data";
+import { card, cards, printedCode } from "./data";
+import { riseDeck, stories } from "./carcosaShores";
+import { isHidden } from "./carcosaEncounters";
+import { scenarioFor,actCode } from "./scenario";
 import type { Card, GameState } from "./types";
 
 // Player cards are public. Campaign rewards and weaknesses with an encounter
@@ -18,23 +21,40 @@ export function campaignKnowledge(s: GameState | null) {
       !s.locations.some((l) => l.code === code && l.revealed)
     )
       return;
-    fronts.add(code);
+    fronts.add(printedCode(code));
   };
-  reveal("12105"); // The current scenario reference, including both difficulties.
-  for (let n = 1; n <= s.act; n++) {
-    reveal(String(12108 + n));
-    if (n < s.act) backs.add(String(12108 + n));
-  }
-  for (let n = 1; n <= Math.min(3, s.agenda); n++) {
-    reveal(String(12105 + n));
-    if (n < s.agenda) backs.add(String(12105 + n));
-  }
+  const scenario = scenarioFor(s);
+  reveal(scenario.reference);
+  if(s.rise){
+    // Both piles begin as agendas. At stage 3 one of them can become the
+    // act, changing its place in the tray without revealing the other back.
+    for(const side of ["a","c"] as const)for(let i=1;i<=s.rise[side];i++){
+      const code=riseDeck(s,side,i);
+      reveal(code);
+      if(i<s.rise[side])backs.add(code);
+    }
+  }else for (const [deck,stage] of [[scenario.acts,s.act],[scenario.agendas,s.agenda]] as const)
+    deck.slice(0,stage).forEach((code,index)=>{
+      if (deck===scenario.acts && ["03043","03159","03240","03316"].includes(s.scenarioId||""))code=actCode(s,index+1);
+      reveal(code);
+      if (index+1 < stage) backs.add(code);
+    });
+  s.underAct?.forEach(reveal);
+  s.dim?.spent.forEach(code=>reveal(stories[code]));
+  s.catacombs?.seen.forEach(c=>fronts.add(printedCode(c)));
+  if(s.catacombs&&s.locations.some(l=>l.pit))reveal("03262");
+  if (s.campaign.result === "smokeR1") backs.add("12136");
+  if (s.campaign.result === "queenR1") backs.add(s.agenda === 3 ? "12171" : "12173");
   s.locations.filter((l) => l.revealed).forEach((l) => reveal(l.code));
   s.enemies.forEach((e) => reveal(e.code));
   [...s.encounterDiscard, ...s.victory].forEach(reveal);
   if (s.locations.some((l) => l.active && l.fire)) reveal("12129");
+  if (s.locations.some((l) => l.active && l.arcaneLock)) reveal("12157");
+  if (s.locations.some((l) => l.active && l.flashFloods)) reveal("12159");
+  if (s.locations.some((l) => l.active && l.passengers)) reveal("02179");
   for (const p of [s.player, ...s.companions]) {
-    [...p.hand, ...p.assets, ...p.discard].forEach((c) => reveal(c.code));
+    p.hand.forEach(c=>{if(p===s.player||!isHidden(c.code))reveal(c.code);});
+    [...p.assets, ...p.discard].forEach((c) => reveal(c.code));
     p.threats.forEach(reveal);
   }
   s.limbo?.forEach((c) => reveal(c.code));
@@ -53,7 +73,8 @@ export function campaignKnowledge(s: GameState | null) {
 export function recordDiscoveries(s: GameState) {
   const { fronts, backs } = campaignKnowledge(s);
   s.discoveries = {
-    cards: [...fronts].filter((code) => !isPlayerCard(card(code))).sort(),
+    cards: [...fronts].filter((code) => !isPlayerCard(card(code))&&
+      (!isHidden(code)||s.encounterDiscard.includes(code)||s.discoveries?.cards.includes(code))).sort(),
     storyBacks: [...backs].sort(),
   };
 }
@@ -65,7 +86,7 @@ export function availableCards(s: GameState | null) {
 
 export function canInspectCard(s: GameState | null, code: string) {
   const c = card(code);
-  return !!c && (isPlayerCard(c) || campaignKnowledge(s).fronts.has(code));
+  return !!c && (isPlayerCard(c) || campaignKnowledge(s).fronts.has(printedCode(code)));
 }
 
 export function canReadReverse(s: GameState | null, code: string) {
@@ -73,5 +94,5 @@ export function canReadReverse(s: GameState | null, code: string) {
   if (!c || !canInspectCard(s, code)) return false;
   if (c.type_code === "act" || c.type_code === "agenda")
     return campaignKnowledge(s).backs.has(code);
-  return isPlayerCard(c) || c.type_code === "location" || c.code === "12105";
+  return isPlayerCard(c) || c.type_code === "location" || c.type_code === "scenario";
 }

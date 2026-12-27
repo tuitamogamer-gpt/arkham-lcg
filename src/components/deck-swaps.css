@@ -1,0 +1,88 @@
+.deck-swaps {
+  margin: 0.7rem 0;
+  padding: 0.7rem 0.9rem;
+  background: #0f1d1e;
+  border: 1px solid #96764880;
+  border-radius: 7px;
+  min-width: 0;
+  color: #e8d8ba;
+}
+.deck-swaps summary {
+  cursor: pointer;
+  color: #e3c083;
+  font-weight: 600;
+}
+.deck-swaps label {
+  display: grid;
+  gap: 5px;
+  margin: 0.45rem 0;
+  font-size: 0.85rem;
+}
+.deck-swaps select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.55rem;
+  color: inherit;
+  background: #111a1c;
+  border: 1px solid #887657;
+  border-radius: 4px;
+}
+.deck-swaps > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+.deck-swaps p {
+  line-height: 1.45;
+  font-size: 0.95rem;
+}
+.deck-swaps .starting-list {
+  margin: 0.9rem 0 0.45rem;
+  border-top: 1px solid #816d4c99;
+  padding-top: 0.7rem;
+}
+.starting-list textarea {
+  font:
+    14px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+  color: inherit;
+  background: #101a19;
+  border: 1px solid #99875f;
+  border-radius: 4px;
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+}
+.starting-list > div {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.starting-list [role="alert"] {
+  color: #ffd0a6;
+  border-left: 2px solid;
+  padding-left: 10px;
+}
+.deck-review ul {
+  list-style: none;
+  overflow: auto;
+  max-height: 190px;
+  margin: 8px 0;
+  padding: 0;
+}
+.deck-review li button {
+  width: 100%;
+  padding: 7px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #d1ba8138;
+  color: #ebd8ac;
+  text-align: left;
+}
+.deck-review li button:hover,
+.deck-review li button:focus-visible {
+  background: #26433c;
+}

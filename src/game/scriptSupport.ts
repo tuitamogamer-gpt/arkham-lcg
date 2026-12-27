@@ -1,15 +1,29 @@
-import { cards, code, STARTER_DECKS, UPGRADE_CARDS } from "./data";
-import { SPREADING_FLAMES } from "./scenario";
+import { CARCOSA_WEAKNESSES } from "./carcosaDecks";
+import {
+  cards,
+  CARCOSA_POOL,
+  code,
+  DUNWICH_ZERO,
+  DUNWICH_WEAKNESSES,
+  CORE_BASIC_WEAKNESSES,
+  ORIGINAL_BASIC_WEAKNESSES,
+  STARTER_DECKS,
+  UPGRADE_CARDS,
+} from "./data";
+import { DE } from "./dunwichEncounters";
+import { AGENTS } from "./devourer";
+import { CHAPTERS, SUSPECTS } from "./scenario";
 import type { Card } from "./types";
 
-/** The existing engine implements these five fixed starter lists. */
+/** The browser engine implements these fixed starter lists. */
 export const NATIVE_INVESTIGATOR_CODES = Object.freeze(
   Object.keys(STARTER_DECKS),
 );
 
 /**
- * Reachable definitions in the verified native setup, not the entire Core JSON.
- * Dr. Henry Armitage is awarded by the Spreading Flames act script.
+ * Reachable definitions for the browser's campaign and deck registries.
+ * Include set-aside story cards and alternative faces explicitly. The
+ * 01000 random-weakness placeholder never enters a player's deck.
  */
 export const NATIVE_SCRIPT_CODES = Object.freeze([
   ...new Set([
@@ -17,14 +31,35 @@ export const NATIVE_SCRIPT_CODES = Object.freeze([
     ...Object.values(STARTER_DECKS).flat(),
     // Upgrade cards bought with experience between games.
     ...Object.values(UPGRADE_CARDS).flat(),
-    SPREADING_FLAMES.reference,
-    ...SPREADING_FLAMES.locations,
-    ...SPREADING_FLAMES.agendas,
-    ...SPREADING_FLAMES.acts,
-    ...SPREADING_FLAMES.encounterDeck,
-    SPREADING_FLAMES.boss,
-    SPREADING_FLAMES.fire,
-    code(115),
+    ...CORE_BASIC_WEAKNESSES,
+    ...ORIGINAL_BASIC_WEAKNESSES,
+    ...DUNWICH_WEAKNESSES,
+    ...DUNWICH_ZERO,
+    ...CARCOSA_WEAKNESSES,
+    ...CARCOSA_POOL,
+    "03009b",
+    ...CHAPTERS.flatMap((sc) =>
+      [
+        sc.reference,
+        ...sc.locations,
+        ...sc.agendas,
+        ...sc.acts,
+        ...sc.encounterDeck,
+        ...(sc.extraCards || []),
+        sc.boss,
+      ].filter(Boolean),
+    ),
+    ...[115, 129, 137, 177, 178, 180, 181].map(code),
+    ...SUSPECTS,
+    "12179b",
+    ...AGENTS.flat(),
+    ...Object.values(DE),
+    "01117",
+    "01137",
+    "01138",
+    "01139",
+    "01140",
+    "01141",
   ]),
 ]);
 export const NATIVE_SUPPORT_COUNT = NATIVE_SCRIPT_CODES.length;
@@ -106,6 +141,26 @@ for (const c of nativeDefinitions) {
  * A declared duplicate is insufficient; every rules-bearing field must match.
  */
 export function nativeScriptCode(c: Card): string | null {
+  // The five revised Core dossiers declare the base investigator twice.
+  // Accept that identity marker only for this pair of codes. Every other
+  // field, including both deckbuilding faces, must still match the base.
+  if (
+    c.type_code === "investigator" &&
+    c.pack_code === "rcore" &&
+    /^0150[1-5]$/.test(c.code)
+  ) {
+    const { alternate_of, ...definition } = c as Card & {
+      alternate_of?: string;
+    };
+    const expected = "0100" + c.code.slice(-1);
+    if (
+      alternate_of === expected &&
+      c.duplicate_of === expected &&
+      signatureByNativeCode.get(expected) === rulesSignature(definition)
+    )
+      return expected;
+    return null;
+  }
   const signature = rulesSignature(c);
   if (nativeCodes.has(c.code))
     return signatureByNativeCode.get(c.code) === signature ? c.code : null;
